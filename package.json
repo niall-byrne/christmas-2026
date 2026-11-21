@@ -7,7 +7,7 @@
     "build": "next build",
     "dev": "trap 'docker compose down' EXIT INT TERM; docker compose up -d --wait redis && next dev",
     "dev:next": "next dev",
-    "game:create": "tsx cli/create-game/index.ts",
+    "game:create": "tsx src/cli/create-game/index.ts",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
     "lint": "eslint",
@@ -15,7 +15,7 @@
     "test:e2e": "if [ -z \"$(docker ps -q -f 'name=^/redis$' -f 'status=running')\" ]; then trap 'docker compose down' EXIT INT TERM; docker compose up -d --wait redis; fi && playwright test",
     "test:watch": "vitest",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
