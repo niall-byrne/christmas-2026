@@ -15,7 +15,7 @@ import { gameStateChannel } from "@/game/api/redis/gameStateChannel"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 import { RedisClient } from "@/redis/api/client"
 import { redisBroker } from "@/redis/api/broker"
-import { GAME_STATE_CHANGED_EVENT_TYPE } from "@/schemas/game/redis/gameStateEvent"
+import { GameEventType } from "@/contracts/game/api/data"
 
 class TestGameMutationEndpoint extends GameMutationEndpointBase {
   getDidMutate(result: Array<string | number>) {
@@ -122,7 +122,7 @@ describe("GameMutationEndpointBase", () => {
       expect(publishSpy).toHaveBeenCalledWith(
         gameStateChannel(TEST_FIXTURES.gameId),
         {
-          type: GAME_STATE_CHANGED_EVENT_TYPE,
+          type: GameEventType.STATE_CHANGED,
           data: TEST_FIXTURES.snapshot,
         }
       )

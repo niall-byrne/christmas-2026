@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { gameStateChannel } from "@/game/api/redis/gameStateChannel"
 import { RedisChannel } from "@/redis/shared/channel"
-import {
-  GAME_STATE_CHANGED_EVENT_TYPE,
-  gameEventSchema,
-} from "@/schemas/game/redis/gameStateEvent"
+import { GameEventType } from "@/contracts/game/api/data"
+import { gameEventSchema } from "@/schemas/game/redis/gameStateEvent"
 
 describe("gameStateChannel", () => {
   const TEST_FIXTURES = {
@@ -23,7 +21,7 @@ describe("gameStateChannel", () => {
     expect(channel.schema).toBe(gameEventSchema)
     expect(
       channel.schema.safeParse({
-        type: GAME_STATE_CHANGED_EVENT_TYPE,
+        type: GameEventType.STATE_CHANGED,
         data: {
           gameId: TEST_FIXTURES.gameId,
           name: "Holiday Game",

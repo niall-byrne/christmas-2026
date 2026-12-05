@@ -1,6 +1,6 @@
 import { expect, test } from "@/e2e/resources/test"
 import type { APIRequestContext } from "@playwright/test"
-import { ApiErrorCode } from "@/contracts/game/api/data"
+import { ApiErrorCode, GameEventType } from "@/contracts/game/api/data"
 import { createPlayerApiContext } from "@/e2e/resources/api"
 import { createGameSession, readGame } from "@/e2e/resources/games"
 import { claimPlayer } from "@/e2e/resources/players"
@@ -38,6 +38,10 @@ test.describe("Lobby integration", () => {
     return `${playerPath(gameId)}/ready`
   }
 
+  function messagePath(gameId: string) {
+    return `/api/v1/games/${gameId}/messages`
+  }
+
   function teamPath(gameId: string, teamId: string) {
     return `/api/v1/games/${gameId}/teams/${teamId}`
   }
@@ -52,6 +56,8 @@ test.describe("Lobby integration", () => {
 
   const sessions: APIRequestContext[] = []
   const redisClients: ReturnType<typeof createTestRedisClient>[] = []
+  const subscribers: Awaited<ReturnType<typeof subscribeToGameStateEvents>>[] =
+    []
 
   function track(session: APIRequestContext) {
     sessions.push(session)
@@ -62,6 +68,12 @@ test.describe("Lobby integration", () => {
     const client = createTestRedisClient()
     redisClients.push(client)
     return client
+  }
+
+  async function createTrackedSubscriber(gameId: string) {
+    const subscriber = await subscribeToGameStateEvents(gameId)
+    subscribers.push(subscriber)
+    return subscriber
   }
 
   async function createPlayerSessions(
@@ -118,7 +130,116 @@ test.describe("Lobby integration", () => {
     await Promise.all([
       ...sessions.splice(0).map((session) => session.dispose()),
       ...redisClients.splice(0).map((client) => client.quit()),
+      ...subscribers.splice(0).map((subscriber) => subscriber.close()),
     ])
+  })
+
+  test.describe("When players send messages in the lobby", () => {
+    const MESSAGE_FIXTURES = {
+      unassigned: "Checking in before choosing a team",
+      assigned: `Ready to play with ${TEST_FIXTURES.team.name}`,
+    } as const
+
+    let gameId: string
+    let roomSession: APIRequestContext
+    let playerSession: APIRequestContext
+    let playerId: string
+
+    test.beforeEach(async ({ playwright }) => {
+      const fixture = await createGameSession(playwright)
+      gameId = fixture.gameId
+      roomSession = track(fixture.session)
+      ;[playerSession] = await createPlayerSessions(playwright, roomSession, 1)
+      playerId = (
+        await claimPlayer(playerSession!, gameId, TEST_FIXTURES.player.name)
+      ).playerId
+    })
+
+    test.describe("when the player has not joined a team", () => {
+      let responseStatus: number
+      let revisionBefore: number
+      let revisionAfter: number
+      let event: unknown
+
+      test.beforeEach(async () => {
+        revisionBefore = (await readGame(roomSession, gameId)).revision
+        const subscriber = await createTrackedSubscriber(gameId)
+        const response = await playerSession!.post(messagePath(gameId), {
+          data: { text: MESSAGE_FIXTURES.unassigned },
+        })
+        responseStatus = response.status()
+        event = await subscriber.nextMessage()
+        revisionAfter = (await readGame(roomSession, gameId)).revision
+      })
+
+      test("publishes the lobby message with no team context", () => {
+        expect(responseStatus).toBe(202)
+        expect(event).toMatchObject({
+          type: GameEventType.MESSAGE_SENT,
+          data: {
+            gameId,
+            sender: {
+              id: playerId,
+              name: TEST_FIXTURES.player.name,
+              teamId: null,
+              teamName: null,
+              teamColor: null,
+            },
+            text: MESSAGE_FIXTURES.unassigned,
+          },
+        })
+      })
+
+      test("does not change game revision", () => {
+        expect(revisionAfter).toBe(revisionBefore)
+      })
+    })
+
+    test.describe("when the player has joined a team", () => {
+      let responseStatus: number
+      let revisionBefore: number
+      let revisionAfter: number
+      let event: unknown
+      let teamId: string
+
+      test.beforeEach(async () => {
+        const team = await createTeam(roomSession, gameId)
+        teamId = team.teamId
+        expect(
+          (await playerSession!.post(teamPlayersPath(gameId, teamId))).status()
+        ).toBe(200)
+        revisionBefore = (await readGame(roomSession, gameId)).revision
+        const subscriber = await createTrackedSubscriber(gameId)
+        const response = await playerSession!.post(messagePath(gameId), {
+          data: { text: MESSAGE_FIXTURES.assigned },
+        })
+        responseStatus = response.status()
+        event = await subscriber.nextMessage()
+        revisionAfter = (await readGame(roomSession, gameId)).revision
+      })
+
+      test("publishes the lobby message with the player's team context", () => {
+        expect(responseStatus).toBe(202)
+        expect(event).toMatchObject({
+          type: GameEventType.MESSAGE_SENT,
+          data: {
+            gameId,
+            sender: {
+              id: playerId,
+              name: TEST_FIXTURES.player.name,
+              teamId,
+              teamName: TEST_FIXTURES.team.name,
+              teamColor: TEST_FIXTURES.team.color.toLowerCase(),
+            },
+            text: MESSAGE_FIXTURES.assigned,
+          },
+        })
+      })
+
+      test("does not change game revision", () => {
+        expect(revisionAfter).toBe(revisionBefore)
+      })
+    })
   })
 
   test.describe("When a team is full", () => {

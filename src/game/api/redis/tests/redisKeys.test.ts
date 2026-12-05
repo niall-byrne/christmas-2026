@@ -14,6 +14,9 @@ describe("redisKeys", () => {
     expect(redisKeys.teamColors(gameId)).toBe(`game:${gameId}:team_colors`)
     expect(redisKeys.players(gameId)).toBe(`game:${gameId}:players`)
     expect(redisKeys.playerNames(gameId)).toBe(`game:${gameId}:player_names`)
+    expect(redisKeys.messageRateLimit(gameId, playerId)).toBe(
+      `game:${gameId}:msg-rl:${playerId}`
+    )
     expect(redisKeys.gameExpirationKeys(gameId)).toEqual([
       redisKeys.game(gameId),
       redisKeys.cards(gameId),

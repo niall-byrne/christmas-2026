@@ -9,7 +9,7 @@ import {
   SSE_HEARTBEAT_INTERVAL_MS,
   SSE_HEARTBEAT_TIMEOUT_MS,
 } from "@/contracts/realtime/sse"
-import { GAME_STATE_CHANGED_EVENT_TYPE } from "@/schemas/game/redis/gameStateEvent"
+import { GameEventType } from "@/contracts/game/api/data"
 import { gameClientState } from "@/game/ui/state/clientState"
 import { useGameState } from "@/game/ui/state/hooks/useGameState"
 
@@ -192,7 +192,7 @@ describe("useGameState", () => {
         act(() =>
           source.emitMessage(
             JSON.stringify({
-              type: GAME_STATE_CHANGED_EVENT_TYPE,
+              type: GameEventType.STATE_CHANGED,
               data: snapshot(2, "Updated by the stream"),
             })
           )
@@ -387,7 +387,7 @@ describe("useGameState", () => {
       act(() => {
         source.emitMessage(
           JSON.stringify({
-            type: GAME_STATE_CHANGED_EVENT_TYPE,
+            type: GameEventType.STATE_CHANGED,
             data: accepted,
           })
         )
@@ -415,13 +415,13 @@ describe("useGameState", () => {
       act(() => {
         source.emitMessage(
           JSON.stringify({
-            type: GAME_STATE_CHANGED_EVENT_TYPE,
+            type: GameEventType.STATE_CHANGED,
             data: accepted,
           })
         )
         source.emitMessage(
           JSON.stringify({
-            type: GAME_STATE_CHANGED_EVENT_TYPE,
+            type: GameEventType.STATE_CHANGED,
             data: snapshot(4, "Late old update"),
           })
         )
@@ -476,7 +476,7 @@ describe("useGameState", () => {
       act(() =>
         source.emitMessage(
           JSON.stringify({
-            type: GAME_STATE_CHANGED_EVENT_TYPE,
+            type: GameEventType.STATE_CHANGED,
             data: { gameId: TEST_FIXTURES.gameId, revision: -1 },
           })
         )

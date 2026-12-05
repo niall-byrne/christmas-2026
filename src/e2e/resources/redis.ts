@@ -69,10 +69,37 @@ export async function subscribeToGameStateEvents(gameId: string) {
   }
 }
 
+export async function waitForGameStateSubscribers(
+  gameId: string,
+  minimumSubscribers = 1,
+  timeoutMs = 5_000
+) {
+  const redis = createTestRedisClient()
+  const channel = gameStateChannel(gameId).name
+  const deadline = Date.now() + timeoutMs
+
+  try {
+    while (Date.now() < deadline) {
+      const [, subscriberCount] = await redis.pubsub("NUMSUB", channel)
+      if (Number(subscriberCount) >= minimumSubscribers) return
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    }
+
+    throw new Error(
+      `Expected ${minimumSubscribers} subscriber(s) for ${channel} within ${timeoutMs}ms`
+    )
+  } finally {
+    await redis.quit()
+  }
+}
+
 export async function flushTestRedis() {
   const redis = createTestRedisClient()
-  await redis.flushdb()
-  await redis.quit()
+  try {
+    await redis.flushdb()
+  } finally {
+    await redis.quit()
+  }
 }
 
 export async function deleteGameRecord(gameId: string) {

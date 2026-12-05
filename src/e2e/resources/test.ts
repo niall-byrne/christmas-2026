@@ -7,8 +7,7 @@ export const test = base.extend<{ resetRedis: void }>({
   resetRedis: [
     async ({}, use) => {
       await flushTestRedis()
-      await use()
-      await flushTestRedis()
+      await use().finally(flushTestRedis)
     },
     { auto: true },
   ],

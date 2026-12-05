@@ -8,6 +8,7 @@ import type { AuthorizedPlayerSession } from "@/contracts/game/api/auth"
 import { AuthorizationErrorReason } from "@/contracts/game/api/auth"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import { AuthorizationError } from "@/game/api/error/auth"
+import { PlayerAuthorizationUnavailableError } from "@/game/api/error/playerAuthorizationUnavailable"
 import {
   ApiEndpointInvariantReason,
   ApiEndpointInvariantError,
@@ -28,6 +29,9 @@ export abstract class ApiEndpointBase<
   protected bodySchema?: TBody
   protected requiresAnonymousSession = true
   protected requiresPlayerAuth = false
+  protected requireRequestBody = false
+  protected maxBodyBytes: number | undefined
+  protected playerAuthorizationUnavailableCode: ApiErrorCode | undefined
 
   private createErrorResponse(
     error: ApiErrorCode,
@@ -46,11 +50,25 @@ export abstract class ApiEndpointBase<
       return undefined
     }
 
-    const text = await request.text()
-    if (!text.trim()) {
-      return undefined
-    }
+    const text = await this.readBodyText(request)
+    if (!text.trim()) return this.handleEmptyBody()
 
+    return this.parseBodyText(text, schema)
+  }
+
+  private async readBodyText(request: Request): Promise<string> {
+    if (this.maxBodyBytes === undefined) return request.text()
+    return this.readLimitedBody(request, this.maxBodyBytes)
+  }
+
+  private handleEmptyBody(): undefined {
+    if (this.requireRequestBody) {
+      throw new ApiRouteError(ApiErrorCode.INVALID_JSON)
+    }
+    return undefined
+  }
+
+  private parseBodyText(text: string, schema: TBody): z.output<TBody> {
     let json: unknown
     try {
       json = JSON.parse(text)
@@ -63,8 +81,55 @@ export abstract class ApiEndpointBase<
       const code = parsed.error.issues[0]?.message as ApiErrorCode | undefined
       throw new ApiRouteError(code ?? ApiErrorCode.INVALID_JSON)
     }
-
     return parsed.data
+  }
+
+  private async readLimitedBody(
+    request: Request,
+    maxBytes: number
+  ): Promise<string> {
+    const reader = request.body?.getReader()
+    if (!reader) return ""
+
+    const chunks = await this.readLimitedBodyChunks(reader, maxBytes)
+    return this.decodeBodyChunks(chunks)
+  }
+
+  private async readLimitedBodyChunks(
+    reader: ReadableStreamDefaultReader<Uint8Array>,
+    maxBytes: number
+  ): Promise<Uint8Array[]> {
+    const chunks: Uint8Array[] = []
+    let totalBytes = 0
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+
+        totalBytes += value.byteLength
+        if (totalBytes > maxBytes) {
+          throw new ApiRouteError(ApiErrorCode.MESSAGE_TOO_LARGE, 413)
+        }
+        chunks.push(value)
+      }
+    } finally {
+      reader.releaseLock()
+    }
+    return chunks
+  }
+
+  private decodeBodyChunks(chunks: Uint8Array[]): string {
+    const totalBytes = chunks.reduce(
+      (total, chunk) => total + chunk.byteLength,
+      0
+    )
+    const bytes = new Uint8Array(totalBytes)
+    let offset = 0
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset)
+      offset += chunk.byteLength
+    }
+    return new TextDecoder().decode(bytes)
   }
 
   private resolveRequestIds(params: unknown): Record<string, string> {
@@ -228,11 +293,23 @@ export abstract class ApiEndpointBase<
     }
 
     const identity = Authorization.authorizePlayerRequest(request, gameId)
-    const client = RedisClient.getClient()
-    const [playerExists, playerIsClaimed] = await Promise.all([
-      client.exists(redisKeys.gamePlayer(gameId, identity.playerId)),
-      client.sismember(redisKeys.players(gameId), identity.playerId),
-    ])
+    let playerExists: number
+    let playerIsClaimed: number
+    try {
+      const client = RedisClient.getClient()
+      ;[playerExists, playerIsClaimed] = await Promise.all([
+        client.exists(redisKeys.gamePlayer(gameId, identity.playerId)),
+        client.sismember(redisKeys.players(gameId), identity.playerId),
+      ])
+    } catch (error) {
+      if (this.playerAuthorizationUnavailableCode) {
+        throw new PlayerAuthorizationUnavailableError(
+          this.playerAuthorizationUnavailableCode,
+          error
+        )
+      }
+      throw error
+    }
     if (playerExists !== 1 || playerIsClaimed !== 1) {
       throw new AuthorizationError(AuthorizationErrorReason.PLAYER_ID_MISMATCH)
     }
@@ -257,29 +334,105 @@ export abstract class ApiEndpointBase<
     logger: ApiLogger,
     startedAt: number
   ): Response {
-    if (error instanceof AuthorizationError) {
-      logger.warn(`Unauthorized request: ${error.reason}`, {
-        http: this.getHttpContext(request, 401, startedAt),
-        id: requestIds,
-        error,
-      })
-      return this.createErrorResponse(ApiErrorCode.UNAUTHORIZED, 401)
-    }
+    const handlers = [
+      (caught: unknown) =>
+        caught instanceof PlayerAuthorizationUnavailableError
+          ? this.handlePlayerAuthorizationUnavailable(
+              caught,
+              request,
+              requestIds,
+              logger,
+              startedAt
+            )
+          : undefined,
+      (caught: unknown) =>
+        caught instanceof AuthorizationError
+          ? this.handleAuthorizationError(
+              caught,
+              request,
+              requestIds,
+              logger,
+              startedAt
+            )
+          : undefined,
+      (caught: unknown) =>
+        caught instanceof ApiRouteError
+          ? this.handleApiRouteError(
+              caught,
+              request,
+              requestIds,
+              logger,
+              startedAt
+            )
+          : undefined,
+    ]
+    const response = handlers.reduce<Response | undefined>(
+      (handled, handler) => handled ?? handler(error),
+      undefined
+    )
+    return (
+      response ??
+      this.handleUnexpectedError(error, request, requestIds, logger, startedAt)
+    )
+  }
 
-    if (error instanceof ApiRouteError) {
-      logger.warn(`${error.error}: ${error.message}`, {
-        http: this.getHttpContext(request, error.statusCode, startedAt),
-        id: requestIds,
-        error,
-      })
-      return this.createErrorResponse(
-        error.error,
-        error.statusCode,
-        error.message,
-        error.headers
-      )
-    }
+  private handlePlayerAuthorizationUnavailable(
+    error: PlayerAuthorizationUnavailableError,
+    request: Request,
+    requestIds: Record<string, string>,
+    logger: ApiLogger,
+    startedAt: number
+  ): Response {
+    logger.error("Player authorization Redis lookup failed", {
+      http: this.getHttpContext(request, 503, startedAt),
+      id: requestIds,
+      error: error.originalError,
+    })
+    return this.createErrorResponse(error.responseCode, 503)
+  }
 
+  private handleAuthorizationError(
+    error: AuthorizationError,
+    request: Request,
+    requestIds: Record<string, string>,
+    logger: ApiLogger,
+    startedAt: number
+  ): Response {
+    logger.warn(`Unauthorized request: ${error.reason}`, {
+      http: this.getHttpContext(request, 401, startedAt),
+      id: requestIds,
+      error,
+    })
+    return this.createErrorResponse(ApiErrorCode.UNAUTHORIZED, 401)
+  }
+
+  private handleApiRouteError(
+    error: ApiRouteError,
+    request: Request,
+    requestIds: Record<string, string>,
+    logger: ApiLogger,
+    startedAt: number
+  ): Response {
+    logger.warn(`${error.error}: ${error.message}`, {
+      http: this.getHttpContext(request, error.statusCode, startedAt),
+      id: requestIds,
+      error,
+    })
+    return this.createErrorResponse(
+      error.error,
+      error.statusCode,
+      error.message,
+      error.headers
+    )
+  }
+
+  private handleUnexpectedError(
+    error: unknown,
+    request: Request,
+    requestIds: Record<string, string>,
+    logger: ApiLogger,
+    startedAt: number
+  ): Response {
     const message =
       error instanceof Error ? error.message : "Unhandled API error"
     logger.error(message, {

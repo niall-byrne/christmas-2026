@@ -16,6 +16,8 @@ export const redisKeys = {
     `game:${gameId}:remove-vote:${playerId}`,
   removePlayerVoteApprovals: (gameId: string, playerId: string) =>
     `game:${gameId}:remove-vote:${playerId}:approvals`,
+  messageRateLimit: (gameId: string, playerId: string) =>
+    `game:${gameId}:msg-rl:${playerId}`,
   teamPrefix: (gameId: string) => `${redisKeys.game(gameId)}:team:`,
   teamPlayersSuffix: TEAM_PLAYERS_SUFFIX,
   gameExpirationKeys: (gameId: string) => [

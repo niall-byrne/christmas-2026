@@ -31,7 +31,7 @@ export class GameSnapshot {
     protected readonly options: GameSnapshotOptions,
     protected readonly logger: GameClientEndpointLogger = gameClientLogger
   ) {
-    this.fetcher = options.fetcher ?? fetch
+    this.fetcher = options.fetcher ?? globalThis.fetch.bind(globalThis)
   }
 
   protected async fetchSnapshot(): Promise<SnapshotFetchResult> {
