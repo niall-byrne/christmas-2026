@@ -7,7 +7,7 @@ import {
 import { GameState } from "@/game/api/redis/state"
 import { gameStateChannel } from "@/game/api/redis/gameStateChannel"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
-import { GAME_STATE_CHANGED_EVENT_TYPE } from "@/schemas/game/redis/gameStateEvent"
+import { GameEventType } from "@/contracts/game/api/data"
 import { redisBroker } from "@/redis/api/broker"
 import { z } from "zod"
 
@@ -42,7 +42,7 @@ export abstract class GameMutationEndpointBase<
       }
 
       await redisBroker.publish(gameStateChannel(gameId), {
-        type: GAME_STATE_CHANGED_EVENT_TYPE,
+        type: GameEventType.STATE_CHANGED,
         data: snapshot,
       })
     } catch (error) {

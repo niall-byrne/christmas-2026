@@ -9,6 +9,7 @@ import { gameClientLogger } from "@/game/ui/client/logger"
 import { FallbackPolling } from "@/game/ui/client/subscription/fallbackPolling"
 import { GameSnapshot } from "@/game/ui/client/subscription/gameSnapshot"
 import { GameStateEvents } from "@/game/ui/client/subscription/gameStateEvents"
+import { gameMessageState } from "@/game/ui/state/gameMessageState"
 
 class GameStateSubscription {
   protected active = true
@@ -38,7 +39,8 @@ class GameStateSubscription {
     this.gameStateEvents = new GameStateEvents(
       gameId,
       (snapshot) => gameClientState.applySnapshot(snapshot),
-      gameClientLogger
+      gameClientLogger,
+      (message) => gameMessageState.addMessage(gameId, message)
     )
   }
 
@@ -105,6 +107,7 @@ class GameStateSubscription {
     this.fallbackPolling.stop()
     this.stopStreamLivenessTimer()
     this.eventSource.close()
+    gameMessageState.clear(this.gameId)
   }
 
   protected cleanup() {
@@ -119,6 +122,35 @@ class GameStateSubscription {
   }
 }
 
+type SharedSubscription = {
+  referenceCount: number
+  cleanup: () => void
+}
+
+const sharedSubscriptions = new Map<string, SharedSubscription>()
+
 export function subscribeToGameState(gameId: string): () => void {
-  return new GameStateSubscription(gameId).subscribe()
+  let sharedSubscription = sharedSubscriptions.get(gameId)
+  if (!sharedSubscription) {
+    sharedSubscription = {
+      referenceCount: 0,
+      cleanup: new GameStateSubscription(gameId).subscribe(),
+    }
+    sharedSubscriptions.set(gameId, sharedSubscription)
+  }
+  sharedSubscription.referenceCount += 1
+
+  let active = true
+  return () => {
+    if (!active) return
+    active = false
+    const currentSubscription = sharedSubscriptions.get(gameId)
+    if (currentSubscription !== sharedSubscription) return
+    currentSubscription.referenceCount -= 1
+    if (currentSubscription.referenceCount > 0) return
+
+    sharedSubscriptions.delete(gameId)
+    currentSubscription.cleanup()
+    gameMessageState.clear(gameId)
+  }
 }

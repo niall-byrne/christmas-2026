@@ -20,7 +20,7 @@ import {
 import { TEST_FIXTURES } from "@/e2e/resources/fixtures"
 import { createTeam } from "@/e2e/resources/teams"
 import { redisKeys } from "@/game/api/redis/redisKeys"
-import { GAME_STATE_CHANGED_EVENT_TYPE } from "@/schemas/game/redis/gameStateEvent"
+import { GameEventType } from "@/contracts/game/api/data"
 
 const MISSING_ENTITY_ID = "000000000000000000000000"
 
@@ -281,7 +281,7 @@ test.describe("Team endpoints", () => {
         test("publishes the complete changed game snapshot", () => {
           expect(responseStatus).toBe(201)
           expect(event).toEqual({
-            type: GAME_STATE_CHANGED_EVENT_TYPE,
+            type: GameEventType.STATE_CHANGED,
             data: state,
           })
           expect(state.revision).toBe(beforeRevision + 1)
@@ -512,7 +512,7 @@ test.describe("Team endpoints", () => {
         test("publishes the complete changed game snapshot", () => {
           expect(responseStatus).toBe(200)
           expect(event).toEqual({
-            type: GAME_STATE_CHANGED_EVENT_TYPE,
+            type: GameEventType.STATE_CHANGED,
             data: state,
           })
           expect(state.revision).toBe(beforeRevision + 1)
@@ -680,7 +680,7 @@ test.describe("Team endpoints", () => {
         },
       ])
       expect(event).toEqual({
-        type: GAME_STATE_CHANGED_EVENT_TYPE,
+        type: GameEventType.STATE_CHANGED,
         data: state,
       })
     })

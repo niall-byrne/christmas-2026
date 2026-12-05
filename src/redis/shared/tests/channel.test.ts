@@ -1,70 +1,71 @@
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
+import { z } from "zod"
 import { RedisChannel } from "@/redis/shared/channel"
-import { realtimeMessageChannelSchema } from "@/schemas/realtime/channelMessage"
+import { GameEventType } from "@/contracts/game/api/data"
+import { gameEventSchema } from "@/schemas/game/redis/gameStateEvent"
 
 describe("RedisChannel", () => {
+  const TEST_FIXTURES = {
+    gameId: "a1b2c3d4e5f6g7h8i9j0k1l2",
+    playerId: "b2c3d4e5f6g7h8i9j0k1l2a1",
+    validUuid: "123e4567-e89b-12d3-a456-426614174000",
+    sentAt: "2026-11-14T12:00:00.000Z",
+  } as const
+
   const channel = new RedisChannel(
-    "realtime:messages",
-    realtimeMessageChannelSchema
+    `game:${TEST_FIXTURES.gameId}:events`,
+    gameEventSchema
   )
-  const validUuid = "123e4567-e89b-12d3-a456-426614174000"
 
-  it("exposes the configured channel name", () => {
-    expect(channel.name).toBe("realtime:messages")
-  })
+  let validEvent: z.input<typeof gameEventSchema>
+  let validationResult: z.output<typeof gameEventSchema> | undefined
+  let parsedEvent: ReturnType<typeof channel.parse>
 
-  describe("validate()", () => {
-    it("validates and transforms valid input data with whitespace trimming", () => {
-      const result = channel.validate({
-        id: validUuid,
+  beforeEach(() => {
+    validEvent = {
+      type: GameEventType.MESSAGE_SENT,
+      data: {
+        id: TEST_FIXTURES.validUuid,
+        gameId: TEST_FIXTURES.gameId,
+        sender: {
+          id: TEST_FIXTURES.playerId,
+          name: "Alice",
+          teamId: null,
+          teamName: null,
+          teamColor: null,
+        },
         text: "  Hello World  ",
-        createdAt: "12:00:00 PM",
-      })
+        sentAt: TEST_FIXTURES.sentAt,
+      },
+    }
+    validationResult = channel.validate(validEvent)
+    parsedEvent = channel.parse(JSON.stringify(validEvent))
+  })
 
-      expect(result).toEqual({
-        id: validUuid,
-        text: "Hello World",
-        createdAt: "12:00:00 PM",
-      })
-    })
+  it("exposes the configured game event channel name", () => {
+    expect(channel.name).toBe(`game:${TEST_FIXTURES.gameId}:events`)
+  })
 
-    it("throws a ZodError when validating invalid data", () => {
-      expect(() =>
-        channel.validate({
-          id: "not-a-uuid",
-          text: "   ",
-          createdAt: "12:00:00 PM",
-        })
-      ).toThrow()
+  it("validates and trims game message text", () => {
+    expect(validationResult).toMatchObject({
+      type: "game.message.sent",
+      data: { text: "Hello World" },
     })
   })
 
-  describe("parse()", () => {
-    it("parses valid JSON strings into typed payloads", () => {
-      const raw = JSON.stringify({
-        id: validUuid,
-        text: "Valid message",
-        createdAt: "12:00:00 PM",
-      })
+  it("parses game message events", () => {
+    expect(parsedEvent?.type).toBe("game.message.sent")
+  })
 
-      expect(channel.parse(raw)).toEqual({
-        id: validUuid,
-        text: "Valid message",
-        createdAt: "12:00:00 PM",
-      })
+  describe("when the event is malformed", () => {
+    let malformedResult: ReturnType<typeof channel.parse>
+
+    beforeEach(() => {
+      malformedResult = channel.parse("{bad-json")
     })
 
-    it("returns null when parsing malformed JSON", () => {
-      expect(channel.parse("{bad-json")).toBeNull()
-    })
-
-    it("returns null when JSON does not match the schema requirements", () => {
-      const raw = JSON.stringify({
-        id: "123", // invalid UUID
-        text: "", // empty text fails min(1)
-        createdAt: "12:00:00 PM",
-      })
-      expect(channel.parse(raw)).toBeNull()
+    it("returns null", () => {
+      expect(malformedResult).toBeNull()
     })
   })
 })

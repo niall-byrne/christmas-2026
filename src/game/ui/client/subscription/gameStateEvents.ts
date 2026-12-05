@@ -1,6 +1,7 @@
+import { GameEventType } from "@/contracts/game/api/data"
 import {
-  GAME_STATE_CHANGED_EVENT_TYPE,
   gameEventSchema,
+  type GameMessageSentEvent,
 } from "@/schemas/game/redis/gameStateEvent"
 import {
   type GameClientEndpointLogger,
@@ -11,7 +12,10 @@ export class GameStateEvents {
   constructor(
     protected readonly gameId: string,
     protected readonly applySnapshot: (snapshot: unknown) => void,
-    protected readonly logger: GameClientEndpointLogger = gameClientLogger
+    protected readonly logger: GameClientEndpointLogger = gameClientLogger,
+    protected readonly onGameMessage: (
+      message: GameMessageSentEvent["data"]
+    ) => void
   ) {}
 
   handle(event: MessageEvent) {
@@ -42,7 +46,8 @@ export class GameStateEvents {
       payload !== null &&
       "type" in payload &&
       typeof payload.type === "string" &&
-      payload.type !== GAME_STATE_CHANGED_EVENT_TYPE
+      payload.type !== GameEventType.STATE_CHANGED &&
+      payload.type !== GameEventType.MESSAGE_SENT
     ) {
       this.logger.info("Ignoring unsupported SSE event", {
         component: "GameStateEvents",
@@ -67,7 +72,20 @@ export class GameStateEvents {
       return
     }
 
-    if (parsed.data.type !== GAME_STATE_CHANGED_EVENT_TYPE) return
+    if (parsed.data.type === GameEventType.MESSAGE_SENT) {
+      if (parsed.data.data.gameId !== this.gameId) {
+        this.logger.warn("Ignoring message event for another game", {
+          component: "GameStateEvents",
+          gameId: this.gameId,
+          eventGameId: parsed.data.data.gameId,
+          messageId: parsed.data.data.id,
+        })
+        return
+      }
+
+      this.onGameMessage(parsed.data.data)
+      return
+    }
 
     if (parsed.data.data.gameId !== this.gameId) {
       this.logger.warn("Ignoring event for another game", {

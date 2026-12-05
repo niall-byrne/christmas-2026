@@ -49,7 +49,8 @@ const realtimeMessageChannelSchema = z.object({
 describe("RedisBroker", () => {
   const TEST_FIXTURES = {
     channelName: "realtime:test",
-    streamUrl: "http://localhost:3000/api/realtime",
+    streamUrl:
+      "http://localhost:3000/api/v1/games/a1b2c3d4e5f6g7h8i9j0k1l2/events",
     validUuid: "123e4567-e89b-12d3-a456-426614174000",
     createdAt: "12:00:00 PM",
   } as const

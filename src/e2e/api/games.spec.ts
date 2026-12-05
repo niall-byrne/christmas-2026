@@ -28,7 +28,7 @@ import {
 import { TEST_FIXTURES } from "@/e2e/resources/fixtures"
 import { createTeam } from "@/e2e/resources/teams"
 import { redisKeys } from "@/game/api/redis/redisKeys"
-import { GAME_STATE_CHANGED_EVENT_TYPE } from "@/schemas/game/redis/gameStateEvent"
+import { GameEventType } from "@/contracts/game/api/data"
 
 const RATE_LIMITED_CLIENT_IP = "2001:db8::1"
 
@@ -540,7 +540,7 @@ test.describe("Game endpoints", () => {
         test("publishes the complete updated game snapshot", () => {
           expect(responseStatus).toBe(200)
           expect(event).toEqual({
-            type: GAME_STATE_CHANGED_EVENT_TYPE,
+            type: GameEventType.STATE_CHANGED,
             data: state,
           })
           expect(state.revision).toBe(beforeRevision + 1)

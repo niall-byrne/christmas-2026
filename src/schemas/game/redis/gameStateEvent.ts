@@ -1,15 +1,16 @@
 import { z } from "zod"
-import { GetGameResponseSchema } from "@/schemas/game/api/game"
-
-export const GAME_STATE_CHANGED_EVENT_TYPE = "game.state.changed" as const
-
-export const gameStateChangedEventSchema = z.object({
-  type: z.literal(GAME_STATE_CHANGED_EVENT_TYPE),
-  data: GetGameResponseSchema,
-})
+import {
+  gameMessageSentEventSchema,
+  type GameMessageSentEvent,
+} from "@/schemas/game/redis/gameMessageSentEvent"
+import {
+  gameStateChangedEventSchema,
+  type GameStateChangedEvent,
+} from "@/schemas/game/redis/gameStateChangedEvent"
+export { gameMessageSentEventSchema, gameStateChangedEventSchema }
+export type { GameMessageSentEvent, GameStateChangedEvent }
 
 export const gameEventSchema = z.discriminatedUnion("type", [
   gameStateChangedEventSchema,
+  gameMessageSentEventSchema,
 ])
-
-export type GameStateChangedEvent = z.infer<typeof gameStateChangedEventSchema>

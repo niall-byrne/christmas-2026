@@ -29,6 +29,8 @@ type TestEndpointOptions<
   bodySchema?: TBody
   requiresAnonymousSession?: boolean
   requiresPlayerAuth?: boolean
+  requireRequestBody?: boolean
+  maxBodyBytes?: number
   requirePlayerIdentityInExecute?: boolean
   execute: (
     input: ApiEndpointInput<z.output<TParams>, z.output<TBody>>
@@ -44,6 +46,8 @@ class TestApiEndpoint<
   protected override bodySchema?: TBody
   protected override requiresAnonymousSession: boolean
   protected override requiresPlayerAuth: boolean
+  protected override requireRequestBody: boolean
+  protected override maxBodyBytes: number | undefined
   private readonly requirePlayerIdentityInExecute: boolean
 
   private readonly testExecute: TestEndpointOptions<
@@ -58,6 +62,8 @@ class TestApiEndpoint<
     this.bodySchema = options.bodySchema
     this.requiresAnonymousSession = options.requiresAnonymousSession ?? true
     this.requiresPlayerAuth = options.requiresPlayerAuth ?? false
+    this.requireRequestBody = options.requireRequestBody ?? false
+    this.maxBodyBytes = options.maxBodyBytes
     this.requirePlayerIdentityInExecute =
       options.requirePlayerIdentityInExecute ?? false
     this.testExecute = options.execute
@@ -507,6 +513,56 @@ describe("ApiEndpointBase", () => {
         },
         new Request(`${TEST_FIXTURES.url}/limited`)
       )
+    })
+
+    describe("when the received body exceeds the configured size limit", () => {
+      let response: Response
+
+      beforeEach(async () => {
+        response = await callHandle(
+          {
+            bodySchema: z.object({ text: z.string() }),
+            requiresAnonymousSession: false,
+            maxBodyBytes: 8,
+            execute: async () => ({ status: 200, data: { ok: true } }),
+          },
+          new Request(TEST_FIXTURES.url, {
+            method: "POST",
+            body: JSON.stringify({ text: "too large" }),
+          })
+        )
+      })
+
+      it("returns MESSAGE_TOO_LARGE with status 413", async () => {
+        expect(response.status).toBe(413)
+        await expect(response.json()).resolves.toEqual({
+          message: "Message request body too large",
+          error: ApiErrorCode.MESSAGE_TOO_LARGE,
+        })
+      })
+    })
+
+    describe("when a required request body is empty", () => {
+      let response: Response
+
+      beforeEach(async () => {
+        response = await callHandle(
+          {
+            bodySchema: z.object({ text: z.string() }),
+            requiresAnonymousSession: false,
+            requireRequestBody: true,
+            execute: async () => ({ status: 200, data: { ok: true } }),
+          },
+          new Request(TEST_FIXTURES.url, { method: "POST" })
+        )
+      })
+
+      it("returns INVALID_JSON", async () => {
+        expect(response.status).toBe(400)
+        await expect(response.json()).resolves.toEqual(
+          TEST_FIXTURES.expectedInvalidJson
+        )
+      })
     })
 
     it("includes the retry delay in the error response", async () => {

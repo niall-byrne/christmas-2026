@@ -7,7 +7,8 @@ import {
   type Mock,
   vi,
 } from "vitest"
-import { GAME_STATE_CHANGED_EVENT_TYPE } from "@/schemas/game/redis/gameStateEvent"
+import { GameEventType } from "@/contracts/game/api/data"
+import type { GameMessageSentEvent } from "@/schemas/game/redis/gameStateEvent"
 import { GameClientLogger } from "@/game/ui/client/logger"
 import { GameStateEvents } from "@/game/ui/client/subscription/gameStateEvents"
 
@@ -21,17 +22,20 @@ describe("GameStateEvents", () => {
   }
 
   let applySnapshot: Mock<(snapshot: unknown) => void>
+  let onGameMessage: Mock<(message: GameMessageSentEvent["data"]) => void>
   let gameStateEvents: GameStateEvents
   let logger: GameClientLogger
   let warnSpy: Mock<typeof console.warn>
 
   beforeEach(() => {
     applySnapshot = vi.fn<(snapshot: unknown) => void>()
+    onGameMessage = vi.fn<(message: GameMessageSentEvent["data"]) => void>()
     logger = new GameClientLogger({ enabled: true })
     gameStateEvents = new GameStateEvents(
       TEST_FIXTURES.gameId,
       applySnapshot,
-      logger
+      logger,
+      onGameMessage
     )
     vi.spyOn(console, "info").mockImplementation(() => {})
     warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
@@ -57,11 +61,47 @@ describe("GameStateEvents", () => {
       gameStateEvents.handle(
         message(
           JSON.stringify({
-            type: GAME_STATE_CHANGED_EVENT_TYPE,
+            type: GameEventType.STATE_CHANGED,
             data: snapshot,
           })
         )
       )
+    })
+
+    describe("when a valid message event arrives for the subscribed game", () => {
+      const messageEvent = {
+        id: "123e4567-e89b-12d3-a456-426614174000",
+        gameId: TEST_FIXTURES.gameId,
+        sender: {
+          id: "b2c3d4e5f6g7h8i9j0k1l2a1",
+          name: "Alice",
+          teamId: null,
+          teamName: null,
+          teamColor: null,
+        },
+        text: "Hello",
+        sentAt: "2026-11-14T12:00:00.000Z",
+      } satisfies GameMessageSentEvent["data"]
+
+      beforeEach(() => {
+        applySnapshot.mockClear()
+        gameStateEvents.handle(
+          message(
+            JSON.stringify({
+              type: GameEventType.MESSAGE_SENT,
+              data: messageEvent,
+            })
+          )
+        )
+      })
+
+      it("routes the message to the message handler", () => {
+        expect(onGameMessage).toHaveBeenCalledWith(messageEvent)
+      })
+
+      it("does not apply the message as a game snapshot", () => {
+        expect(applySnapshot).not.toHaveBeenCalled()
+      })
     })
 
     it("applies the game snapshot", () => {
@@ -123,7 +163,7 @@ describe("GameStateEvents", () => {
       gameStateEvents.handle(
         message(
           JSON.stringify({
-            type: GAME_STATE_CHANGED_EVENT_TYPE,
+            type: GameEventType.STATE_CHANGED,
             data: { gameId: TEST_FIXTURES.gameId, revision: -1 },
           })
         )
@@ -146,7 +186,7 @@ describe("GameStateEvents", () => {
       gameStateEvents.handle(
         message(
           JSON.stringify({
-            type: GAME_STATE_CHANGED_EVENT_TYPE,
+            type: GameEventType.STATE_CHANGED,
             data: {
               gameId: "b1b2c3d4e5f6g7h8i9j0k1l2",
               revision: 1,

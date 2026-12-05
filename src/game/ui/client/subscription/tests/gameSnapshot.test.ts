@@ -27,7 +27,35 @@ describe("GameSnapshot", () => {
   })
 
   afterEach(() => {
+    vi.unstubAllGlobals()
     vi.restoreAllMocks()
+  })
+
+  describe("when no fetcher is provided", () => {
+    const snapshot = { gameId: TEST_FIXTURES.gameId, revision: 1 }
+
+    beforeEach(async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(function (this: typeof globalThis) {
+          if (this !== globalThis) {
+            throw new TypeError("fetch was called without its global receiver")
+          }
+          return Promise.resolve(Response.json(snapshot))
+        })
+      )
+      const gameSnapshot = new GameSnapshot(TEST_FIXTURES.gameId, {
+        isActive: () => true,
+        applySnapshot,
+        onUnauthorized,
+        onNotFound,
+      })
+      await gameSnapshot.fetch()
+    })
+
+    it("calls the global fetch with its receiver and applies the snapshot", () => {
+      expect(applySnapshot).toHaveBeenCalledWith(snapshot)
+    })
   })
 
   describe("when a valid response arrives", () => {
