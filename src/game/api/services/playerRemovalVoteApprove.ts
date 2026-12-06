@@ -3,31 +3,26 @@ import type { GameApiRedisClient } from "@/game/api/redis/client"
 import type { AuthorizedPlayerSession } from "@/contracts/game/api/auth"
 import type { ApiEndpointLogger } from "@/contracts/game/api/logger"
 import type { GameApiService } from "@/contracts/game/api"
+import type { ApproveRemovalVoteResponse } from "@/contracts/game/api/data"
 import { redisKeys } from "@/game/api/redis/redisKeys"
-import { approveRemovePlayerScript } from "@/game/api/redis/scripts/removePlayerVote"
+import { approveRemovePlayerScript } from "@/game/api/redis/scripts/playerRemovalVote"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 import { RedisClient } from "@/redis/api/client"
 import { GameStatePublishService } from "@/game/api/services/gameStatePublish"
 
-export interface PlayerRemovalApproveInput {
+export interface PlayerRemovalVoteApproveInput {
   gameId: string
   targetPlayerId: string
   caller: AuthorizedPlayerSession
   logger: Pick<ApiEndpointLogger, "warn">
 }
 
-export interface PlayerRemovalApproveOutput {
-  targetPlayerId: string
-  approvals: number
-  requiredApprovals: number
-  pending: boolean
-  removed: boolean
-}
+export type PlayerRemovalVoteApproveOutput = ApproveRemovalVoteResponse
 
-export class PlayerRemovalApproveService implements GameApiService<
-  PlayerRemovalApproveInput,
-  PlayerRemovalApproveOutput
+export class PlayerRemovalVoteApproveService implements GameApiService<
+  PlayerRemovalVoteApproveInput,
+  PlayerRemovalVoteApproveOutput
 > {
   constructor(
     private readonly client: Pick<
@@ -42,7 +37,7 @@ export class PlayerRemovalApproveService implements GameApiService<
     targetPlayerId,
     caller,
     logger,
-  }: PlayerRemovalApproveInput): Promise<PlayerRemovalApproveOutput> {
+  }: PlayerRemovalVoteApproveInput): Promise<PlayerRemovalVoteApproveOutput> {
     const result = await executeGameScript(
       this.client,
       approveRemovePlayerScript,
@@ -72,6 +67,7 @@ export class PlayerRemovalApproveService implements GameApiService<
       requiredApprovals,
       pending: !removed,
       removed,
+      approved: !removed,
     }
   }
 }

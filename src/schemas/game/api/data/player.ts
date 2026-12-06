@@ -22,6 +22,11 @@ export const PlayerParamsSchema = z.object({
   playerId: PlayerIdSchema,
 })
 
+export const PlayerRemovalVoteParamsSchema = z.object({
+  gameId: GameIdSchema,
+  playerId: PlayerIdSchema,
+})
+
 export const PlayerHashSchema = z.object({
   name: z.string().min(1).max(80),
   ready: z

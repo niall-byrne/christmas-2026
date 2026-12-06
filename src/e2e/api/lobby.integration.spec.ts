@@ -518,6 +518,7 @@ test.describe("Lobby integration", () => {
         approvals: 1,
         requiredApprovals: 3,
         pending: true,
+        approved: true,
       })
 
       const repeatedApproval = await callerSession.post(path)
@@ -526,6 +527,76 @@ test.describe("Lobby integration", () => {
         approvals: 1,
         requiredApprovals: 3,
         pending: true,
+        approved: true,
+      })
+    })
+
+    test("returns caller-specific approval status without a shared tally", async () => {
+      const { callerSession, anotherSession, gameId, targetPlayerId } = scenario
+      const path = removeVotePath(gameId, targetPlayerId)
+      expect((await callerSession.post(path)).status()).toBe(200)
+
+      const callerStatus = await callerSession.get(path)
+      expect(callerStatus.status()).toBe(200)
+      expect(callerStatus.headers()["cache-control"]).toContain("no-store")
+      expect(await callerStatus.json()).toEqual({
+        targetPlayerId,
+        pending: true,
+        approved: true,
+      })
+
+      const otherStatus = await anotherSession.get(path)
+      expect(otherStatus.status()).toBe(200)
+      expect(await otherStatus.json()).toEqual({
+        targetPlayerId,
+        pending: true,
+        approved: false,
+      })
+    })
+
+    test("returns no vote and no approval before any player approves", async () => {
+      const { callerSession, gameId, targetPlayerId } = scenario
+      const response = await callerSession.get(
+        removeVotePath(gameId, targetPlayerId)
+      )
+
+      expect(response.status()).toBe(200)
+      expect(await response.json()).toEqual({
+        targetPlayerId,
+        pending: false,
+        approved: false,
+      })
+    })
+
+    test("requires a player identity in addition to room access", async () => {
+      const { roomSession, gameId, targetPlayerId } = scenario
+      const response = await roomSession.get(
+        removeVotePath(gameId, targetPlayerId)
+      )
+
+      expect(response.status()).toBe(401)
+      expect(await response.json()).toMatchObject({
+        error: ApiErrorCode.UNAUTHORIZED,
+      })
+    })
+
+    test("reports inconsistent vote records as an internal error", async () => {
+      const { callerSession, anotherSession, gameId, targetPlayerId } = scenario
+      const path = removeVotePath(gameId, targetPlayerId)
+      expect((await callerSession.post(path)).status()).toBe(200)
+
+      const redis = createTrackedRedisClient()
+      const approvalsKey = redisKeys.removePlayerVoteApprovals(
+        gameId,
+        targetPlayerId
+      )
+      await redis.del(approvalsKey)
+      await redis.set(approvalsKey, TEST_FIXTURES.redis.wrongTypeValue)
+
+      const response = await anotherSession.get(path)
+      expect(response.status()).toBe(500)
+      expect(await response.json()).toMatchObject({
+        error: ApiErrorCode.INTERNAL_SERVER_ERROR,
       })
     })
   })
@@ -582,6 +653,37 @@ test.describe("Lobby integration", () => {
       ).toBeGreaterThan(200)
     })
 
+    test("does not refresh vote or approval TTL when reading status", async () => {
+      const { callerSession, gameId, targetPlayerId } = scenario
+      const voteTtlSeconds = 120
+      const approvalsTtlSeconds = 120
+      const redis = createTrackedRedisClient()
+      const voteKey = redisKeys.removePlayerVote(gameId, targetPlayerId)
+      const approvalsKey = redisKeys.removePlayerVoteApprovals(
+        gameId,
+        targetPlayerId
+      )
+      await redis.expire(voteKey, voteTtlSeconds)
+      await redis.expire(approvalsKey, approvalsTtlSeconds)
+
+      const response = await callerSession.get(
+        removeVotePath(gameId, targetPlayerId)
+      )
+      expect(response.status()).toBe(200)
+      expect(await response.json()).toMatchObject({
+        targetPlayerId,
+        pending: true,
+        approved: true,
+      })
+
+      const voteTtlAfter = await redis.ttl(voteKey)
+      const approvalsTtlAfter = await redis.ttl(approvalsKey)
+      expect(voteTtlAfter).toBeGreaterThan(0)
+      expect(approvalsTtlAfter).toBeGreaterThan(0)
+      expect(voteTtlAfter).toBeLessThanOrEqual(voteTtlSeconds)
+      expect(approvalsTtlAfter).toBeLessThanOrEqual(approvalsTtlSeconds)
+    })
+
     test("allows a new vote after the previous vote expires", async () => {
       const { anotherSession, gameId, targetPlayerId } = scenario
       const path = removeVotePath(gameId, targetPlayerId)
@@ -610,6 +712,30 @@ test.describe("Lobby integration", () => {
         pending: true,
       })
     })
+
+    test("reports no pending vote after expiry", async () => {
+      const { callerSession, gameId, targetPlayerId } = scenario
+      const redis = createTrackedRedisClient()
+      const voteKey = redisKeys.removePlayerVote(gameId, targetPlayerId)
+      const approvalsKey = redisKeys.removePlayerVoteApprovals(
+        gameId,
+        targetPlayerId
+      )
+      await redis.expire(voteKey, 1)
+      await redis.expire(approvalsKey, 1)
+      await expect.poll(() => redis.exists(voteKey)).toBe(0)
+      await expect.poll(() => redis.exists(approvalsKey)).toBe(0)
+
+      const response = await callerSession.get(
+        removeVotePath(gameId, targetPlayerId)
+      )
+      expect(response.status()).toBe(200)
+      expect(await response.json()).toEqual({
+        targetPlayerId,
+        pending: false,
+        approved: false,
+      })
+    })
   })
 
   test.describe("When an approval is cancelled", () => {
@@ -628,7 +754,18 @@ test.describe("Lobby integration", () => {
       const path = removeVotePath(gameId, targetPlayerId)
       const cancellation = await callerSession.delete(path)
       expect(cancellation.status()).toBe(200)
-      expect(await cancellation.json()).toMatchObject({ pending: true })
+      expect(await cancellation.json()).toMatchObject({
+        pending: true,
+        approved: false,
+      })
+
+      const status = await callerSession.get(path)
+      expect(status.status()).toBe(200)
+      expect(await status.json()).toMatchObject({
+        targetPlayerId,
+        pending: true,
+        approved: false,
+      })
 
       const nextApproval = await fourthSession.post(path)
       expect(nextApproval.status()).toBe(200)
@@ -657,6 +794,29 @@ test.describe("Lobby integration", () => {
       expect(await response.json()).toMatchObject({
         targetPlayerId,
         pending: false,
+        approved: false,
+      })
+    })
+
+    test("reports no pending vote after cancelling the final approval", async () => {
+      const { callerSession, gameId, targetPlayerId } = scenario
+      const path = removeVotePath(gameId, targetPlayerId)
+      const approval = await callerSession.post(path)
+      expect(approval.status()).toBe(200)
+
+      const cancellation = await callerSession.delete(path)
+      expect(cancellation.status()).toBe(200)
+      expect(await cancellation.json()).toMatchObject({
+        pending: false,
+        approved: false,
+      })
+
+      const status = await callerSession.get(path)
+      expect(status.status()).toBe(200)
+      expect(await status.json()).toEqual({
+        targetPlayerId,
+        pending: false,
+        approved: false,
       })
     })
   })
@@ -693,6 +853,18 @@ test.describe("Lobby integration", () => {
         error: ApiErrorCode.PLAYER_NOT_FOUND,
       })
       expect(await readGame(roomSession, gameId)).toEqual(before)
+    })
+
+    test("returns player not found when reading a missing target's vote", async () => {
+      const { callerSession, gameId } = scenario
+      const response = await callerSession.get(
+        removeVotePath(gameId, "000000000000000000000000")
+      )
+
+      expect(response.status()).toBe(404)
+      expect(await response.json()).toMatchObject({
+        error: ApiErrorCode.PLAYER_NOT_FOUND,
+      })
     })
   })
 
@@ -855,6 +1027,19 @@ test.describe("Lobby integration", () => {
         data: { name: "Alice" },
       })
       expect(reclaimedName.status()).toBe(201)
+    })
+
+    test("returns player not found for status after target removal", async () => {
+      const path = removeVotePath(gameId, targetPlayerId)
+      const approval = await approverSession!.post(path)
+      expect(approval.status()).toBe(200)
+      expect(await approval.json()).toMatchObject({ removed: true })
+
+      const status = await approverSession!.get(path)
+      expect(status.status()).toBe(404)
+      expect(await status.json()).toMatchObject({
+        error: ApiErrorCode.PLAYER_NOT_FOUND,
+      })
     })
   })
 
@@ -1073,6 +1258,17 @@ test.describe("Lobby integration", () => {
 
     test("rejects removal approval cancellation", async () => {
       const response = await callerSession.delete(
+        removeVotePath(gameId, targetPlayerId)
+      )
+
+      expect(response.status()).toBe(409)
+      expect(await response.json()).toMatchObject({
+        error: ApiErrorCode.GAME_NOT_IN_LOBBY,
+      })
+    })
+
+    test("rejects removal vote status after the game leaves the lobby", async () => {
+      const response = await callerSession.get(
         removeVotePath(gameId, targetPlayerId)
       )
 

@@ -21,6 +21,7 @@ const SCRIPT_ERROR_STATUSES: Partial<Record<ApiErrorCode, number>> = {
   [ApiErrorCode.PLAYER_NOT_ASSIGNED]: 409,
   [ApiErrorCode.REMOVE_VOTE_EXPIRED]: 409,
   [ApiErrorCode.CANNOT_REMOVE_SELF]: 409,
+  [ApiErrorCode.UNAUTHORIZED]: 401,
 }
 
 function isScriptValue(value: unknown): value is string | number {

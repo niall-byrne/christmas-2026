@@ -1,28 +1,58 @@
 import "server-only"
 import type { ApiEndpointInput } from "@/contracts/game/api"
 import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
-import { PlayerRemovalApproveService } from "@/game/api/services/playerRemovalApprove"
-import { PlayerRemovalCancelService } from "@/game/api/services/playerRemovalCancel"
-import { GameParamsSchema } from "@/schemas/game/api/game"
+import { PlayerRemovalVoteApproveService } from "@/game/api/services/playerRemovalVoteApprove"
+import { PlayerRemovalVoteCancelService } from "@/game/api/services/playerRemovalVoteCancel"
+import { PlayerRemovalVoteStatusService } from "@/game/api/services/playerRemovalVoteStatus"
+import { PlayerRemovalVoteParamsSchema } from "@/schemas/game/api/data/player"
 import { z } from "zod"
 
-const RemoveVoteParamsSchema = GameParamsSchema.extend({
-  playerId: z.string().regex(/^[a-z0-9]{24}$/),
-})
+class PlayerRemovalVoteStatusEndpoint extends ApiEndpointBase<
+  typeof PlayerRemovalVoteParamsSchema
+> {
+  protected override paramsSchema = PlayerRemovalVoteParamsSchema
+  protected override requiresPlayerAuth = true
+
+  protected async execute({
+    params,
+    playerIdentity,
+  }: ApiEndpointInput<
+    z.output<typeof PlayerRemovalVoteParamsSchema>,
+    unknown
+  >) {
+    const caller = this.requirePlayerIdentity(playerIdentity)
+    const data = await new PlayerRemovalVoteStatusService().execute({
+      gameId: params.gameId,
+      targetPlayerId: params.playerId,
+      caller,
+    })
+
+    return {
+      status: 200,
+      data,
+      headers: {
+        "Cache-Control": "private, no-store",
+      },
+    }
+  }
+}
 
 class PlayerRemovalApproveEndpoint extends ApiEndpointBase<
-  typeof RemoveVoteParamsSchema
+  typeof PlayerRemovalVoteParamsSchema
 > {
-  protected override paramsSchema = RemoveVoteParamsSchema
+  protected override paramsSchema = PlayerRemovalVoteParamsSchema
   protected override requiresPlayerAuth = true
 
   protected async execute({
     params,
     logger,
     playerIdentity,
-  }: ApiEndpointInput<z.output<typeof RemoveVoteParamsSchema>, unknown>) {
+  }: ApiEndpointInput<
+    z.output<typeof PlayerRemovalVoteParamsSchema>,
+    unknown
+  >) {
     const caller = this.requirePlayerIdentity(playerIdentity)
-    const data = await new PlayerRemovalApproveService().execute({
+    const data = await new PlayerRemovalVoteApproveService().execute({
       gameId: params.gameId,
       targetPlayerId: params.playerId,
       caller,
@@ -37,17 +67,20 @@ class PlayerRemovalApproveEndpoint extends ApiEndpointBase<
 }
 
 class PlayerRemovalCancelEndpoint extends ApiEndpointBase<
-  typeof RemoveVoteParamsSchema
+  typeof PlayerRemovalVoteParamsSchema
 > {
-  protected override paramsSchema = RemoveVoteParamsSchema
+  protected override paramsSchema = PlayerRemovalVoteParamsSchema
   protected override requiresPlayerAuth = true
 
   protected async execute({
     params,
     playerIdentity,
-  }: ApiEndpointInput<z.output<typeof RemoveVoteParamsSchema>, unknown>) {
+  }: ApiEndpointInput<
+    z.output<typeof PlayerRemovalVoteParamsSchema>,
+    unknown
+  >) {
     const caller = this.requirePlayerIdentity(playerIdentity)
-    const data = await new PlayerRemovalCancelService().execute({
+    const data = await new PlayerRemovalVoteCancelService().execute({
       gameId: params.gameId,
       targetPlayerId: params.playerId,
       caller,
@@ -62,3 +95,4 @@ class PlayerRemovalCancelEndpoint extends ApiEndpointBase<
 
 export const POST = new PlayerRemovalApproveEndpoint().handle
 export const DELETE = new PlayerRemovalCancelEndpoint().handle
+export const GET = new PlayerRemovalVoteStatusEndpoint().handle

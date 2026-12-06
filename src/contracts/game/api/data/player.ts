@@ -33,3 +33,27 @@ export interface AssignPlayerResponse {
 export interface RemovePlayerResponse {
   message: string
 }
+
+// GET /api/v1/games/[gameId]/players/[playerId]/remove-vote
+export interface GetRemovalVoteStatusResponse {
+  targetPlayerId: string
+  pending: boolean
+  approved: boolean
+}
+
+// POST /api/v1/games/[gameId]/players/[playerId]/remove-vote
+export interface ApproveRemovalVoteResponse {
+  targetPlayerId: string
+  approvals: number
+  requiredApprovals: number
+  pending: boolean
+  removed: boolean
+  approved: boolean
+}
+
+// DELETE /api/v1/games/[gameId]/players/[playerId]/remove-vote
+export interface CancelRemovalVoteResponse {
+  targetPlayerId: string
+  pending: boolean
+  approved: false
+}

@@ -1,13 +1,15 @@
+// @vitest-environment node
+
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
-import { PlayerRemovalApproveService } from "@/game/api/services/playerRemovalApprove"
+import { PlayerRemovalVoteApproveService } from "@/game/api/services/playerRemovalVoteApprove"
 
 vi.mock("@/game/api/redis/scripts/execute", () => ({
   executeGameScript: vi.fn(),
 }))
 
-describe("PlayerRemovalApproveService", () => {
+describe("PlayerRemovalVoteApproveService", () => {
   const TEST_FIXTURES = {
     gameId: "game123",
     targetPlayerId: "target123",
@@ -16,7 +18,7 @@ describe("PlayerRemovalApproveService", () => {
   }
 
   const publishExecute = vi.fn().mockResolvedValue(undefined)
-  let result: Awaited<ReturnType<PlayerRemovalApproveService["execute"]>>
+  let result: Awaited<ReturnType<PlayerRemovalVoteApproveService["execute"]>>
 
   beforeEach(() => {
     vi.restoreAllMocks()
@@ -26,7 +28,7 @@ describe("PlayerRemovalApproveService", () => {
   describe("when the vote reaches the removal threshold", () => {
     beforeEach(async () => {
       vi.mocked(executeGameScript).mockResolvedValue(["2", "2", "1"])
-      result = await new PlayerRemovalApproveService(
+      result = await new PlayerRemovalVoteApproveService(
         { eval: vi.fn() },
         {
           execute: publishExecute,
@@ -44,6 +46,7 @@ describe("PlayerRemovalApproveService", () => {
         requiredApprovals: 2,
         pending: false,
         removed: true,
+        approved: false,
       })
       expect(publishExecute).toHaveBeenCalledOnce()
     })
@@ -56,7 +59,7 @@ describe("PlayerRemovalApproveService", () => {
         "1",
         "2",
       ])
-      result = await new PlayerRemovalApproveService(
+      result = await new PlayerRemovalVoteApproveService(
         { eval: vi.fn() },
         {
           execute: publishExecute,
@@ -74,6 +77,7 @@ describe("PlayerRemovalApproveService", () => {
         requiredApprovals: 2,
         pending: true,
         removed: false,
+        approved: true,
       })
       expect(publishExecute).not.toHaveBeenCalled()
     })
