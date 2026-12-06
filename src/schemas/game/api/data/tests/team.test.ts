@@ -5,6 +5,7 @@ import {
   TeamNameSchema,
   TeamColorSchema,
   TeamScoreDeltaSchema,
+  TeamStateSchema,
   TeamCreateBodySchema,
   TeamScoreUpdateBodySchema,
   TeamParamsSchema,
@@ -120,6 +121,56 @@ describe("team schemas", () => {
       expect(TeamScoreUpdateBodySchema.parse({ delta: -10 })).toEqual({
         delta: -10,
       })
+    })
+  })
+
+  describe("TeamStateSchema", () => {
+    it("validates team data with resource-owned player states", () => {
+      expect(
+        TeamStateSchema.parse({
+          teamId: VALID_TEAM_ID,
+          name: "Red Pandas",
+          color: "#ef4444",
+          score: 10,
+          players: [
+            {
+              playerId: "m1n2b3v4c5x6z7l8k9j0h1g2",
+              name: "Alice",
+              ready: true,
+            },
+          ],
+        })
+      ).toEqual({
+        teamId: VALID_TEAM_ID,
+        name: "Red Pandas",
+        color: "#ef4444",
+        score: 10,
+        players: [
+          {
+            playerId: "m1n2b3v4c5x6z7l8k9j0h1g2",
+            name: "Alice",
+            ready: true,
+          },
+        ],
+      })
+    })
+
+    it("rejects a team containing an invalid player state", () => {
+      expect(
+        TeamStateSchema.safeParse({
+          teamId: VALID_TEAM_ID,
+          name: "Red Pandas",
+          color: "#ef4444",
+          score: 10,
+          players: [
+            {
+              playerId: "m1n2b3v4c5x6z7l8k9j0h1g2",
+              name: "Alice",
+              ready: "true",
+            },
+          ],
+        }).success
+      ).toBe(false)
     })
   })
 

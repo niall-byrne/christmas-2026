@@ -3,7 +3,10 @@ import type { ApiEndpointInput } from "@/contracts/game/api"
 import { Authorization } from "@/game/api/auth"
 import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
 import { GameJoinService } from "@/game/api/services/gameJoin"
-import { GameParamsSchema, GameJoinBodySchema } from "@/schemas/game/api/game"
+import {
+  GameParamsSchema,
+  GameJoinBodySchema,
+} from "@/schemas/game/api/data/game"
 import { z } from "zod"
 
 class GameJoinEndpoint extends ApiEndpointBase<

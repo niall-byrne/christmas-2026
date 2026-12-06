@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import { GameIdSchema, TeamIdSchema } from "@/schemas/game/api/data/common"
+import { PlayerStateSchema } from "@/schemas/game/api/data/player"
 
 export const TEAM_HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/
 
@@ -27,6 +28,14 @@ export const TeamCreateBodySchema = z.object({
 
 export const TeamScoreUpdateBodySchema = z.object({
   delta: TeamScoreDeltaSchema,
+})
+
+export const TeamStateSchema = z.object({
+  teamId: TeamIdSchema,
+  name: TeamNameSchema,
+  color: TeamColorSchema,
+  score: z.number().int(),
+  players: z.array(PlayerStateSchema),
 })
 
 export const TeamParamsSchema = z.object({

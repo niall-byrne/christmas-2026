@@ -16,6 +16,18 @@ export const PlayerClaimBodySchema = z.object({
   name: PlayerNameSchema,
 })
 
+export const PlayerStateSchema = z.object({
+  playerId: PlayerIdSchema,
+  name: PlayerNameSchema,
+  ready: z.boolean(),
+})
+
+export const PlayerUnassignedStateSchema = z.object({
+  playerId: PlayerIdSchema,
+  name: PlayerNameSchema,
+  ready: z.literal(false),
+})
+
 export const PlayerParamsSchema = z.object({
   gameId: GameIdSchema,
   teamId: TeamIdSchema,

@@ -13,7 +13,7 @@ import { redisKeys } from "@/game/api/redis/redisKeys"
 import { gameReadSnapshotScript } from "@/game/api/redis/scripts/gameReadSnapshot"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 import { RedisClient } from "@/redis/api/client"
-import { GameReadResponseSchema } from "@/schemas/game/api/game"
+import { GameReadResponseSchema } from "@/schemas/game/api/data/game"
 
 type GameHash = Record<string, string>
 type SnapshotUnassignedPlayer = {

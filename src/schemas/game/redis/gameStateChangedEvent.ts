@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { GameReadResponseSchema } from "@/schemas/game/api/game"
+import { GameReadResponseSchema } from "@/schemas/game/api/data/game"
 import { GameEventType } from "@/contracts/game/api/data"
 
 export const gameStateChangedEventSchema = z.object({

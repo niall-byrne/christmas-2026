@@ -1,7 +1,7 @@
 "use client"
 
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
-import { GameReadResponseSchema } from "@/schemas/game/api/game"
+import { GameReadResponseSchema } from "@/schemas/game/api/data/game"
 
 type Listener = () => void
 

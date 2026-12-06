@@ -5,7 +5,10 @@ import { gameCreateDataValidate } from "@/cli/commands/game-create/gameCreateDat
 import { CliBaseError } from "@/cli/lib/error/bases/cliBaseError"
 import { BonusCardSchema, CardStateSchema } from "@/schemas/game/api/data/card"
 import { ERROR_MESSAGES } from "@/schemas/game/api/error"
-import { GameNameSchema, GamePasswordSchema } from "@/schemas/game/api/game"
+import {
+  GameNameSchema,
+  GamePasswordSchema,
+} from "@/schemas/game/api/data/game"
 import { CreateJoinUrlStep } from "@/cli/lib/step/createJoinUrlStep"
 import { DividerStep } from "@/cli/lib/step/dividerStep"
 import { InputStep } from "@/cli/lib/step/inputStep"

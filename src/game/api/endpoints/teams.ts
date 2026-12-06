@@ -3,7 +3,7 @@ import type { ApiEndpointInput } from "@/contracts/game/api"
 import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
 import { TeamCreateService } from "@/game/api/services/teamCreate"
 import { TeamDeleteService } from "@/game/api/services/teamDelete"
-import { GameParamsSchema } from "@/schemas/game/api/game"
+import { GameParamsSchema } from "@/schemas/game/api/data/game"
 import {
   TeamCreateBodySchema,
   TeamParamsSchema,

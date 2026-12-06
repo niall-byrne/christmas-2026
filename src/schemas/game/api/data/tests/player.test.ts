@@ -3,6 +3,8 @@ import { ApiErrorCode } from "@/contracts/game/api/data"
 import {
   PlayerNameSchema,
   PlayerClaimBodySchema,
+  PlayerStateSchema,
+  PlayerUnassignedStateSchema,
   PlayerParamsSchema,
   PlayerHashSchema,
 } from "@/schemas/game/api/data/player"
@@ -40,6 +42,58 @@ describe("player schemas", () => {
       expect(PlayerClaimBodySchema.parse({ name: "  Bob  " })).toEqual({
         name: "Bob",
       })
+    })
+  })
+
+  describe("PlayerStateSchema", () => {
+    it("validates the player state fields", () => {
+      expect(
+        PlayerStateSchema.parse({
+          playerId: VALID_PLAYER_ID,
+          name: "Alice",
+          ready: true,
+        })
+      ).toEqual({
+        playerId: VALID_PLAYER_ID,
+        name: "Alice",
+        ready: true,
+      })
+    })
+
+    it("rejects a non-boolean ready state", () => {
+      expect(
+        PlayerStateSchema.safeParse({
+          playerId: VALID_PLAYER_ID,
+          name: "Alice",
+          ready: "true",
+        }).success
+      ).toBe(false)
+    })
+  })
+
+  describe("PlayerUnassignedStateSchema", () => {
+    it("validates unassigned players as not ready", () => {
+      expect(
+        PlayerUnassignedStateSchema.parse({
+          playerId: VALID_PLAYER_ID,
+          name: "Alice",
+          ready: false,
+        })
+      ).toEqual({
+        playerId: VALID_PLAYER_ID,
+        name: "Alice",
+        ready: false,
+      })
+    })
+
+    it("rejects a ready unassigned player", () => {
+      expect(
+        PlayerUnassignedStateSchema.safeParse({
+          playerId: VALID_PLAYER_ID,
+          name: "Alice",
+          ready: true,
+        }).success
+      ).toBe(false)
     })
   })
 

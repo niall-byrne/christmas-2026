@@ -2,7 +2,10 @@ import "server-only"
 import type { ApiEndpointInput } from "@/contracts/game/api"
 import type { ApiEndpointLogger } from "@/contracts/game/api/logger"
 import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
-import { GameParamsSchema, GameUpdateBodySchema } from "@/schemas/game/api/game"
+import {
+  GameParamsSchema,
+  GameUpdateBodySchema,
+} from "@/schemas/game/api/data/game"
 import { Authorization } from "@/game/api/auth"
 import { GameLobbyTransitionService } from "@/game/api/services/gameLobbyTransition"
 import { GameReadService } from "@/game/api/services/gameRead"

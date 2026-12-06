@@ -11,13 +11,12 @@ import {
   CardStateSchema,
   GameCardsSchema,
 } from "@/schemas/game/api/data/card"
+import { GameIdSchema } from "@/schemas/game/api/data/common"
 import {
-  GameIdSchema,
-  PlayerIdSchema,
-  TeamIdSchema,
-} from "@/schemas/game/api/data/common"
-import { PlayerNameSchema } from "@/schemas/game/api/data/player"
-import { TeamColorSchema, TeamNameSchema } from "@/schemas/game/api/data/team"
+  PlayerNameSchema,
+  PlayerUnassignedStateSchema,
+} from "@/schemas/game/api/data/player"
+import { TeamStateSchema } from "@/schemas/game/api/data/team"
 
 export const GameNameSchema = z
   .string({ error: ApiErrorCode.INVALID_GAME_NAME })
@@ -56,7 +55,7 @@ export const GameJoinBodySchema = z.object({
   password: GamePasswordSchema,
 })
 
-export const ExpectedRevisionSchema = z
+export const GameExpectedRevisionSchema = z
   .number({ error: ApiErrorCode.INVALID_EXPECTED_REVISION })
   .int(ApiErrorCode.INVALID_EXPECTED_REVISION)
   .positive(ApiErrorCode.INVALID_EXPECTED_REVISION)
@@ -66,7 +65,7 @@ export const GameLobbyTransitionBodySchema = z
   .object({
     level: z.literal(1, { error: ApiErrorCode.INVALID_LEVEL }),
     name: z.never().optional(),
-    expectedRevision: ExpectedRevisionSchema,
+    expectedRevision: GameExpectedRevisionSchema,
   })
   .strict()
 
@@ -89,7 +88,7 @@ export const GameUpdateBodySchema = z
   .object({
     level: GameLevelSchema.optional(),
     name: GameNameSchema.optional(),
-    expectedRevision: ExpectedRevisionSchema.optional(),
+    expectedRevision: GameExpectedRevisionSchema.optional(),
   })
   .strict()
   .superRefine((data, ctx) => {
@@ -140,20 +139,6 @@ export const GameHashSchema = z.object({
   bonus_card: z.string().min(1).max(80),
 })
 
-const TeamStateSchema = z.object({
-  teamId: TeamIdSchema,
-  name: TeamNameSchema,
-  color: TeamColorSchema,
-  score: z.number().int(),
-  players: z.array(
-    z.object({
-      playerId: PlayerIdSchema,
-      name: PlayerNameSchema,
-      ready: z.boolean(),
-    })
-  ),
-})
-
 const BaseGameResponseSchema = z.object({
   gameId: GameIdSchema,
   name: GameNameSchema,
@@ -161,13 +146,7 @@ const BaseGameResponseSchema = z.object({
   createdAt: z.string(),
   recipients: z.array(PlayerNameSchema),
   teams: z.array(TeamStateSchema),
-  unassignedPlayers: z.array(
-    z.object({
-      playerId: PlayerIdSchema,
-      name: PlayerNameSchema,
-      ready: z.literal(false),
-    })
-  ),
+  unassignedPlayers: z.array(PlayerUnassignedStateSchema),
 })
 
 export const GameReadResponseSchema: z.ZodType<GameReadResponse> = z.union([

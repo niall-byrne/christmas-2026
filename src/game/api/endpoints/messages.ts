@@ -3,7 +3,7 @@ import type { ApiEndpointInput } from "@/contracts/game/api"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
 import { MessageSendService } from "@/game/api/services/messageSend"
-import { GameParamsSchema } from "@/schemas/game/api/game"
+import { GameParamsSchema } from "@/schemas/game/api/data/game"
 import { MessageSendRequestSchema } from "@/schemas/game/api/data/message"
 import { z } from "zod"
 

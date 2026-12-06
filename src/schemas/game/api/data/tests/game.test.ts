@@ -14,7 +14,7 @@ import {
   GameParamsSchema,
   GameHashSchema,
   GameReadResponseSchema,
-} from "@/schemas/game/api/game"
+} from "@/schemas/game/api/data/game"
 
 const VALID_GAME_ID = "a1b2c3d4e5f6g7h8i9j0k1l2"
 const VALID_TEAM_ID = "z9y8x7w6v5u4t3s2r1q0p9o8"

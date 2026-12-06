@@ -2,7 +2,7 @@ import "server-only"
 import type { ApiEndpointInput } from "@/contracts/game/api"
 import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
 import { PlayerReadySetService } from "@/game/api/services/playerReadySet"
-import { GameParamsSchema } from "@/schemas/game/api/game"
+import { GameParamsSchema } from "@/schemas/game/api/data/game"
 import { z } from "zod"
 
 class PlayerReadySetEndpoint extends ApiEndpointBase<typeof GameParamsSchema> {

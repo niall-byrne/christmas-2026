@@ -44,6 +44,7 @@ describe("game API schema barrel export", () => {
       expect(GameDataSchemas.TeamNameSchema).toBeDefined()
       expect(GameDataSchemas.TeamColorSchema).toBeDefined()
       expect(GameDataSchemas.TeamScoreDeltaSchema).toBeDefined()
+      expect(GameDataSchemas.TeamStateSchema).toBeDefined()
       expect(GameDataSchemas.TeamCreateBodySchema).toBeDefined()
       expect(GameDataSchemas.TeamScoreUpdateBodySchema).toBeDefined()
       expect(GameDataSchemas.TeamParamsSchema).toBeDefined()
@@ -55,6 +56,8 @@ describe("game API schema barrel export", () => {
     it("re-exports player-level schemas, bodies, and parameter validators", () => {
       expect(GameDataSchemas.PlayerNameSchema).toBeDefined()
       expect(GameDataSchemas.PlayerClaimBodySchema).toBeDefined()
+      expect(GameDataSchemas.PlayerStateSchema).toBeDefined()
+      expect(GameDataSchemas.PlayerUnassignedStateSchema).toBeDefined()
       expect(GameDataSchemas.PlayerParamsSchema).toBeDefined()
       expect(GameDataSchemas.PlayerHashSchema).toBeDefined()
     })

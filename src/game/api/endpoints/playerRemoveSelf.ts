@@ -3,7 +3,7 @@ import type { ApiEndpointInput } from "@/contracts/game/api"
 import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
 import { Authorization } from "@/game/api/auth"
 import { PlayerRemoveSelfService } from "@/game/api/services/playerRemoveSelf"
-import { GameParamsSchema } from "@/schemas/game/api/game"
+import { GameParamsSchema } from "@/schemas/game/api/data/game"
 import { z } from "zod"
 
 class PlayerRemoveSelfEndpoint extends ApiEndpointBase<

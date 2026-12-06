@@ -1,5 +1,6 @@
 export * from "@/schemas/game/api/data/card"
 export * from "@/schemas/game/api/data/common"
+export * from "@/schemas/game/api/data/game"
 export * from "@/schemas/game/api/data/message"
 export * from "@/schemas/game/api/data/player"
 export * from "@/schemas/game/api/data/team"

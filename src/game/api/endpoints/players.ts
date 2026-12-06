@@ -3,7 +3,7 @@ import type { ApiEndpointInput } from "@/contracts/game/api"
 import { Authorization } from "@/game/api/auth"
 import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
 import { PlayerClaimService } from "@/game/api/services/playerClaim"
-import { GameParamsSchema } from "@/schemas/game/api/game"
+import { GameParamsSchema } from "@/schemas/game/api/data/game"
 import { PlayerClaimBodySchema } from "@/schemas/game/api/data/player"
 import { z } from "zod"
 

@@ -4,7 +4,7 @@ import { Authorization } from "@/game/api/auth"
 import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
 import { GameCreateService } from "@/game/api/services/gameCreate"
 import { z } from "zod"
-import { GameCreateBodySchema } from "@/schemas/game/api/game"
+import { GameCreateBodySchema } from "@/schemas/game/api/data/game"
 
 class GameCreateEndpoint extends ApiEndpointBase<
   z.ZodType,
