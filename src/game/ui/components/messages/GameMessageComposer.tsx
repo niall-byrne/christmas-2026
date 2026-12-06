@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react"
 import { MessageTextSchema } from "@/schemas/game/api/data/message"
 import { Button } from "@/ui/components/primitives/button"
 import { Input } from "@/ui/components/primitives/input"
-import { sendGameMessage } from "@/game/ui/components/messages/sendGameMessage"
+import { gameMessageSend } from "@/game/ui/components/messages/gameMessageSend"
 
 type GameMessageComposerProps = {
   gameId: string
@@ -35,7 +35,7 @@ export function GameMessageComposer({
     setError(null)
     setSending(true)
     try {
-      await sendGameMessage(gameId, parsedText.data)
+      await gameMessageSend(gameId, parsedText.data)
       setText("")
     } catch (caught) {
       setError(

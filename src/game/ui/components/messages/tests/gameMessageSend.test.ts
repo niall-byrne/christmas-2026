@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { sendGameMessage } from "@/game/ui/components/messages/sendGameMessage"
+import { gameMessageSend } from "@/game/ui/components/messages/gameMessageSend"
 
-describe("sendGameMessage", () => {
+describe("gameMessageSend", () => {
   const TEST_FIXTURES = {
     gameId: "a1b2c3d4e5f6g7h8i9j0k1l2",
     text: "Hello",
@@ -19,7 +19,7 @@ describe("sendGameMessage", () => {
     beforeEach(async () => {
       fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 202 }))
       vi.stubGlobal("fetch", fetchMock)
-      await sendGameMessage(TEST_FIXTURES.gameId, TEST_FIXTURES.text)
+      await gameMessageSend(TEST_FIXTURES.gameId, TEST_FIXTURES.text)
     })
 
     it("posts the message to the game endpoint", () => {
@@ -46,7 +46,7 @@ describe("sendGameMessage", () => {
         )
       vi.stubGlobal("fetch", fetchMock)
       try {
-        await sendGameMessage(TEST_FIXTURES.gameId, TEST_FIXTURES.text)
+        await gameMessageSend(TEST_FIXTURES.gameId, TEST_FIXTURES.text)
       } catch (error) {
         caughtError = error
       }
@@ -64,7 +64,7 @@ describe("sendGameMessage", () => {
       fetchMock = vi.fn().mockRejectedValue(new Error("network unavailable"))
       vi.stubGlobal("fetch", fetchMock)
       try {
-        await sendGameMessage(TEST_FIXTURES.gameId, TEST_FIXTURES.text)
+        await gameMessageSend(TEST_FIXTURES.gameId, TEST_FIXTURES.text)
       } catch (error) {
         caughtError = error
       }

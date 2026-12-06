@@ -1,4 +1,4 @@
-export async function sendGameMessage(
+export async function gameMessageSend(
   gameId: string,
   text: string
 ): Promise<void> {
