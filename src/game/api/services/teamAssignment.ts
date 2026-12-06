@@ -4,7 +4,7 @@ import type { AuthorizedPlayerSession } from "@/contracts/game/api/auth"
 import type { GameApiService } from "@/contracts/game/api"
 import type { ApiEndpointLogger } from "@/contracts/game/api/logger"
 import { redisKeys } from "@/game/api/redis/redisKeys"
-import { assignPlayerScript } from "@/game/api/redis/scripts/assignPlayer"
+import { teamAssignmentScript } from "@/game/api/redis/scripts/teamAssignment"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
 import { RedisClient } from "@/redis/api/client"
 import { GameStatePublishService } from "@/game/api/services/gameStatePublish"
@@ -44,7 +44,7 @@ export class TeamAssignmentService implements GameApiService<
   }: TeamAssignmentInput): Promise<TeamAssignmentOutput> {
     const result = await executeGameScript(
       this.client,
-      assignPlayerScript,
+      teamAssignmentScript,
       [
         redisKeys.game(gameId),
         redisKeys.team(gameId, teamId),

@@ -3,9 +3,9 @@ import type { GameApiRedisClient } from "@/game/api/redis/client"
 import type { AuthorizedPlayerSession } from "@/contracts/game/api/auth"
 import type { ApiEndpointLogger } from "@/contracts/game/api/logger"
 import type { GameApiService } from "@/contracts/game/api"
-import type { ApproveRemovalVoteResponse } from "@/contracts/game/api/data"
+import type { PlayerRemovalVoteApproveResponse } from "@/contracts/game/api/data"
 import { redisKeys } from "@/game/api/redis/redisKeys"
-import { approveRemovePlayerScript } from "@/game/api/redis/scripts/playerRemovalVote"
+import { playerRemovalVoteApproveScript } from "@/game/api/redis/scripts/playerRemovalVote"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 import { RedisClient } from "@/redis/api/client"
@@ -18,7 +18,7 @@ export interface PlayerRemovalVoteApproveInput {
   logger: Pick<ApiEndpointLogger, "warn">
 }
 
-export type PlayerRemovalVoteApproveOutput = ApproveRemovalVoteResponse
+export type PlayerRemovalVoteApproveOutput = PlayerRemovalVoteApproveResponse
 
 export class PlayerRemovalVoteApproveService implements GameApiService<
   PlayerRemovalVoteApproveInput,
@@ -40,7 +40,7 @@ export class PlayerRemovalVoteApproveService implements GameApiService<
   }: PlayerRemovalVoteApproveInput): Promise<PlayerRemovalVoteApproveOutput> {
     const result = await executeGameScript(
       this.client,
-      approveRemovePlayerScript,
+      playerRemovalVoteApproveScript,
       [
         redisKeys.game(gameId),
         redisKeys.players(gameId),

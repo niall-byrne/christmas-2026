@@ -9,7 +9,7 @@ import { gameIds } from "@/game/api/services/ids"
 import { GameJoinRateLimitService } from "@/game/api/services/gameJoinRateLimit"
 import { gamePasswords } from "@/game/api/services/password"
 import { redisKeys } from "@/game/api/redis/redisKeys"
-import { createGameScript } from "@/game/api/redis/scripts/createGame"
+import { gameCreateScript } from "@/game/api/redis/scripts/gameCreate"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 import { redisLookupKey } from "@/game/api/redis/redisLookupKey"
 import { RedisClient } from "@/redis/api/client"
@@ -66,7 +66,7 @@ export class GameCreateService implements GameApiService<
     }
 
     const result: unknown = await this.client.eval(
-      createGameScript,
+      gameCreateScript,
       2,
       redisKeys.game(gameId),
       redisKeys.cards(gameId),

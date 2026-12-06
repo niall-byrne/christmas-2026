@@ -9,7 +9,7 @@ import { AuthorizationError } from "@/game/api/error/auth"
 import { ApiRouteError } from "@/game/api/error/endpoint"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
-import { startLobbyGameScript } from "@/game/api/redis/scripts/startLobbyGame"
+import { gameLobbyTransitionScript } from "@/game/api/redis/scripts/gameLobbyTransition"
 import { GameStatePublishService } from "@/game/api/services/gameStatePublish"
 import { RedisClient } from "@/redis/api/client"
 export interface GameLobbyTransitionInput {
@@ -56,7 +56,7 @@ export class GameLobbyTransitionService implements GameApiService<
     const identity = await this.authorizePlayer(requestHeaders, gameId)
     const result = await executeGameScript(
       this.client,
-      startLobbyGameScript,
+      gameLobbyTransitionScript,
       [
         redisKeys.game(gameId),
         redisKeys.teams(gameId),

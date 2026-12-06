@@ -2,7 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   GAME_LOBBY_LEVEL,
-  type GetGameResponse,
+  type GameReadResponse,
 } from "@/contracts/game/api/data/game"
 import {
   SSE_HEARTBEAT_EVENT,
@@ -72,7 +72,7 @@ describe("useGameState", () => {
   function snapshot(
     revision: number,
     name = `Game ${revision}`
-  ): GetGameResponse {
+  ): GameReadResponse {
     return {
       gameId: TEST_FIXTURES.gameId,
       name,
@@ -108,7 +108,7 @@ describe("useGameState", () => {
 
   describe("when the event stream opens", () => {
     let source: MockEventSource
-    let getHookState: () => GetGameResponse | null
+    let getHookState: () => GameReadResponse | null
 
     beforeEach(() => {
       const hook = renderHook(() => useGameState(TEST_FIXTURES.gameId))
@@ -369,7 +369,7 @@ describe("useGameState", () => {
   })
 
   describe("when a live game snapshot arrives before a fetch response", () => {
-    let accepted: GetGameResponse
+    let accepted: GameReadResponse
 
     beforeEach(async () => {
       let finishFetch: ((response: Response) => void) | undefined
@@ -405,7 +405,7 @@ describe("useGameState", () => {
   })
 
   describe("when an older live game update arrives late", () => {
-    let accepted: GetGameResponse
+    let accepted: GameReadResponse
 
     beforeEach(() => {
       renderHook(() => useGameState(TEST_FIXTURES.gameId))
@@ -610,7 +610,7 @@ describe("useGameState", () => {
 
   describe("when the game request fails transiently", () => {
     let source: MockEventSource
-    let accepted: GetGameResponse
+    let accepted: GameReadResponse
 
     beforeEach(async () => {
       vi.useFakeTimers()

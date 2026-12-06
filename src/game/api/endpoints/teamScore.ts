@@ -4,16 +4,16 @@ import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
 import { TeamScoreUpdateService } from "@/game/api/services/teamScoreUpdate"
 import {
   TeamParamsSchema,
-  UpdateTeamScoreBodySchema,
+  TeamScoreUpdateBodySchema,
 } from "@/schemas/game/api/data/team"
 import { z } from "zod"
 
 class TeamScoreUpdateEndpoint extends ApiEndpointBase<
   typeof TeamParamsSchema,
-  typeof UpdateTeamScoreBodySchema
+  typeof TeamScoreUpdateBodySchema
 > {
   protected override paramsSchema = TeamParamsSchema
-  protected override bodySchema = UpdateTeamScoreBodySchema
+  protected override bodySchema = TeamScoreUpdateBodySchema
 
   protected async execute({
     params,
@@ -21,7 +21,7 @@ class TeamScoreUpdateEndpoint extends ApiEndpointBase<
     logger,
   }: ApiEndpointInput<
     z.output<typeof TeamParamsSchema>,
-    z.output<typeof UpdateTeamScoreBodySchema>
+    z.output<typeof TeamScoreUpdateBodySchema>
   >) {
     const data = await new TeamScoreUpdateService().execute({
       gameId: params.gameId,

@@ -1,20 +1,20 @@
 "use client"
 
-import type { GetGameResponse } from "@/contracts/game/api/data/game"
-import { GetGameResponseSchema } from "@/schemas/game/api/game"
+import type { GameReadResponse } from "@/contracts/game/api/data/game"
+import { GameReadResponseSchema } from "@/schemas/game/api/game"
 
 type Listener = () => void
 
 class GameClientState {
-  private readonly gameStates = new Map<string, GetGameResponse>()
+  private readonly gameStates = new Map<string, GameReadResponse>()
   private readonly listeners = new Map<string, Set<Listener>>()
 
-  getSnapshot(gameId: string): GetGameResponse | null {
+  getSnapshot(gameId: string): GameReadResponse | null {
     return this.gameStates.get(gameId) ?? null
   }
 
   applySnapshot(snapshot: unknown): boolean {
-    const parsed = GetGameResponseSchema.safeParse(snapshot)
+    const parsed = GameReadResponseSchema.safeParse(snapshot)
     if (!parsed.success) {
       return false
     }

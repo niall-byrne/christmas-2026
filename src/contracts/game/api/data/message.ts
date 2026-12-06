@@ -1,6 +1,6 @@
 import { GameEventType } from "@/contracts/game/api/data/gameEvent"
 
-export interface SendGameMessageResponse {
+export interface MessageSendResponse {
   ok: true
   id: string
   sentAt: string

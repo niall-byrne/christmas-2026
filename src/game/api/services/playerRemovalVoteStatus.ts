@@ -1,11 +1,11 @@
 import "server-only"
 import type { AuthorizedPlayerSession } from "@/contracts/game/api/auth"
 import type { GameApiService } from "@/contracts/game/api"
-import type { GetRemovalVoteStatusResponse } from "@/contracts/game/api/data"
+import type { PlayerRemovalVoteStatusResponse } from "@/contracts/game/api/data"
 import type { GameApiRedisClient } from "@/game/api/redis/client"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
-import { getRemovePlayerVoteStatusScript } from "@/game/api/redis/scripts/playerRemovalVote"
+import { playerRemovalVoteStatusScript } from "@/game/api/redis/scripts/playerRemovalVote"
 import { RedisClient } from "@/redis/api/client"
 
 export interface PlayerRemovalVoteStatusInput {
@@ -14,7 +14,7 @@ export interface PlayerRemovalVoteStatusInput {
   caller: AuthorizedPlayerSession
 }
 
-export type PlayerRemovalVoteStatusOutput = GetRemovalVoteStatusResponse
+export type PlayerRemovalVoteStatusOutput = PlayerRemovalVoteStatusResponse
 
 export class PlayerRemovalVoteStatusService implements GameApiService<
   PlayerRemovalVoteStatusInput,
@@ -34,7 +34,7 @@ export class PlayerRemovalVoteStatusService implements GameApiService<
   }: PlayerRemovalVoteStatusInput): Promise<PlayerRemovalVoteStatusOutput> {
     const result = await executeGameScript(
       this.client,
-      getRemovePlayerVoteStatusScript,
+      playerRemovalVoteStatusScript,
       [
         redisKeys.game(gameId),
         redisKeys.players(gameId),

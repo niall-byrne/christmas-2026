@@ -2,10 +2,10 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import { ApiRouteError } from "@/game/api/error/endpoint"
-import { parseMessageRateLimitResult } from "@/game/api/redis/scripts/messageRateLimitResult"
+import { messageRateLimitResultParse } from "@/game/api/redis/scripts/messageRateLimitResult"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 
-describe("parseMessageRateLimitResult", () => {
+describe("messageRateLimitResultParse", () => {
   const TEST_FIXTURES = {
     senderResult: [GAME_SCRIPT_RESULT.SUCCESS, "Alice", "", "", ""],
     assignedSenderResult: [
@@ -18,12 +18,12 @@ describe("parseMessageRateLimitResult", () => {
   } as const
 
   describe("when Redis returns valid sender data", () => {
-    let unassignedSender: ReturnType<typeof parseMessageRateLimitResult>
-    let assignedSender: ReturnType<typeof parseMessageRateLimitResult>
+    let unassignedSender: ReturnType<typeof messageRateLimitResultParse>
+    let assignedSender: ReturnType<typeof messageRateLimitResultParse>
 
     beforeEach(() => {
-      unassignedSender = parseMessageRateLimitResult(TEST_FIXTURES.senderResult)
-      assignedSender = parseMessageRateLimitResult(
+      unassignedSender = messageRateLimitResultParse(TEST_FIXTURES.senderResult)
+      assignedSender = messageRateLimitResultParse(
         TEST_FIXTURES.assignedSenderResult
       )
     })
@@ -52,7 +52,7 @@ describe("parseMessageRateLimitResult", () => {
 
     beforeEach(() => {
       try {
-        parseMessageRateLimitResult([ApiErrorCode.GAME_NOT_FOUND])
+        messageRateLimitResultParse([ApiErrorCode.GAME_NOT_FOUND])
       } catch (error) {
         caughtError = error
       }
@@ -72,7 +72,7 @@ describe("parseMessageRateLimitResult", () => {
 
     beforeEach(() => {
       try {
-        parseMessageRateLimitResult([ApiErrorCode.RATE_LIMITED, 1_500])
+        messageRateLimitResultParse([ApiErrorCode.RATE_LIMITED, 1_500])
       } catch (error) {
         caughtError = error
       }
@@ -93,7 +93,7 @@ describe("parseMessageRateLimitResult", () => {
 
     beforeEach(() => {
       try {
-        parseMessageRateLimitResult([GAME_SCRIPT_RESULT.SUCCESS, "Alice"])
+        messageRateLimitResultParse([GAME_SCRIPT_RESULT.SUCCESS, "Alice"])
       } catch (error) {
         caughtError = error
       }

@@ -1,12 +1,12 @@
 import "server-only"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import { gameMutationValidation } from "@/game/api/redis/scripts/mutationValidation"
-import { planPlayerRemovals } from "@/game/api/redis/scripts/planPlayerRemovals"
+import { playerRemovalPlan } from "@/game/api/redis/scripts/playerRemovalPlan"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 
-export const deleteTeamScript = `
+export const teamDeleteScript = `
   ${gameMutationValidation}
-  ${planPlayerRemovals}
+  ${playerRemovalPlan}
 
   local gameKey = KEYS[1]
   local teamsKey = KEYS[2]
@@ -38,7 +38,7 @@ export const deleteTeamScript = `
     return invalidGameState()
   end
 
-  local playerPlan = planPlayerRemovals(
+  local playerPlan = playerRemovalPlan(
     gameKey,
     gamePlayersKey,
     playerNamesKey,

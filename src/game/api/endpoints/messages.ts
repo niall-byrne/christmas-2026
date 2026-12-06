@@ -4,15 +4,15 @@ import { ApiErrorCode } from "@/contracts/game/api/data"
 import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
 import { MessageSendService } from "@/game/api/services/messageSend"
 import { GameParamsSchema } from "@/schemas/game/api/game"
-import { SendGameMessageRequestSchema } from "@/schemas/game/api/data/message"
+import { MessageSendRequestSchema } from "@/schemas/game/api/data/message"
 import { z } from "zod"
 
 class MessageSendEndpoint extends ApiEndpointBase<
   typeof GameParamsSchema,
-  typeof SendGameMessageRequestSchema
+  typeof MessageSendRequestSchema
 > {
   protected override paramsSchema = GameParamsSchema
-  protected override bodySchema = SendGameMessageRequestSchema
+  protected override bodySchema = MessageSendRequestSchema
   protected override requiresPlayerAuth = true
   protected override requireRequestBody = true
   protected override maxBodyBytes = 2 * 1024
@@ -26,7 +26,7 @@ class MessageSendEndpoint extends ApiEndpointBase<
     playerIdentity,
   }: ApiEndpointInput<
     z.output<typeof GameParamsSchema>,
-    z.output<typeof SendGameMessageRequestSchema>
+    z.output<typeof MessageSendRequestSchema>
   >) {
     const player = this.requirePlayerIdentity(playerIdentity)
     const data = await new MessageSendService().execute({

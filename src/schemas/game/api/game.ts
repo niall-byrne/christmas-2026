@@ -4,7 +4,7 @@ import {
   GAME_COMPLETE_LEVEL,
   GAME_LOBBY_LEVEL,
   type ActiveGameLevel,
-  type GetGameResponse,
+  type GameReadResponse,
 } from "@/contracts/game/api/data/game"
 import {
   BonusCardSchema,
@@ -45,14 +45,14 @@ export const GamePasswordSchema = z
   .min(1, ApiErrorCode.INVALID_GAME_PASSWORD)
   .max(128, ApiErrorCode.INVALID_GAME_PASSWORD)
 
-export const CreateGameBodySchema = z.object({
+export const GameCreateBodySchema = z.object({
   name: GameNameSchema,
   password: GamePasswordSchema,
   bonusCard: BonusCardSchema,
   cards: GameCardsSchema,
 })
 
-export const JoinGameBodySchema = z.object({
+export const GameJoinBodySchema = z.object({
   password: GamePasswordSchema,
 })
 
@@ -62,7 +62,7 @@ export const ExpectedRevisionSchema = z
   .positive(ApiErrorCode.INVALID_EXPECTED_REVISION)
   .safe(ApiErrorCode.INVALID_EXPECTED_REVISION)
 
-export const LobbyStartUpdateBodySchema = z
+export const GameLobbyTransitionBodySchema = z
   .object({
     level: z.literal(1, { error: ApiErrorCode.INVALID_LEVEL }),
     name: z.never().optional(),
@@ -70,7 +70,7 @@ export const LobbyStartUpdateBodySchema = z
   })
   .strict()
 
-export const GenericUpdateBodySchema = z
+export const GameUpdateGenericBodySchema = z
   .object({
     level: z
       .union(
@@ -85,7 +85,7 @@ export const GenericUpdateBodySchema = z
     message: ApiErrorCode.INVALID_LEVEL,
   })
 
-export const UpdateGameBodySchema = z
+export const GameUpdateBodySchema = z
   .object({
     level: GameLevelSchema.optional(),
     name: GameNameSchema.optional(),
@@ -170,7 +170,7 @@ const BaseGameResponseSchema = z.object({
   ),
 })
 
-export const GetGameResponseSchema: z.ZodType<GetGameResponse> = z.union([
+export const GameReadResponseSchema: z.ZodType<GameReadResponse> = z.union([
   BaseGameResponseSchema.extend({
     level: ActiveGameLevelSchema,
   }),

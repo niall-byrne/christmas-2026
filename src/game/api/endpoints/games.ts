@@ -2,7 +2,7 @@ import "server-only"
 import type { ApiEndpointInput } from "@/contracts/game/api"
 import type { ApiEndpointLogger } from "@/contracts/game/api/logger"
 import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
-import { GameParamsSchema, UpdateGameBodySchema } from "@/schemas/game/api/game"
+import { GameParamsSchema, GameUpdateBodySchema } from "@/schemas/game/api/game"
 import { Authorization } from "@/game/api/auth"
 import { GameLobbyTransitionService } from "@/game/api/services/gameLobbyTransition"
 import { GameReadService } from "@/game/api/services/gameRead"
@@ -30,10 +30,10 @@ class GameReadEndpoint extends ApiEndpointBase<typeof GameParamsSchema> {
 
 class GameUpdateEndpoint extends ApiEndpointBase<
   typeof GameParamsSchema,
-  typeof UpdateGameBodySchema
+  typeof GameUpdateBodySchema
 > {
   protected override paramsSchema = GameParamsSchema
-  protected override bodySchema = UpdateGameBodySchema
+  protected override bodySchema = GameUpdateBodySchema
 
   protected override async requiresPlayerAuthForRequest(
     request: Request
@@ -53,7 +53,7 @@ class GameUpdateEndpoint extends ApiEndpointBase<
 
   protected async executeLobbyStart(
     params: z.output<typeof GameParamsSchema>,
-    body: z.output<typeof UpdateGameBodySchema>,
+    body: z.output<typeof GameUpdateBodySchema>,
     request: Request,
     logger: ApiEndpointLogger
   ) {
@@ -82,7 +82,7 @@ class GameUpdateEndpoint extends ApiEndpointBase<
 
   protected async executeGenericUpdate(
     params: z.output<typeof GameParamsSchema>,
-    body: z.output<typeof UpdateGameBodySchema>,
+    body: z.output<typeof GameUpdateBodySchema>,
     logger: ApiEndpointLogger
   ) {
     const { gameId, name, level, createdAt } =
@@ -106,7 +106,7 @@ class GameUpdateEndpoint extends ApiEndpointBase<
     logger,
   }: ApiEndpointInput<
     z.output<typeof GameParamsSchema>,
-    z.output<typeof UpdateGameBodySchema>
+    z.output<typeof GameUpdateBodySchema>
   >) {
     if (body.level === 1) {
       return this.executeLobbyStart(params, body, request, logger)

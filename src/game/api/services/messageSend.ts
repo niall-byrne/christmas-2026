@@ -6,7 +6,7 @@ import type { GameApiService } from "@/contracts/game/api"
 import {
   ApiErrorCode,
   GameEventType,
-  type SendGameMessageResponse,
+  type MessageSendResponse,
 } from "@/contracts/game/api/data"
 import { ApiRouteError } from "@/game/api/error/endpoint"
 import type { MessageSender } from "@/game/api/redis/scripts/messageRateLimitResult"
@@ -20,7 +20,7 @@ export interface MessageSendInput {
   logger: Pick<ApiEndpointLogger, "error">
 }
 
-export type MessageSendOutput = SendGameMessageResponse
+export type MessageSendOutput = MessageSendResponse
 
 export class MessageSendService implements GameApiService<
   MessageSendInput,

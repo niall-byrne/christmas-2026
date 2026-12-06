@@ -16,14 +16,14 @@ export type CompletedGameLevel = typeof GAME_COMPLETE_LEVEL
 export type GameLevel = ActiveGameLevel | CompletedGameLevel
 
 // POST /api/v1/games
-export interface CreateGameRequest {
+export interface GameCreateRequest {
   name: string
   password: string
   bonusCard: string
   cards: CardState[]
 }
 
-export interface CreateGameResponse {
+export interface GameCreateResponse {
   gameId: string
   name: string
   level: GameLevel
@@ -40,7 +40,7 @@ interface BaseGameResponse {
   unassignedPlayers: UnassignedPlayerState[]
 }
 
-export type GetGameResponse =
+export type GameReadResponse =
   | (BaseGameResponse & {
       level: ActiveGameLevel
     })
@@ -51,21 +51,21 @@ export type GetGameResponse =
     })
 
 // POST /api/v1/games/[gameId]/join
-export interface JoinGameRequest {
+export interface GameJoinRequest {
   password: string
 }
 
-export interface JoinGameResponse {
+export interface GameJoinResponse {
   gameId: string
 }
 
 // PATCH /api/v1/games/[gameId]
-export interface UpdateGameRequest {
+export interface GameUpdateRequest {
   level?: GameLevel
   name?: string
 }
 
-export interface UpdateGameResponse {
+export interface GameUpdateResponse {
   gameId: string
   name: string
   level: GameLevel

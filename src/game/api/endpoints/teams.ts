@@ -5,17 +5,17 @@ import { TeamCreateService } from "@/game/api/services/teamCreate"
 import { TeamDeleteService } from "@/game/api/services/teamDelete"
 import { GameParamsSchema } from "@/schemas/game/api/game"
 import {
-  CreateTeamBodySchema,
+  TeamCreateBodySchema,
   TeamParamsSchema,
 } from "@/schemas/game/api/data/team"
 import { z } from "zod"
 
 class TeamCreateEndpoint extends ApiEndpointBase<
   typeof GameParamsSchema,
-  typeof CreateTeamBodySchema
+  typeof TeamCreateBodySchema
 > {
   protected override paramsSchema = GameParamsSchema
-  protected override bodySchema = CreateTeamBodySchema
+  protected override bodySchema = TeamCreateBodySchema
 
   protected async execute({
     params,
@@ -23,7 +23,7 @@ class TeamCreateEndpoint extends ApiEndpointBase<
     logger,
   }: ApiEndpointInput<
     z.output<typeof GameParamsSchema>,
-    z.output<typeof CreateTeamBodySchema>
+    z.output<typeof TeamCreateBodySchema>
   >) {
     const data = await new TeamCreateService().execute({
       gameId: params.gameId,

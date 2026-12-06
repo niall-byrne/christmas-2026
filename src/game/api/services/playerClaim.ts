@@ -11,7 +11,7 @@ import { GameScriptContractError } from "@/game/api/redis/scripts/errors/gameScr
 import { gameIds } from "@/game/api/services/ids"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { redisLookupKey } from "@/game/api/redis/redisLookupKey"
-import { addPlayerScript } from "@/game/api/redis/scripts/addPlayer"
+import { playerClaimScript } from "@/game/api/redis/scripts/playerClaim"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
 import { RedisClient } from "@/redis/api/client"
 import { GameStatePublishService } from "@/game/api/services/gameStatePublish"
@@ -64,7 +64,7 @@ export class PlayerClaimService implements GameApiService<
     const playerId = gameIds.createEntityId()
     const result = await executeGameScript(
       this.client,
-      addPlayerScript,
+      playerClaimScript,
       [
         redisKeys.game(gameId),
         redisKeys.cards(gameId),

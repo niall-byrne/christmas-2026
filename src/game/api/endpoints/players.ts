@@ -4,15 +4,15 @@ import { Authorization } from "@/game/api/auth"
 import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
 import { PlayerClaimService } from "@/game/api/services/playerClaim"
 import { GameParamsSchema } from "@/schemas/game/api/game"
-import { AddPlayerBodySchema } from "@/schemas/game/api/data/player"
+import { PlayerClaimBodySchema } from "@/schemas/game/api/data/player"
 import { z } from "zod"
 
 class PlayerClaimEndpoint extends ApiEndpointBase<
   typeof GameParamsSchema,
-  typeof AddPlayerBodySchema
+  typeof PlayerClaimBodySchema
 > {
   protected override paramsSchema = GameParamsSchema
-  protected override bodySchema = AddPlayerBodySchema
+  protected override bodySchema = PlayerClaimBodySchema
 
   private createClaimResponse(
     created: boolean,
@@ -38,7 +38,7 @@ class PlayerClaimEndpoint extends ApiEndpointBase<
     logger,
   }: ApiEndpointInput<
     z.output<typeof GameParamsSchema>,
-    z.output<typeof AddPlayerBodySchema>
+    z.output<typeof PlayerClaimBodySchema>
   >) {
     const { created, claim } = await new PlayerClaimService().execute({
       gameId: params.gameId,

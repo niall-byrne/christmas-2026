@@ -3,15 +3,15 @@ import type { ApiEndpointInput } from "@/contracts/game/api"
 import { Authorization } from "@/game/api/auth"
 import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
 import { GameJoinService } from "@/game/api/services/gameJoin"
-import { GameParamsSchema, JoinGameBodySchema } from "@/schemas/game/api/game"
+import { GameParamsSchema, GameJoinBodySchema } from "@/schemas/game/api/game"
 import { z } from "zod"
 
 class GameJoinEndpoint extends ApiEndpointBase<
   typeof GameParamsSchema,
-  typeof JoinGameBodySchema
+  typeof GameJoinBodySchema
 > {
   protected override paramsSchema = GameParamsSchema
-  protected override bodySchema = JoinGameBodySchema
+  protected override bodySchema = GameJoinBodySchema
   protected override requiresAnonymousSession = false
 
   protected async execute({
@@ -20,7 +20,7 @@ class GameJoinEndpoint extends ApiEndpointBase<
     request,
   }: ApiEndpointInput<
     z.output<typeof GameParamsSchema>,
-    z.output<typeof JoinGameBodySchema>
+    z.output<typeof GameJoinBodySchema>
   >) {
     const { gameId } = await new GameJoinService().execute({
       gameId: params.gameId,

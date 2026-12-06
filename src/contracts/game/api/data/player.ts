@@ -11,18 +11,18 @@ export interface UnassignedPlayerState {
 }
 
 // POST /api/v1/games/[gameId]/players
-export interface ClaimPlayerRequest {
+export interface PlayerClaimRequest {
   name: string
 }
 
-export interface ClaimPlayerResponse {
+export interface PlayerClaimResponse {
   playerId: string
   name: string
   teamId: string | null
 }
 
 // POST /api/v1/games/[gameId]/teams/[teamId]/players
-export interface AssignPlayerResponse {
+export interface TeamAssignmentResponse {
   playerId: string
   name: string
   teamId: string
@@ -30,19 +30,19 @@ export interface AssignPlayerResponse {
 }
 
 // DELETE /api/v1/games/[gameId]/players
-export interface RemovePlayerResponse {
+export interface PlayerRemoveSelfResponse {
   message: string
 }
 
 // GET /api/v1/games/[gameId]/players/[playerId]/remove-vote
-export interface GetRemovalVoteStatusResponse {
+export interface PlayerRemovalVoteStatusResponse {
   targetPlayerId: string
   pending: boolean
   approved: boolean
 }
 
 // POST /api/v1/games/[gameId]/players/[playerId]/remove-vote
-export interface ApproveRemovalVoteResponse {
+export interface PlayerRemovalVoteApproveResponse {
   targetPlayerId: string
   approvals: number
   requiredApprovals: number
@@ -52,7 +52,7 @@ export interface ApproveRemovalVoteResponse {
 }
 
 // DELETE /api/v1/games/[gameId]/players/[playerId]/remove-vote
-export interface CancelRemovalVoteResponse {
+export interface PlayerRemovalVoteCancelResponse {
   targetPlayerId: string
   pending: boolean
   approved: false

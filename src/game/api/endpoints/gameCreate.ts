@@ -4,19 +4,19 @@ import { Authorization } from "@/game/api/auth"
 import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
 import { GameCreateService } from "@/game/api/services/gameCreate"
 import { z } from "zod"
-import { CreateGameBodySchema } from "@/schemas/game/api/game"
+import { GameCreateBodySchema } from "@/schemas/game/api/game"
 
 class GameCreateEndpoint extends ApiEndpointBase<
   z.ZodType,
-  typeof CreateGameBodySchema
+  typeof GameCreateBodySchema
 > {
-  protected override bodySchema = CreateGameBodySchema
+  protected override bodySchema = GameCreateBodySchema
   protected override requiresAnonymousSession = false
 
   protected async execute({
     body,
     request,
-  }: ApiEndpointInput<unknown, z.output<typeof CreateGameBodySchema>>) {
+  }: ApiEndpointInput<unknown, z.output<typeof GameCreateBodySchema>>) {
     const { gameId, name, level } = await new GameCreateService().execute({
       ...body,
       requestHeaders: request.headers,

@@ -1,7 +1,7 @@
 import "server-only"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 
-export const readGameSnapshotScript = `
+export const gameReadSnapshotScript = `
   local gameHash = redis.call("HGETALL", KEYS[1])
   if #gameHash == 0 then
     return { "${GAME_SCRIPT_RESULT.NOT_FOUND}" }

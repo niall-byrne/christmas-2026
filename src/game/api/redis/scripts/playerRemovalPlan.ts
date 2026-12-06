@@ -1,8 +1,8 @@
 import "server-only"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 
-export const planPlayerRemovals = `
-  local function planPlayerRemovals(
+export const playerRemovalPlan = `
+  local function playerRemovalPlan(
     gameKey,
     gamePlayersKey,
     playerNamesKey,

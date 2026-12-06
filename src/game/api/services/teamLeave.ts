@@ -6,7 +6,7 @@ import type { ApiEndpointLogger } from "@/contracts/game/api/logger"
 import { GameScriptContractErrorCode } from "@/contracts/game/api/data/gameScript"
 import { GameScriptContractError } from "@/game/api/redis/scripts/errors/gameScriptContract"
 import { redisKeys } from "@/game/api/redis/redisKeys"
-import { leaveTeamScript } from "@/game/api/redis/scripts/leaveTeam"
+import { teamLeaveScript } from "@/game/api/redis/scripts/teamLeave"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
 import { RedisClient } from "@/redis/api/client"
 import { GameStatePublishService } from "@/game/api/services/gameStatePublish"
@@ -46,7 +46,7 @@ export class TeamLeaveService implements GameApiService<
   }: TeamLeaveInput): Promise<TeamLeaveOutput> {
     const result = await executeGameScript(
       this.client,
-      leaveTeamScript,
+      teamLeaveScript,
       [
         redisKeys.game(gameId),
         redisKeys.team(gameId, teamId),

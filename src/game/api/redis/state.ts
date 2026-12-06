@@ -1,7 +1,7 @@
 import "server-only"
 import {
   GAME_COMPLETE_LEVEL,
-  type GetGameResponse,
+  type GameReadResponse,
 } from "@/contracts/game/api/data/game"
 import type { CardState } from "@/contracts/game/api/data/card"
 import type { TeamState } from "@/contracts/game/api/data/team"
@@ -10,10 +10,10 @@ import {
   InvalidGameStateError,
 } from "@/game/api/error/state"
 import { redisKeys } from "@/game/api/redis/redisKeys"
-import { readGameSnapshotScript } from "@/game/api/redis/scripts/readGameSnapshot"
+import { gameReadSnapshotScript } from "@/game/api/redis/scripts/gameReadSnapshot"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 import { RedisClient } from "@/redis/api/client"
-import { GetGameResponseSchema } from "@/schemas/game/api/game"
+import { GameReadResponseSchema } from "@/schemas/game/api/game"
 
 type GameHash = Record<string, string>
 type SnapshotUnassignedPlayer = {
@@ -34,9 +34,9 @@ export class GameState {
     this.client = RedisClient.getClient()
   }
 
-  async read(): Promise<GetGameResponse | null> {
+  async read(): Promise<GameReadResponse | null> {
     const result: unknown = await this.client.eval(
-      readGameSnapshotScript,
+      gameReadSnapshotScript,
       4,
       redisKeys.game(this.gameId),
       redisKeys.cards(this.gameId),
@@ -237,8 +237,8 @@ export class GameState {
       }))
   }
 
-  protected validate(state: Record<string, unknown>): GetGameResponse {
-    const parsed = GetGameResponseSchema.safeParse(state)
+  protected validate(state: Record<string, unknown>): GameReadResponse {
+    const parsed = GameReadResponseSchema.safeParse(state)
     if (!parsed.success) {
       throw new InvalidGameStateError(
         parsed.error.issues[0]?.message ??

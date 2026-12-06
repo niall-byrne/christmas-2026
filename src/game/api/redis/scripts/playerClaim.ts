@@ -3,7 +3,7 @@ import { ApiErrorCode } from "@/contracts/game/api/data"
 import { gameMutationValidation } from "@/game/api/redis/scripts/mutationValidation"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 
-export const addPlayerScript = `
+export const playerClaimScript = `
   ${gameMutationValidation}
 
   local gameKey = KEYS[1]

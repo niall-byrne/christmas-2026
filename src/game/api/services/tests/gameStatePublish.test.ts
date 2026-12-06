@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import type { GetGameResponse } from "@/contracts/game/api/data/game"
+import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import type { ApiEndpointLogger } from "@/contracts/game/api/logger"
 import { GAME_COMPLETE_LEVEL } from "@/contracts/game/api/data/game"
 import {
@@ -15,7 +15,7 @@ import { GameEventType } from "@/contracts/game/api/data"
 
 vi.mock("@/game/api/redis/state", () => ({
   GameState: class {
-    async read(): Promise<GetGameResponse | null> {
+    async read(): Promise<GameReadResponse | null> {
       return null
     }
   },
@@ -39,7 +39,7 @@ describe("GameStatePublishService", () => {
       unassignedPlayers: [],
       bonusCard: "Bonus",
       cards: [],
-    } satisfies GetGameResponse,
+    } satisfies GameReadResponse,
   }
 
   const loggerWarn = vi.fn()

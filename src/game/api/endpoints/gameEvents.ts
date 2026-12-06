@@ -7,7 +7,9 @@ import { z } from "zod"
 
 export const dynamic = "force-dynamic"
 
-class GameEventsEndpoint extends ApiEndpointBase<typeof GameParamsSchema> {
+class GameEventsStreamEndpoint extends ApiEndpointBase<
+  typeof GameParamsSchema
+> {
   protected override paramsSchema = GameParamsSchema
 
   protected execute({
@@ -21,4 +23,4 @@ class GameEventsEndpoint extends ApiEndpointBase<typeof GameParamsSchema> {
   }
 }
 
-export const GET = new GameEventsEndpoint().handle
+export const GET = new GameEventsStreamEndpoint().handle

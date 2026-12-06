@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import type { GetGameResponse } from "@/contracts/game/api/data/game"
+import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import { GameState } from "@/game/api/redis/state"
 import { GameReadService } from "@/game/api/services/gameRead"
 
 vi.mock("@/game/api/redis/state", () => ({
   GameState: class {
-    async read(): Promise<GetGameResponse | null> {
+    async read(): Promise<GameReadResponse | null> {
       return null
     }
   },
@@ -24,7 +24,7 @@ describe("GameReadService", () => {
       recipients: [],
       teams: [],
       unassignedPlayers: [],
-    } satisfies GetGameResponse,
+    } satisfies GameReadResponse,
   }
 
   const logger = { info: vi.fn() }
@@ -34,7 +34,7 @@ describe("GameReadService", () => {
   })
 
   describe("when the game snapshot exists", () => {
-    let result: GetGameResponse | null
+    let result: GameReadResponse | null
 
     beforeEach(async () => {
       vi.spyOn(GameState.prototype, "read").mockResolvedValue(

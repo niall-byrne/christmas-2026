@@ -2,9 +2,9 @@ import "server-only"
 import type { GameApiRedisClient } from "@/game/api/redis/client"
 import type { AuthorizedPlayerSession } from "@/contracts/game/api/auth"
 import type { GameApiService } from "@/contracts/game/api"
-import type { CancelRemovalVoteResponse } from "@/contracts/game/api/data"
+import type { PlayerRemovalVoteCancelResponse } from "@/contracts/game/api/data"
 import { redisKeys } from "@/game/api/redis/redisKeys"
-import { cancelRemovePlayerScript } from "@/game/api/redis/scripts/playerRemovalVote"
+import { playerRemovalVoteCancelScript } from "@/game/api/redis/scripts/playerRemovalVote"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
 import { RedisClient } from "@/redis/api/client"
 
@@ -14,7 +14,7 @@ export interface PlayerRemovalVoteCancelInput {
   caller: AuthorizedPlayerSession
 }
 
-export type PlayerRemovalVoteCancelOutput = CancelRemovalVoteResponse
+export type PlayerRemovalVoteCancelOutput = PlayerRemovalVoteCancelResponse
 
 export class PlayerRemovalVoteCancelService implements GameApiService<
   PlayerRemovalVoteCancelInput,
@@ -34,7 +34,7 @@ export class PlayerRemovalVoteCancelService implements GameApiService<
   }: PlayerRemovalVoteCancelInput): Promise<PlayerRemovalVoteCancelOutput> {
     const result = await executeGameScript(
       this.client,
-      cancelRemovePlayerScript,
+      playerRemovalVoteCancelScript,
       [
         redisKeys.game(gameId),
         redisKeys.removePlayerVote(gameId, targetPlayerId),

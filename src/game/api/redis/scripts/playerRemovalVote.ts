@@ -2,12 +2,12 @@ import "server-only"
 // Atomic Redis scripts for removal-vote actions and caller-specific status.
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import { gameMutationValidation } from "@/game/api/redis/scripts/mutationValidation"
-import { planPlayerRemovals } from "@/game/api/redis/scripts/planPlayerRemovals"
+import { playerRemovalPlan } from "@/game/api/redis/scripts/playerRemovalPlan"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 
-export const approveRemovePlayerScript = `
+export const playerRemovalVoteApproveScript = `
   ${gameMutationValidation}
-  ${planPlayerRemovals}
+  ${playerRemovalPlan}
 
   local gameKey = KEYS[1]
   local gamePlayersKey = KEYS[2]
@@ -44,7 +44,7 @@ export const approveRemovePlayerScript = `
 
   local approvalAlreadyExists =
     redis.call("SISMEMBER", approvalsKey, callerId) == 1
-  local plan = planPlayerRemovals(
+  local plan = playerRemovalPlan(
     gameKey,
     gamePlayersKey,
     playerNamesKey,
@@ -95,7 +95,7 @@ export const approveRemovePlayerScript = `
   }
 `
 
-export const cancelRemovePlayerScript = `
+export const playerRemovalVoteCancelScript = `
   ${gameMutationValidation}
 
   local gameKey = KEYS[1]
@@ -141,7 +141,7 @@ export const cancelRemovePlayerScript = `
   }
 `
 
-export const getRemovePlayerVoteStatusScript = `
+export const playerRemovalVoteStatusScript = `
   ${gameMutationValidation}
 
   local gameKey = KEYS[1]

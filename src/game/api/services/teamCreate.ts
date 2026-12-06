@@ -5,7 +5,7 @@ import type { GameApiService } from "@/contracts/game/api"
 import { GameScriptContractErrorCode } from "@/contracts/game/api/data/gameScript"
 import { GameScriptContractError } from "@/game/api/redis/scripts/errors/gameScriptContract"
 import { gameIds } from "@/game/api/services/ids"
-import { createTeamScript } from "@/game/api/redis/scripts/createTeam"
+import { teamCreateScript } from "@/game/api/redis/scripts/teamCreate"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { redisLookupKey } from "@/game/api/redis/redisLookupKey"
@@ -49,7 +49,7 @@ export class TeamCreateService implements GameApiService<
     const teamId = gameIds.createEntityId()
     const result = await executeGameScript(
       this.client,
-      createTeamScript,
+      teamCreateScript,
       [
         redisKeys.game(gameId),
         redisKeys.teams(gameId),

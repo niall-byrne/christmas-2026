@@ -37,7 +37,7 @@ class PlayerRemovalVoteStatusEndpoint extends ApiEndpointBase<
   }
 }
 
-class PlayerRemovalApproveEndpoint extends ApiEndpointBase<
+class PlayerRemovalVoteApproveEndpoint extends ApiEndpointBase<
   typeof PlayerRemovalVoteParamsSchema
 > {
   protected override paramsSchema = PlayerRemovalVoteParamsSchema
@@ -66,7 +66,7 @@ class PlayerRemovalApproveEndpoint extends ApiEndpointBase<
   }
 }
 
-class PlayerRemovalCancelEndpoint extends ApiEndpointBase<
+class PlayerRemovalVoteCancelEndpoint extends ApiEndpointBase<
   typeof PlayerRemovalVoteParamsSchema
 > {
   protected override paramsSchema = PlayerRemovalVoteParamsSchema
@@ -93,6 +93,6 @@ class PlayerRemovalCancelEndpoint extends ApiEndpointBase<
   }
 }
 
-export const POST = new PlayerRemovalApproveEndpoint().handle
-export const DELETE = new PlayerRemovalCancelEndpoint().handle
+export const POST = new PlayerRemovalVoteApproveEndpoint().handle
+export const DELETE = new PlayerRemovalVoteCancelEndpoint().handle
 export const GET = new PlayerRemovalVoteStatusEndpoint().handle

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import type { CreateGameRequest } from "@/contracts/game/api/data"
+import type { GameCreateRequest } from "@/contracts/game/api/data"
 import { validateCreateGameData } from "@/cli/commands/create-game/validateGameData"
 import { CliBaseError } from "@/cli/lib/error/bases/cliBaseError"
 
@@ -13,11 +13,11 @@ describe("validateCreateGameData", () => {
         { recipient: "Alice", identifier: "Gold Star" },
         { recipient: "Bob", identifier: "Pine Tree" },
       ],
-    } satisfies CreateGameRequest,
+    } satisfies GameCreateRequest,
   }
 
   describe("when game data matches the create-game schema", () => {
-    let parsedData: CreateGameRequest
+    let parsedData: GameCreateRequest
 
     beforeEach(() => {
       parsedData = validateCreateGameData(TEST_FIXTURES.validGame)

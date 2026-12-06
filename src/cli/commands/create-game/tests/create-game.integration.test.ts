@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import type { CreateGameResponse } from "@/contracts/game/api/data"
+import type { GameCreateResponse } from "@/contracts/game/api/data"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import { DividerStep } from "@/cli/lib/step/dividerStep"
 import { getTerminalWidth } from "@/cli/lib/util/terminal"
@@ -91,7 +91,7 @@ describe("create-game integration", () => {
           gameId: TEST_FIXTURES.gameId,
           name: TEST_FIXTURES.game.name,
           level: 0,
-        } satisfies CreateGameResponse,
+        } satisfies GameCreateResponse,
         { status: 201 }
       )
     )

@@ -12,7 +12,7 @@ export const PlayerNameSchema = z
   .min(1, ApiErrorCode.INVALID_PLAYER_NAME)
   .max(80, ApiErrorCode.INVALID_PLAYER_NAME)
 
-export const AddPlayerBodySchema = z.object({
+export const PlayerClaimBodySchema = z.object({
   name: PlayerNameSchema,
 })
 

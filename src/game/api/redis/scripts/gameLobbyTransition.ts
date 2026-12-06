@@ -37,7 +37,7 @@ export enum LobbyStartInvalidStateReason {
   TEAM_ROSTER_DISAGREES_WITH_PLAYER_TEAM = "team roster disagrees with player team_id",
 }
 
-export const startLobbyGameScript = `
+export const gameLobbyTransitionScript = `
   ${gameMutationValidation}
 
   local function invalidLobbyStartState(reason)

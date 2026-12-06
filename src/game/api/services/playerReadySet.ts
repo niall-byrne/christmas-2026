@@ -5,7 +5,7 @@ import type { GameApiService } from "@/contracts/game/api"
 import type { ApiEndpointLogger } from "@/contracts/game/api/logger"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
-import { setReadyStatusScript } from "@/game/api/redis/scripts/setReadyStatus"
+import { playerReadySetScript } from "@/game/api/redis/scripts/playerReadySet"
 import { RedisClient } from "@/redis/api/client"
 import { GameStatePublishService } from "@/game/api/services/gameStatePublish"
 
@@ -41,7 +41,7 @@ export class PlayerReadySetService implements GameApiService<
   }: PlayerReadySetInput): Promise<PlayerReadySetOutput> {
     const result = await executeGameScript(
       this.client,
-      setReadyStatusScript,
+      playerReadySetScript,
       [
         redisKeys.game(gameId),
         redisKeys.gamePlayer(gameId, player.playerId),

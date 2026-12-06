@@ -4,7 +4,7 @@ import type { GameApiService } from "@/contracts/game/api"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { messageRateLimitScript } from "@/game/api/redis/scripts/messageRateLimit"
 import {
-  parseMessageRateLimitResult,
+  messageRateLimitResultParse,
   type MessageSender,
 } from "@/game/api/redis/scripts/messageRateLimitResult"
 import { RedisClient } from "@/redis/api/client"
@@ -39,6 +39,6 @@ export class MessageSenderReadService implements GameApiService<
       redisKeys.teamPrefix(gameId),
       playerId
     )
-    return parseMessageRateLimitResult(result)
+    return messageRateLimitResultParse(result)
   }
 }

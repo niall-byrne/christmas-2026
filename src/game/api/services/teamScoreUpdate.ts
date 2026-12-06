@@ -7,7 +7,7 @@ import { GameScriptContractError } from "@/game/api/redis/scripts/errors/gameScr
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
-import { updateTeamScoreScript } from "@/game/api/redis/scripts/updateTeamScore"
+import { teamScoreUpdateScript } from "@/game/api/redis/scripts/teamScoreUpdate"
 import { RedisClient } from "@/redis/api/client"
 import { GameStatePublishService } from "@/game/api/services/gameStatePublish"
 
@@ -43,7 +43,7 @@ export class TeamScoreUpdateService implements GameApiService<
   }: TeamScoreUpdateInput): Promise<TeamScoreUpdateOutput> {
     const result = await executeGameScript(
       this.client,
-      updateTeamScoreScript,
+      teamScoreUpdateScript,
       [redisKeys.game(gameId), redisKeys.team(gameId, teamId)],
       [String(delta)]
     )

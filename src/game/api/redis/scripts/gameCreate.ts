@@ -1,7 +1,7 @@
 import "server-only"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 
-export const createGameScript = `
+export const gameCreateScript = `
   local gameKey = KEYS[1]
   local cardsKey = KEYS[2]
 

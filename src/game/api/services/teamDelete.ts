@@ -2,7 +2,7 @@ import "server-only"
 import type { GameApiRedisClient } from "@/game/api/redis/client"
 import type { ApiEndpointLogger } from "@/contracts/game/api/logger"
 import type { GameApiService } from "@/contracts/game/api"
-import { deleteTeamScript } from "@/game/api/redis/scripts/deleteTeam"
+import { teamDeleteScript } from "@/game/api/redis/scripts/teamDelete"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { redisLookupKey } from "@/game/api/redis/redisLookupKey"
@@ -44,7 +44,7 @@ export class TeamDeleteService implements GameApiService<
     ])
     await executeGameScript(
       this.client,
-      deleteTeamScript,
+      teamDeleteScript,
       [
         redisKeys.game(gameId),
         redisKeys.teams(gameId),

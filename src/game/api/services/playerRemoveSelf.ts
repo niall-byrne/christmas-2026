@@ -3,7 +3,7 @@ import type { GameApiRedisClient } from "@/game/api/redis/client"
 import type { AuthorizedPlayerSession } from "@/contracts/game/api/auth"
 import type { ApiEndpointLogger } from "@/contracts/game/api/logger"
 import type { GameApiService } from "@/contracts/game/api"
-import { removePlayerClaimScript } from "@/game/api/redis/scripts/removePlayerClaim"
+import { playerRemoveSelfScript } from "@/game/api/redis/scripts/playerRemoveSelf"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { RedisClient } from "@/redis/api/client"
@@ -38,7 +38,7 @@ export class PlayerRemoveSelfService implements GameApiService<
   }: PlayerRemoveSelfInput): Promise<PlayerRemoveSelfOutput> {
     await executeGameScript(
       this.client,
-      removePlayerClaimScript,
+      playerRemoveSelfScript,
       [
         redisKeys.game(gameId),
         redisKeys.players(gameId),

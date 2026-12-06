@@ -1,12 +1,12 @@
 import "server-only"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import { gameMutationValidation } from "@/game/api/redis/scripts/mutationValidation"
-import { planPlayerRemovals } from "@/game/api/redis/scripts/planPlayerRemovals"
+import { playerRemovalPlan } from "@/game/api/redis/scripts/playerRemovalPlan"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 
-export const removePlayerClaimScript = `
+export const playerRemoveSelfScript = `
   ${gameMutationValidation}
-  ${planPlayerRemovals}
+  ${playerRemovalPlan}
 
   local gameKey = KEYS[1]
   local gamePlayersKey = KEYS[2]
@@ -29,7 +29,7 @@ export const removePlayerClaimScript = `
 
   local playerId = ARGV[1]
   local resolveVotes = redis.call("HGET", gameKey, "level") == "0"
-  local plan = planPlayerRemovals(
+  local plan = playerRemovalPlan(
     gameKey,
     gamePlayersKey,
     playerNamesKey,

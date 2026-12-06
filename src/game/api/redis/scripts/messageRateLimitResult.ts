@@ -10,7 +10,7 @@ export type MessageSender = {
   teamColor: string | null
 }
 
-export function parseMessageRateLimitResult(result: unknown): MessageSender {
+export function messageRateLimitResultParse(result: unknown): MessageSender {
   if (!isScriptResult(result)) {
     throw new Error("Redis message script returned an invalid result")
   }

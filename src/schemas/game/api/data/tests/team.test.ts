@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import {
-  HEX_COLOR_REGEX,
+  TEAM_HEX_COLOR_REGEX,
   TeamNameSchema,
   TeamColorSchema,
-  ScoreDeltaSchema,
-  CreateTeamBodySchema,
-  UpdateTeamScoreBodySchema,
+  TeamScoreDeltaSchema,
+  TeamCreateBodySchema,
+  TeamScoreUpdateBodySchema,
   TeamParamsSchema,
   TeamHashSchema,
 } from "@/schemas/game/api/data/team"
@@ -15,20 +15,20 @@ const VALID_GAME_ID = "a1b2c3d4e5f6g7h8i9j0k1l2"
 const VALID_TEAM_ID = "z9y8x7w6v5u4t3s2r1q0p9o8"
 
 describe("team schemas", () => {
-  describe("HEX_COLOR_REGEX", () => {
+  describe("TEAM_HEX_COLOR_REGEX", () => {
     it("matches valid 6-digit HTML hex colours", () => {
-      expect(HEX_COLOR_REGEX.test("#ef4444")).toBe(true)
-      expect(HEX_COLOR_REGEX.test("#16A34A")).toBe(true)
-      expect(HEX_COLOR_REGEX.test("#000000")).toBe(true)
-      expect(HEX_COLOR_REGEX.test("#FFFFFF")).toBe(true)
+      expect(TEAM_HEX_COLOR_REGEX.test("#ef4444")).toBe(true)
+      expect(TEAM_HEX_COLOR_REGEX.test("#16A34A")).toBe(true)
+      expect(TEAM_HEX_COLOR_REGEX.test("#000000")).toBe(true)
+      expect(TEAM_HEX_COLOR_REGEX.test("#FFFFFF")).toBe(true)
     })
 
     it("rejects strings without #, wrong lengths, or non-hex characters", () => {
-      expect(HEX_COLOR_REGEX.test("ef4444")).toBe(false)
-      expect(HEX_COLOR_REGEX.test("#fff")).toBe(false)
-      expect(HEX_COLOR_REGEX.test("#ef4444ff")).toBe(false)
-      expect(HEX_COLOR_REGEX.test("#gggggg")).toBe(false)
-      expect(HEX_COLOR_REGEX.test("red")).toBe(false)
+      expect(TEAM_HEX_COLOR_REGEX.test("ef4444")).toBe(false)
+      expect(TEAM_HEX_COLOR_REGEX.test("#fff")).toBe(false)
+      expect(TEAM_HEX_COLOR_REGEX.test("#ef4444ff")).toBe(false)
+      expect(TEAM_HEX_COLOR_REGEX.test("#gggggg")).toBe(false)
+      expect(TEAM_HEX_COLOR_REGEX.test("red")).toBe(false)
     })
   })
 
@@ -83,9 +83,9 @@ describe("team schemas", () => {
     })
   })
 
-  describe("ScoreDeltaSchema", () => {
+  describe("TeamScoreDeltaSchema", () => {
     it.each([0, 10, -5, 1000])("accepts integer delta %i", (delta) => {
-      expect(ScoreDeltaSchema.parse(delta)).toBe(delta)
+      expect(TeamScoreDeltaSchema.parse(delta)).toBe(delta)
     })
 
     it.each([
@@ -94,7 +94,7 @@ describe("team schemas", () => {
       ["NaN", Number.NaN],
       ["undefined", undefined],
     ])("rejects %s with INVALID_SCORE_DELTA", (_label, input) => {
-      const result = ScoreDeltaSchema.safeParse(input)
+      const result = TeamScoreDeltaSchema.safeParse(input)
       expect(result.success).toBe(false)
       if (!result.success) {
         expect(result.error.issues[0]?.message).toBe(
@@ -104,10 +104,10 @@ describe("team schemas", () => {
     })
   })
 
-  describe("CreateTeamBodySchema", () => {
+  describe("TeamCreateBodySchema", () => {
     it("validates, trims, and normalizes name and hex color", () => {
       expect(
-        CreateTeamBodySchema.parse({ name: " Blue Jays ", color: " #3B82F6 " })
+        TeamCreateBodySchema.parse({ name: " Blue Jays ", color: " #3B82F6 " })
       ).toEqual({
         name: "Blue Jays",
         color: "#3b82f6",
@@ -115,9 +115,9 @@ describe("team schemas", () => {
     })
   })
 
-  describe("UpdateTeamScoreBodySchema", () => {
+  describe("TeamScoreUpdateBodySchema", () => {
     it("validates score delta payload", () => {
-      expect(UpdateTeamScoreBodySchema.parse({ delta: -10 })).toEqual({
+      expect(TeamScoreUpdateBodySchema.parse({ delta: -10 })).toEqual({
         delta: -10,
       })
     })

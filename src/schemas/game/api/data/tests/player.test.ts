@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import {
   PlayerNameSchema,
-  AddPlayerBodySchema,
+  PlayerClaimBodySchema,
   PlayerParamsSchema,
   PlayerHashSchema,
 } from "@/schemas/game/api/data/player"
@@ -35,9 +35,9 @@ describe("player schemas", () => {
     })
   })
 
-  describe("AddPlayerBodySchema", () => {
+  describe("PlayerClaimBodySchema", () => {
     it("parses and trims player name", () => {
-      expect(AddPlayerBodySchema.parse({ name: "  Bob  " })).toEqual({
+      expect(PlayerClaimBodySchema.parse({ name: "  Bob  " })).toEqual({
         name: "Bob",
       })
     })

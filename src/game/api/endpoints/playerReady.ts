@@ -5,7 +5,7 @@ import { PlayerReadySetService } from "@/game/api/services/playerReadySet"
 import { GameParamsSchema } from "@/schemas/game/api/game"
 import { z } from "zod"
 
-class MarkPlayerReadyEndpoint extends ApiEndpointBase<typeof GameParamsSchema> {
+class PlayerReadySetEndpoint extends ApiEndpointBase<typeof GameParamsSchema> {
   protected override paramsSchema = GameParamsSchema
   protected override requiresPlayerAuth = true
 
@@ -29,7 +29,7 @@ class MarkPlayerReadyEndpoint extends ApiEndpointBase<typeof GameParamsSchema> {
   }
 }
 
-class MarkPlayerNotReadyEndpoint extends ApiEndpointBase<
+class PlayerReadyUnsetEndpoint extends ApiEndpointBase<
   typeof GameParamsSchema
 > {
   protected override paramsSchema = GameParamsSchema
@@ -55,5 +55,5 @@ class MarkPlayerNotReadyEndpoint extends ApiEndpointBase<
   }
 }
 
-export const POST = new MarkPlayerReadyEndpoint().handle
-export const DELETE = new MarkPlayerNotReadyEndpoint().handle
+export const POST = new PlayerReadySetEndpoint().handle
+export const DELETE = new PlayerReadyUnsetEndpoint().handle

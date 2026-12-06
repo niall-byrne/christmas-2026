@@ -3,7 +3,7 @@ import { gameClientState } from "@/game/ui/state/clientState"
 import {
   GAME_COMPLETE_LEVEL,
   GAME_LOBBY_LEVEL,
-  type GetGameResponse,
+  type GameReadResponse,
 } from "@/contracts/game/api/data/game"
 
 describe("game client state", () => {
@@ -19,7 +19,7 @@ describe("game client state", () => {
     gameId: string = TEST_FIXTURES.gameIds.first,
     revision = 1,
     name = `Game revision ${revision}`
-  ): GetGameResponse {
+  ): GameReadResponse {
     return {
       gameId,
       name,
@@ -43,7 +43,7 @@ describe("game client state", () => {
   })
 
   describe("when no snapshot is stored for a game", () => {
-    let incoming: GetGameResponse
+    let incoming: GameReadResponse
 
     beforeEach(() => {
       incoming = activeSnapshot()
@@ -58,7 +58,7 @@ describe("game client state", () => {
   })
 
   describe("when a newer snapshot is applied", () => {
-    let newer: GetGameResponse
+    let newer: GameReadResponse
 
     beforeEach(() => {
       gameClientState.applySnapshot({
@@ -85,7 +85,7 @@ describe("game client state", () => {
   })
 
   describe("when a stale or equal snapshot arrives after a newer snapshot", () => {
-    let accepted: GetGameResponse
+    let accepted: GameReadResponse
 
     beforeEach(() => {
       accepted = activeSnapshot(TEST_FIXTURES.gameIds.first, 4, "Newest")
@@ -116,7 +116,7 @@ describe("game client state", () => {
   })
 
   describe("when snapshots are received from fetches and live events", () => {
-    let liveEventSnapshot: GetGameResponse
+    let liveEventSnapshot: GameReadResponse
 
     beforeEach(() => {
       liveEventSnapshot = activeSnapshot(
@@ -142,8 +142,8 @@ describe("game client state", () => {
   })
 
   describe("when state is stored for multiple games", () => {
-    let firstGame: GetGameResponse
-    let secondGame: GetGameResponse
+    let firstGame: GameReadResponse
+    let secondGame: GameReadResponse
 
     beforeEach(() => {
       firstGame = activeSnapshot(TEST_FIXTURES.gameIds.first, 8)
@@ -163,7 +163,7 @@ describe("game client state", () => {
   })
 
   describe("when an invalid snapshot arrives", () => {
-    let accepted: GetGameResponse
+    let accepted: GameReadResponse
 
     beforeEach(() => {
       accepted = activeSnapshot(TEST_FIXTURES.gameIds.first, 2, "Valid")
@@ -182,7 +182,7 @@ describe("game client state", () => {
   })
 
   describe("when a delayed active snapshot arrives after completion", () => {
-    let completed: GetGameResponse
+    let completed: GameReadResponse
 
     beforeEach(() => {
       completed = {
@@ -205,7 +205,7 @@ describe("game client state", () => {
   })
 
   describe("when one game's state is cleared", () => {
-    let secondGame: GetGameResponse
+    let secondGame: GameReadResponse
 
     beforeEach(() => {
       const firstGame = activeSnapshot(TEST_FIXTURES.gameIds.first)

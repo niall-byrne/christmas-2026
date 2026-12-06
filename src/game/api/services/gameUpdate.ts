@@ -5,7 +5,7 @@ import type { GameApiService } from "@/contracts/game/api"
 import { GAME_COMPLETE_TTL_SECONDS } from "@/contracts/game/api/data"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
-import { updateGameScript } from "@/game/api/redis/scripts/updateGame"
+import { gameUpdateScript } from "@/game/api/redis/scripts/gameUpdate"
 import { RedisClient } from "@/redis/api/client"
 import { GameStatePublishService } from "@/game/api/services/gameStatePublish"
 
@@ -43,7 +43,7 @@ export class GameUpdateService implements GameApiService<
   }: GameUpdateInput): Promise<GameUpdateOutput> {
     const result = await executeGameScript(
       this.client,
-      updateGameScript,
+      gameUpdateScript,
       redisKeys.gameExpirationKeys(gameId),
       [
         name ?? "",

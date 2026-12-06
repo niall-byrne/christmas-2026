@@ -9,12 +9,12 @@ export interface TeamState {
 }
 
 // POST /api/v1/games/[gameId]/teams
-export interface CreateTeamRequest {
+export interface TeamCreateRequest {
   name: string
   color: string
 }
 
-export interface CreateTeamResponse {
+export interface TeamCreateResponse {
   teamId: string
   name: string
   color: string
@@ -22,11 +22,11 @@ export interface CreateTeamResponse {
 }
 
 // PATCH /api/v1/games/[gameId]/teams/[teamId]/score
-export interface UpdateTeamScoreRequest {
+export interface TeamScoreUpdateRequest {
   delta: number
 }
 
-export interface UpdateTeamScoreResponse {
+export interface TeamScoreUpdateResponse {
   teamId: string
   score: number
 }

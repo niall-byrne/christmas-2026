@@ -25,10 +25,8 @@ export const MessageTextSchema = z
     { message: ApiErrorCode.INVALID_MESSAGE }
   )
 
-export const SendGameMessageRequestSchema = z.object({
+export const MessageSendRequestSchema = z.object({
   text: MessageTextSchema,
 })
 
-export type SendGameMessageRequest = z.infer<
-  typeof SendGameMessageRequestSchema
->
+export type MessageSendRequest = z.infer<typeof MessageSendRequestSchema>

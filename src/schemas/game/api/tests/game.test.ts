@@ -8,12 +8,12 @@ import {
   GameNameSchema,
   GameLevelSchema,
   GamePasswordSchema,
-  CreateGameBodySchema,
-  JoinGameBodySchema,
-  UpdateGameBodySchema,
+  GameCreateBodySchema,
+  GameJoinBodySchema,
+  GameUpdateBodySchema,
   GameParamsSchema,
   GameHashSchema,
-  GetGameResponseSchema,
+  GameReadResponseSchema,
 } from "@/schemas/game/api/game"
 
 const VALID_GAME_ID = "a1b2c3d4e5f6g7h8i9j0k1l2"
@@ -94,9 +94,9 @@ describe("game schemas", () => {
     })
   })
 
-  describe("CreateGameBodySchema", () => {
+  describe("GameCreateBodySchema", () => {
     it("parses valid body and trims fields", () => {
-      const result = CreateGameBodySchema.safeParse({
+      const result = GameCreateBodySchema.safeParse({
         name: "  Pub Quiz  ",
         password: "  rudolph  ",
         bonusCard: "  Gold Crown  ",
@@ -114,7 +114,7 @@ describe("game schemas", () => {
     })
 
     it("fails with INVALID_GAME_NAME when name is missing", () => {
-      const result = CreateGameBodySchema.safeParse({
+      const result = GameCreateBodySchema.safeParse({
         password: "santa",
         bonusCard: "Gold Crown",
         cards: VALID_CARDS,
@@ -128,7 +128,7 @@ describe("game schemas", () => {
     })
 
     it("fails with INVALID_GAME_PASSWORD when password is missing", () => {
-      const result = CreateGameBodySchema.safeParse({
+      const result = GameCreateBodySchema.safeParse({
         name: "Pub Quiz",
         bonusCard: "Gold Crown",
         cards: VALID_CARDS,
@@ -142,7 +142,7 @@ describe("game schemas", () => {
     })
 
     it("fails with INVALID_BONUS_CARD when bonusCard is missing", () => {
-      const result = CreateGameBodySchema.safeParse({
+      const result = GameCreateBodySchema.safeParse({
         name: "Pub Quiz",
         password: "santa",
         cards: VALID_CARDS,
@@ -156,7 +156,7 @@ describe("game schemas", () => {
     })
 
     it("fails with INVALID_GAME_CARDS when cards is missing", () => {
-      const result = CreateGameBodySchema.safeParse({
+      const result = GameCreateBodySchema.safeParse({
         name: "Pub Quiz",
         password: "santa",
         bonusCard: "Gold Crown",
@@ -169,9 +169,9 @@ describe("game schemas", () => {
       }
     })
   })
-  describe("JoinGameBodySchema", () => {
+  describe("GameJoinBodySchema", () => {
     it("parses valid password and trims whitespace", () => {
-      const result = JoinGameBodySchema.safeParse({ password: "  santa  " })
+      const result = GameJoinBodySchema.safeParse({ password: "  santa  " })
       expect(result.success).toBe(true)
       if (result.success) {
         expect(result.data).toEqual({ password: "santa" })
@@ -179,7 +179,7 @@ describe("game schemas", () => {
     })
 
     it("rejects missing or empty password with INVALID_GAME_PASSWORD", () => {
-      const missing = JoinGameBodySchema.safeParse({})
+      const missing = GameJoinBodySchema.safeParse({})
       expect(missing.success).toBe(false)
       if (!missing.success) {
         expect(missing.error.issues[0]?.message).toBe(
@@ -187,7 +187,7 @@ describe("game schemas", () => {
         )
       }
 
-      const blank = JoinGameBodySchema.safeParse({ password: "   " })
+      const blank = GameJoinBodySchema.safeParse({ password: "   " })
       expect(blank.success).toBe(false)
       if (!blank.success) {
         expect(blank.error.issues[0]?.message).toBe(
@@ -197,12 +197,12 @@ describe("game schemas", () => {
     })
   })
 
-  describe("UpdateGameBodySchema", () => {
+  describe("GameUpdateBodySchema", () => {
     describe("when updating valid lobby or game metadata", () => {
       let parsed: unknown
 
       beforeEach(() => {
-        parsed = UpdateGameBodySchema.parse({ level: 5, name: "Championship" })
+        parsed = GameUpdateBodySchema.parse({ level: 5, name: "Championship" })
       })
 
       it("accepts level and name together", () => {
@@ -214,7 +214,7 @@ describe("game schemas", () => {
       let parsed: unknown
 
       beforeEach(() => {
-        parsed = UpdateGameBodySchema.parse({ level: 1, expectedRevision: 7 })
+        parsed = GameUpdateBodySchema.parse({ level: 1, expectedRevision: 7 })
       })
 
       it("accepts the expected revision", () => {
@@ -223,10 +223,10 @@ describe("game schemas", () => {
     })
 
     describe("when the body is empty", () => {
-      let result: ReturnType<typeof UpdateGameBodySchema.safeParse>
+      let result: ReturnType<typeof GameUpdateBodySchema.safeParse>
 
       beforeEach(() => {
-        result = UpdateGameBodySchema.safeParse({})
+        result = GameUpdateBodySchema.safeParse({})
       })
 
       it("rejects it with INVALID_LEVEL", () => {
@@ -254,10 +254,10 @@ describe("game schemas", () => {
 
     for (const { label, value } of malformedRevisions) {
       describe(`when expectedRevision is ${label}`, () => {
-        let result: ReturnType<typeof UpdateGameBodySchema.safeParse>
+        let result: ReturnType<typeof GameUpdateBodySchema.safeParse>
 
         beforeEach(() => {
-          result = UpdateGameBodySchema.safeParse(
+          result = GameUpdateBodySchema.safeParse(
             value === undefined
               ? { level: 1 }
               : { level: 1, expectedRevision: value }
@@ -276,10 +276,10 @@ describe("game schemas", () => {
     }
 
     describe("when level 1 is combined with a name", () => {
-      let result: ReturnType<typeof UpdateGameBodySchema.safeParse>
+      let result: ReturnType<typeof GameUpdateBodySchema.safeParse>
 
       beforeEach(() => {
-        result = UpdateGameBodySchema.safeParse({
+        result = GameUpdateBodySchema.safeParse({
           level: 1,
           name: "Championship",
           expectedRevision: 7,
@@ -292,10 +292,10 @@ describe("game schemas", () => {
     })
 
     describe("when the level is null", () => {
-      let result: ReturnType<typeof UpdateGameBodySchema.safeParse>
+      let result: ReturnType<typeof GameUpdateBodySchema.safeParse>
 
       beforeEach(() => {
-        result = UpdateGameBodySchema.safeParse({ level: null })
+        result = GameUpdateBodySchema.safeParse({ level: null })
       })
 
       it("rejects it with INVALID_LEVEL", () => {
@@ -309,10 +309,10 @@ describe("game schemas", () => {
     })
 
     describe("when the level exceeds the supported range", () => {
-      let result: ReturnType<typeof UpdateGameBodySchema.safeParse>
+      let result: ReturnType<typeof GameUpdateBodySchema.safeParse>
 
       beforeEach(() => {
-        result = UpdateGameBodySchema.safeParse({ level: 9 })
+        result = GameUpdateBodySchema.safeParse({ level: 9 })
       })
 
       it("rejects it with INVALID_LEVEL", () => {
@@ -326,10 +326,10 @@ describe("game schemas", () => {
     })
 
     describe("when the name is empty", () => {
-      let result: ReturnType<typeof UpdateGameBodySchema.safeParse>
+      let result: ReturnType<typeof GameUpdateBodySchema.safeParse>
 
       beforeEach(() => {
-        result = UpdateGameBodySchema.safeParse({ name: "" })
+        result = GameUpdateBodySchema.safeParse({ name: "" })
       })
 
       it("rejects it with INVALID_GAME_NAME", () => {
@@ -416,7 +416,7 @@ describe("game schemas", () => {
     })
   })
 
-  describe("GetGameResponseSchema", () => {
+  describe("GameReadResponseSchema", () => {
     const basePayload = {
       gameId: VALID_GAME_ID,
       name: "Friday Trivia",
@@ -436,7 +436,7 @@ describe("game schemas", () => {
     }
 
     it("accepts active game snapshots (level < GAME_COMPLETE_LEVEL) without cards or bonusCard", () => {
-      const parsed = GetGameResponseSchema.parse({
+      const parsed = GameReadResponseSchema.parse({
         ...basePayload,
         level: GAME_LOBBY_LEVEL,
       })
@@ -455,26 +455,26 @@ describe("game schemas", () => {
         cards: VALID_CARDS,
       }
 
-      expect(GetGameResponseSchema.parse(completed)).toEqual(completed)
+      expect(GameReadResponseSchema.parse(completed)).toEqual(completed)
     })
 
     it("rejects completed level snapshots missing bonusCard or cards, and rejects out-of-range levels", () => {
       expect(
-        GetGameResponseSchema.safeParse({
+        GameReadResponseSchema.safeParse({
           ...basePayload,
           level: GAME_COMPLETE_LEVEL,
         }).success
       ).toBe(false)
 
       expect(
-        GetGameResponseSchema.safeParse({
+        GameReadResponseSchema.safeParse({
           ...basePayload,
           level: -1,
         }).success
       ).toBe(false)
 
       expect(
-        GetGameResponseSchema.safeParse({
+        GameReadResponseSchema.safeParse({
           ...basePayload,
           level: GAME_COMPLETE_LEVEL + 1,
         }).success
