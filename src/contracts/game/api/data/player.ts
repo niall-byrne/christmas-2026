@@ -4,7 +4,7 @@ export interface PlayerState {
   ready: boolean
 }
 
-export interface UnassignedPlayerState {
+export interface PlayerUnassignedState {
   playerId: string
   name: string
   ready: false
