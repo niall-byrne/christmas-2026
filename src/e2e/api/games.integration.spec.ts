@@ -2,7 +2,7 @@ import { expect, test } from "@/e2e/resources/test"
 import type { APIRequestContext } from "@playwright/test"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import { createApiContext, createPlayerApiContext } from "@/e2e/resources/api"
-import { createGame, readGame } from "@/e2e/resources/games"
+import { gameCreate, gameRead } from "@/e2e/resources/games"
 import { TEST_FIXTURES } from "@/e2e/resources/fixtures"
 
 test.describe("Full game lifecycle", () => {
@@ -31,14 +31,14 @@ test.describe("Full game lifecycle", () => {
   test("persists each operation to the game state", async () => {
     const { creator, session } = scenario
     const { gameId } = await test.step("Create a game", () =>
-      createGame(creator))
+      gameCreate(creator))
 
     await test.step("Join the game with its password", async () => {
       const response = await session.post(`/api/v1/games/${gameId}/join`, {
         data: { password: TEST_FIXTURES.game.password },
       })
       expect(response.status()).toBe(200)
-      await expect(readGame(session, gameId)).resolves.toMatchObject({
+      await expect(gameRead(session, gameId)).resolves.toMatchObject({
         gameId,
       })
     })
@@ -48,7 +48,7 @@ test.describe("Full game lifecycle", () => {
         data: { name: "Integrated Playwright game" },
       })
       expect(response.status()).toBe(200)
-      await expect(readGame(session, gameId)).resolves.toMatchObject({
+      await expect(gameRead(session, gameId)).resolves.toMatchObject({
         name: "Integrated Playwright game",
       })
     })
@@ -60,7 +60,7 @@ test.describe("Full game lifecycle", () => {
         })
         expect(response.status()).toBe(201)
         const team = (await response.json()) as { teamId: string }
-        await expect(readGame(session, gameId)).resolves.toMatchObject({
+        await expect(gameRead(session, gameId)).resolves.toMatchObject({
           teams: [{ teamId: team.teamId, score: 0, players: [] }],
         })
         return team
@@ -77,7 +77,7 @@ test.describe("Full game lifecycle", () => {
           `/api/v1/games/${gameId}/teams/${teamId}/players`
         )
         expect(assignment.status()).toBe(200)
-        await expect(readGame(session, gameId)).resolves.toMatchObject({
+        await expect(gameRead(session, gameId)).resolves.toMatchObject({
           teams: [
             {
               teamId,
@@ -93,7 +93,7 @@ test.describe("Full game lifecycle", () => {
         `/api/v1/games/${gameId}/players/ready`
       )
       expect(response.status()).toBe(200)
-      await expect(readGame(session, gameId)).resolves.toMatchObject({
+      await expect(gameRead(session, gameId)).resolves.toMatchObject({
         teams: [{ teamId, players: [{ playerId, ready: true }] }],
       })
     })
@@ -103,7 +103,7 @@ test.describe("Full game lifecycle", () => {
         `/api/v1/games/${gameId}/players/ready`
       )
       expect(response.status()).toBe(200)
-      await expect(readGame(session, gameId)).resolves.toMatchObject({
+      await expect(gameRead(session, gameId)).resolves.toMatchObject({
         teams: [{ teamId, players: [{ playerId, ready: false }] }],
       })
     })
@@ -114,7 +114,7 @@ test.describe("Full game lifecycle", () => {
         { data: { delta: 7 } }
       )
       expect(response.status()).toBe(200)
-      await expect(readGame(session, gameId)).resolves.toMatchObject({
+      await expect(gameRead(session, gameId)).resolves.toMatchObject({
         teams: [{ teamId, score: 7 }],
       })
     })
@@ -124,7 +124,7 @@ test.describe("Full game lifecycle", () => {
         `/api/v1/games/${gameId}/teams/${teamId}/players`
       )
       expect(response.status()).toBe(200)
-      await expect(readGame(session, gameId)).resolves.toMatchObject({
+      await expect(gameRead(session, gameId)).resolves.toMatchObject({
         gameId,
         name: "Integrated Playwright game",
         teams: [{ teamId, score: 7, players: [] }],
@@ -139,7 +139,7 @@ test.describe("Full game lifecycle", () => {
     playwright,
   }) => {
     const { creator, session, additionalSessions } = scenario
-    const { gameId } = await createGame(creator)
+    const { gameId } = await gameCreate(creator)
     const joinResponse = await session.post(`/api/v1/games/${gameId}/join`, {
       data: { password: TEST_FIXTURES.game.password },
     })
@@ -178,13 +178,13 @@ test.describe("Full game lifecycle", () => {
       }
     })
 
-    const revisionBeforeDelete = (await readGame(session, gameId)).revision
+    const revisionBeforeDelete = (await gameRead(session, gameId)).revision
     const deletion = await test.step("Delete the team", () =>
       session.delete(`/api/v1/games/${gameId}/teams/${teamId}`))
 
     await test.step("Assert the team deletion and player state", async () => {
       expect(deletion.status()).toBe(200)
-      const game = await readGame(session, gameId)
+      const game = await gameRead(session, gameId)
       expect(game).toMatchObject({
         revision: revisionBeforeDelete + 1,
         teams: [],

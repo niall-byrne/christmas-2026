@@ -10,12 +10,12 @@ import {
 } from "@/e2e/resources/api"
 import {
   captureGameMutation,
-  createGameSession,
-  readGame,
+  gameSessionCreate,
+  gameRead,
 } from "@/e2e/resources/games"
-import { claimPlayer } from "@/e2e/resources/players"
+import { playerClaim } from "@/e2e/resources/players"
 import { createTestRedisClient } from "@/e2e/resources/redis"
-import { createTeam } from "@/e2e/resources/teams"
+import { teamCreate } from "@/e2e/resources/teams"
 import { TEST_FIXTURES } from "@/e2e/resources/fixtures"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 
@@ -76,7 +76,7 @@ test.describe("Player API endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         session = fixture.session
         anonymousSession = await createApiContext(playwright)
         scenario = await captureResponse(
@@ -107,7 +107,7 @@ test.describe("Player API endpoints", () => {
       let gameId: string
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         session = fixture.session
         gameId = fixture.gameId
       })
@@ -169,7 +169,7 @@ test.describe("Player API endpoints", () => {
           playwright,
           roomSession
         )
-        const revision = (await readGame(roomSession, gameId)).revision
+        const revision = (await gameRead(roomSession, gameId)).revision
         const response = await isolatedSession.post(playersPath(gameId), {
           data: { name: "Not a recipient" },
         })
@@ -177,7 +177,7 @@ test.describe("Player API endpoints", () => {
         expect(await response.json()).toMatchObject({
           error: ApiErrorCode.RECIPIENT_NOT_FOUND,
         })
-        expect((await readGame(roomSession, gameId)).revision).toBe(revision)
+        expect((await gameRead(roomSession, gameId)).revision).toBe(revision)
         await isolatedSession.dispose()
       })
     })
@@ -191,7 +191,7 @@ test.describe("Player API endpoints", () => {
       let playerNames: string[]
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
         redis = await setInvalidRevision(gameId)
@@ -231,7 +231,7 @@ test.describe("Player API endpoints", () => {
       let playerNames: string[]
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
         redis = createTestRedisClient()
@@ -277,14 +277,14 @@ test.describe("Player API endpoints", () => {
       let revision: number
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
         const initialClaim = await session.post(playersPath(gameId), {
           data: TEST_FIXTURES.player,
         })
         expect(initialClaim.status()).toBe(201)
-        const initialState = await readGame(session, gameId)
+        const initialState = await gameRead(session, gameId)
         playerId = initialState.unassignedPlayers[0].playerId
         revision = initialState.revision
         scenario = await captureResponse(
@@ -306,7 +306,7 @@ test.describe("Player API endpoints", () => {
           teamId: null,
         })
         return expect(
-          readGame(requireGameSession(session), gameId)
+          gameRead(requireGameSession(session), gameId)
         ).resolves.toMatchObject({ revision })
       })
 
@@ -331,14 +331,14 @@ test.describe("Player API endpoints", () => {
       let finalRevision: number
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         roomSession = fixture.session
         claimSessions = await Promise.all([
           createPlayerApiContext(playwright, roomSession),
           createPlayerApiContext(playwright, roomSession),
         ])
-        revisionBeforeClaims = (await readGame(roomSession, gameId)).revision
+        revisionBeforeClaims = (await gameRead(roomSession, gameId)).revision
         responses = await Promise.all(
           claimSessions.map((claimSession) =>
             claimSession.post(playersPath(gameId), {
@@ -346,7 +346,7 @@ test.describe("Player API endpoints", () => {
             })
           )
         )
-        finalRevision = (await readGame(roomSession, gameId)).revision
+        finalRevision = (await gameRead(roomSession, gameId)).revision
       })
 
       test.afterEach(async () => {
@@ -383,11 +383,11 @@ test.describe("Player API endpoints", () => {
       }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        teamId = (await createTeam(session, gameId)).teamId
-        await claimPlayer(session, gameId, TEST_FIXTURES.player.name)
+        teamId = (await teamCreate(session, gameId)).teamId
+        await playerClaim(session, gameId, TEST_FIXTURES.player.name)
         const response = await session.post(teamPlayersPath(gameId, teamId))
         scenario = {
           ...(await captureGameMutation(session, gameId, response)),
@@ -425,10 +425,10 @@ test.describe("Player API endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        teamId = (await createTeam(session, gameId)).teamId
+        teamId = (await teamCreate(session, gameId)).teamId
         playerSession = await createPlayerApiContext(playwright, session)
         scenario = await captureResponse(
           await playerSession.post(teamPlayersPath(gameId, teamId))
@@ -454,10 +454,10 @@ test.describe("Player API endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        await claimPlayer(session, gameId, TEST_FIXTURES.player.name)
+        await playerClaim(session, gameId, TEST_FIXTURES.player.name)
         scenario = await captureResponse(
           await session.post(teamPlayersPath(gameId, MISSING_ENTITY_ID))
         )
@@ -483,20 +483,20 @@ test.describe("Player API endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       async function setupStartedLobby(
-        playwright: Parameters<typeof createGameSession>[0]
+        playwright: Parameters<typeof gameSessionCreate>[0]
       ) {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        teamId = (await createTeam(session, gameId)).teamId
-        await claimPlayer(session, gameId, TEST_FIXTURES.player.name)
+        teamId = (await teamCreate(session, gameId)).teamId
+        await playerClaim(session, gameId, TEST_FIXTURES.player.name)
         secondPlayerSession = await createPlayerApiContext(playwright, session)
-        await claimPlayer(secondPlayerSession, gameId, "Bob")
+        await playerClaim(secondPlayerSession, gameId, "Bob")
         await session.post(teamPlayersPath(gameId, teamId))
         await secondPlayerSession.post(teamPlayersPath(gameId, teamId))
         await session.post(readyPath(gameId))
         await secondPlayerSession.post(readyPath(gameId))
-        const before = await readGame(session, gameId)
+        const before = await gameRead(session, gameId)
         const start = await session.patch(`/api/v1/games/${gameId}`, {
           data: { level: 1, expectedRevision: before.revision },
         })
@@ -534,12 +534,12 @@ test.describe("Player API endpoints", () => {
       let teamMembers: string[]
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        teamId = (await createTeam(session, gameId)).teamId
+        teamId = (await teamCreate(session, gameId)).teamId
         playerId = (
-          await claimPlayer(session, gameId, TEST_FIXTURES.player.name)
+          await playerClaim(session, gameId, TEST_FIXTURES.player.name)
         ).playerId
         redis = createTestRedisClient()
         playerBefore = await redis.hgetall(
@@ -582,12 +582,12 @@ test.describe("Player API endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        teamId = (await createTeam(session, gameId)).teamId
+        teamId = (await teamCreate(session, gameId)).teamId
         playerId = (
-          await claimPlayer(session, gameId, TEST_FIXTURES.player.name)
+          await playerClaim(session, gameId, TEST_FIXTURES.player.name)
         ).playerId
         redis = createTestRedisClient()
         playerBefore = await redis.hgetall(
@@ -630,10 +630,10 @@ test.describe("Player API endpoints", () => {
       let revisionBefore: string | null
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        currentTeamId = (await createTeam(session, gameId)).teamId
+        currentTeamId = (await teamCreate(session, gameId)).teamId
         const destinationTeamResponse = await session.post(
           `/api/v1/games/${gameId}/teams`,
           { data: { name: "Team Two", color: "#123456" } }
@@ -641,7 +641,7 @@ test.describe("Player API endpoints", () => {
         expect(destinationTeamResponse.status()).toBe(201)
         destinationTeamId = (await destinationTeamResponse.json()).teamId
         playerId = (
-          await claimPlayer(session, gameId, TEST_FIXTURES.player.name)
+          await playerClaim(session, gameId, TEST_FIXTURES.player.name)
         ).playerId
         expect(
           (await session.post(teamPlayersPath(gameId, currentTeamId))).status()
@@ -717,11 +717,11 @@ test.describe("Player API endpoints", () => {
       }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        teamId = (await createTeam(session, gameId)).teamId
-        await claimPlayer(session, gameId, TEST_FIXTURES.player.name)
+        teamId = (await teamCreate(session, gameId)).teamId
+        await playerClaim(session, gameId, TEST_FIXTURES.player.name)
         await session.post(teamPlayersPath(gameId, teamId))
         const response = await session.delete(teamPlayersPath(gameId, teamId))
         scenario = await captureGameMutation(session, gameId, response)
@@ -754,12 +754,12 @@ test.describe("Player API endpoints", () => {
       let teamMembers: string[]
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        teamId = (await createTeam(session, gameId)).teamId
+        teamId = (await teamCreate(session, gameId)).teamId
         playerId = (
-          await claimPlayer(session, gameId, TEST_FIXTURES.player.name)
+          await playerClaim(session, gameId, TEST_FIXTURES.player.name)
         ).playerId
         await session.post(teamPlayersPath(gameId, teamId))
         redis = createTestRedisClient()
@@ -807,16 +807,16 @@ test.describe("Player API endpoints", () => {
       }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        const { teamId } = await createTeam(session, gameId)
+        const { teamId } = await teamCreate(session, gameId)
         playerSessions = await Promise.all([
           createPlayerApiContext(playwright, session),
           createPlayerApiContext(playwright, session),
         ])
-        await claimPlayer(playerSessions[0]!, gameId, "Alice")
-        await claimPlayer(playerSessions[1]!, gameId, "Bob")
+        await playerClaim(playerSessions[0]!, gameId, "Alice")
+        await playerClaim(playerSessions[1]!, gameId, "Bob")
         await playerSessions[0]!.post(teamPlayersPath(gameId, teamId))
         await playerSessions[1]!.post(teamPlayersPath(gameId, teamId))
         const response = await session.delete(teamPath(gameId, teamId))
@@ -853,12 +853,12 @@ test.describe("Player API endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        teamId = (await createTeam(session, gameId)).teamId
+        teamId = (await teamCreate(session, gameId)).teamId
         playerId = (
-          await claimPlayer(session, gameId, TEST_FIXTURES.player.name)
+          await playerClaim(session, gameId, TEST_FIXTURES.player.name)
         ).playerId
         await session.post(teamPlayersPath(gameId, teamId))
         redis = createTestRedisClient()
@@ -904,11 +904,11 @@ test.describe("Player API endpoints", () => {
       }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        const teamId = (await createTeam(session, gameId)).teamId
-        await claimPlayer(session, gameId, TEST_FIXTURES.player.name)
+        const teamId = (await teamCreate(session, gameId)).teamId
+        await playerClaim(session, gameId, TEST_FIXTURES.player.name)
         await session.post(teamPlayersPath(gameId, teamId))
         const response = await session.post(readyPath(gameId))
         scenario = await captureGameMutation(session, gameId, response)
@@ -937,7 +937,7 @@ test.describe("Player API endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         session = fixture.session
         playerSession = await createPlayerApiContext(playwright, session)
         scenario = await captureResponse(
@@ -967,12 +967,12 @@ test.describe("Player API endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        const teamId = (await createTeam(session, gameId)).teamId
+        const teamId = (await teamCreate(session, gameId)).teamId
         playerId = (
-          await claimPlayer(session, gameId, TEST_FIXTURES.player.name)
+          await playerClaim(session, gameId, TEST_FIXTURES.player.name)
         ).playerId
         await session.post(teamPlayersPath(gameId, teamId))
         redis = createTestRedisClient()
@@ -1011,11 +1011,11 @@ test.describe("Player API endpoints", () => {
       }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        const teamId = (await createTeam(session, gameId)).teamId
-        await claimPlayer(session, gameId, TEST_FIXTURES.player.name)
+        const teamId = (await teamCreate(session, gameId)).teamId
+        await playerClaim(session, gameId, TEST_FIXTURES.player.name)
         await session.post(teamPlayersPath(gameId, teamId))
         await session.post(readyPath(gameId))
         const response = await session.delete(readyPath(gameId))
@@ -1051,10 +1051,10 @@ test.describe("Player API endpoints", () => {
       }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        await claimPlayer(session, gameId, TEST_FIXTURES.player.name)
+        await playerClaim(session, gameId, TEST_FIXTURES.player.name)
         const response = await session.delete(playersPath(gameId))
         scenario = await captureGameMutation(session, gameId, response)
       })
@@ -1085,7 +1085,7 @@ test.describe("Player API endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         session = fixture.session
         const playerSession = await createPlayerApiContext(playwright, session)
         scenario = await captureResponse(
@@ -1117,11 +1117,11 @@ test.describe("Player API endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
         playerId = (
-          await claimPlayer(session, gameId, TEST_FIXTURES.player.name)
+          await playerClaim(session, gameId, TEST_FIXTURES.player.name)
         ).playerId
         redis = createTestRedisClient()
         playerBefore = await redis.hgetall(
@@ -1168,14 +1168,14 @@ test.describe("Player API endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(
+        const fixture = await gameSessionCreate(
           playwright,
           GAME_WITH_FOUR_PLAYERS
         )
         gameId = fixture.gameId
         session = fixture.session
         playerId = (
-          await claimPlayer(session, gameId, TEST_FIXTURES.player.name)
+          await playerClaim(session, gameId, TEST_FIXTURES.player.name)
         ).playerId
         redis = createTestRedisClient()
         playerBefore = await redis.hgetall(
@@ -1229,7 +1229,7 @@ test.describe("Player API endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(
+        const fixture = await gameSessionCreate(
           playwright,
           GAME_WITH_FOUR_PLAYERS
         )
@@ -1241,11 +1241,11 @@ test.describe("Player API endpoints", () => {
           )
         )
         targetPlayerId = (
-          await claimPlayer(playerSessions[0]!, gameId, "Alice")
+          await playerClaim(playerSessions[0]!, gameId, "Alice")
         ).playerId
-        await claimPlayer(playerSessions[1]!, gameId, "Bob")
-        await claimPlayer(playerSessions[2]!, gameId, "Cara")
-        await claimPlayer(playerSessions[3]!, gameId, "Dan")
+        await playerClaim(playerSessions[1]!, gameId, "Bob")
+        await playerClaim(playerSessions[2]!, gameId, "Cara")
+        await playerClaim(playerSessions[3]!, gameId, "Dan")
         const response = await playerSessions[1]!.post(
           removeVotePath(gameId, targetPlayerId)
         )
@@ -1278,7 +1278,7 @@ test.describe("Player API endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(
+        const fixture = await gameSessionCreate(
           playwright,
           GAME_WITH_THREE_PLAYERS
         )
@@ -1288,7 +1288,7 @@ test.describe("Player API endpoints", () => {
           createPlayerApiContext(playwright, session),
           createPlayerApiContext(playwright, session),
         ])
-        targetPlayerId = (await claimPlayer(targetSession, gameId, "Bob"))
+        targetPlayerId = (await playerClaim(targetSession, gameId, "Bob"))
           .playerId
         scenario = await captureResponse(
           await anonymousSession.post(removeVotePath(gameId, targetPlayerId))
@@ -1318,7 +1318,7 @@ test.describe("Player API endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(
+        const fixture = await gameSessionCreate(
           playwright,
           GAME_WITH_THREE_PLAYERS
         )
@@ -1330,10 +1330,10 @@ test.describe("Player API endpoints", () => {
           )
         )
         targetPlayerId = (
-          await claimPlayer(playerSessions[0]!, gameId, "Alice")
+          await playerClaim(playerSessions[0]!, gameId, "Alice")
         ).playerId
-        await claimPlayer(playerSessions[1]!, gameId, "Bob")
-        await claimPlayer(playerSessions[2]!, gameId, "Cara")
+        await playerClaim(playerSessions[1]!, gameId, "Bob")
+        await playerClaim(playerSessions[2]!, gameId, "Cara")
         redis = createTestRedisClient()
         await setInvalidRevision(gameId, redis)
         scenario = await captureResponse(
@@ -1375,7 +1375,7 @@ test.describe("Player API endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(
+        const fixture = await gameSessionCreate(
           playwright,
           GAME_WITH_FOUR_PLAYERS
         )
@@ -1387,11 +1387,11 @@ test.describe("Player API endpoints", () => {
           )
         )
         targetPlayerId = (
-          await claimPlayer(playerSessions[0]!, gameId, "Alice")
+          await playerClaim(playerSessions[0]!, gameId, "Alice")
         ).playerId
-        await claimPlayer(playerSessions[1]!, gameId, "Bob")
-        await claimPlayer(playerSessions[2]!, gameId, "Cara")
-        await claimPlayer(playerSessions[3]!, gameId, "Dan")
+        await playerClaim(playerSessions[1]!, gameId, "Bob")
+        await playerClaim(playerSessions[2]!, gameId, "Cara")
+        await playerClaim(playerSessions[3]!, gameId, "Dan")
         approvalsKey = redisKeys.removePlayerVoteApprovals(
           gameId,
           targetPlayerId
@@ -1445,7 +1445,7 @@ test.describe("Player API endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(
+        const fixture = await gameSessionCreate(
           playwright,
           GAME_WITH_FOUR_PLAYERS
         )
@@ -1457,11 +1457,11 @@ test.describe("Player API endpoints", () => {
           )
         )
         targetPlayerId = (
-          await claimPlayer(playerSessions[0]!, gameId, "Alice")
+          await playerClaim(playerSessions[0]!, gameId, "Alice")
         ).playerId
-        await claimPlayer(playerSessions[1]!, gameId, "Bob")
-        await claimPlayer(playerSessions[2]!, gameId, "Cara")
-        await claimPlayer(playerSessions[3]!, gameId, "Dan")
+        await playerClaim(playerSessions[1]!, gameId, "Bob")
+        await playerClaim(playerSessions[2]!, gameId, "Cara")
+        await playerClaim(playerSessions[3]!, gameId, "Dan")
         await playerSessions[1]!.post(removeVotePath(gameId, targetPlayerId))
         const response = await playerSessions[1]!.delete(
           removeVotePath(gameId, targetPlayerId)
@@ -1494,7 +1494,7 @@ test.describe("Player API endpoints", () => {
         let scenario: { status: number; body: unknown }
 
         test.beforeEach(async ({ playwright }) => {
-          const fixture = await createGameSession(
+          const fixture = await gameSessionCreate(
             playwright,
             GAME_WITH_FOUR_PLAYERS
           )
@@ -1506,11 +1506,11 @@ test.describe("Player API endpoints", () => {
             )
           )
           targetPlayerId = (
-            await claimPlayer(playerSessions[0]!, gameId, "Alice")
+            await playerClaim(playerSessions[0]!, gameId, "Alice")
           ).playerId
-          await claimPlayer(playerSessions[1]!, gameId, "Bob")
-          await claimPlayer(playerSessions[2]!, gameId, "Cara")
-          await claimPlayer(playerSessions[3]!, gameId, "Dan")
+          await playerClaim(playerSessions[1]!, gameId, "Bob")
+          await playerClaim(playerSessions[2]!, gameId, "Cara")
+          await playerClaim(playerSessions[3]!, gameId, "Dan")
           voteKey = redisKeys.removePlayerVote(gameId, targetPlayerId)
           approvalsKey = redisKeys.removePlayerVoteApprovals(
             gameId,

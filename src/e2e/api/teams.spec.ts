@@ -9,8 +9,8 @@ import {
 } from "@/e2e/resources/api"
 import {
   captureGameMutation,
-  createGameSession,
-  readGame,
+  gameSessionCreate,
+  gameRead,
 } from "@/e2e/resources/games"
 import {
   createTestRedisClient,
@@ -18,7 +18,7 @@ import {
   subscribeToGameStateEvents,
 } from "@/e2e/resources/redis"
 import { TEST_FIXTURES } from "@/e2e/resources/fixtures"
-import { createTeam } from "@/e2e/resources/teams"
+import { teamCreate } from "@/e2e/resources/teams"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { GameEventType } from "@/contracts/game/api/data"
 
@@ -32,7 +32,7 @@ test.describe("Team endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         session = fixture.session
         unauthenticated = await createApiContext(playwright)
         scenario = await captureResponse(
@@ -75,7 +75,7 @@ test.describe("Team endpoints", () => {
       }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         const { gameId } = fixture
         const activeSession = fixture.session
         session = activeSession
@@ -262,11 +262,11 @@ test.describe("Team endpoints", () => {
         let beforeRevision: number
         let responseStatus: number
         let event: unknown
-        let state: Awaited<ReturnType<typeof readGame>>
+        let state: Awaited<ReturnType<typeof gameRead>>
 
         test.beforeEach(async () => {
           const activeSession = requireGameSession(session)
-          beforeRevision = (await readGame(activeSession, scenario.gameId))
+          beforeRevision = (await gameRead(activeSession, scenario.gameId))
             .revision
           eventSubscription = await subscribeToGameStateEvents(scenario.gameId)
           const response = await activeSession.post(
@@ -275,7 +275,7 @@ test.describe("Team endpoints", () => {
           )
           responseStatus = response.status()
           event = await eventSubscription.nextMessage()
-          state = await readGame(activeSession, scenario.gameId)
+          state = await gameRead(activeSession, scenario.gameId)
         })
 
         test("publishes the complete changed game snapshot", () => {
@@ -300,7 +300,7 @@ test.describe("Team endpoints", () => {
           error: ApiErrorCode.TEAM_NAME_NOT_AVAILABLE,
         })
         expect(
-          (await readGame(activeSession, scenario.gameId)).teams
+          (await gameRead(activeSession, scenario.gameId)).teams
         ).toHaveLength(1)
       })
 
@@ -351,7 +351,7 @@ test.describe("Team endpoints", () => {
           error: ApiErrorCode.TEAM_NAME_NOT_AVAILABLE,
         })
         expect(
-          (await readGame(activeSession, scenario.gameId)).teams
+          (await gameRead(activeSession, scenario.gameId)).teams
         ).toHaveLength(2)
       })
     })
@@ -364,9 +364,9 @@ test.describe("Team endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         session = fixture.session
-        const { teamId } = await createTeam(session, fixture.gameId)
+        const { teamId } = await teamCreate(session, fixture.gameId)
         unauthenticated = await createApiContext(playwright)
         scenario = await captureResponse(
           await sendRequest(
@@ -404,11 +404,11 @@ test.describe("Team endpoints", () => {
       }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         const { gameId } = fixture
         const activeSession = fixture.session
         session = activeSession
-        const { teamId } = await createTeam(activeSession, gameId)
+        const { teamId } = await teamCreate(activeSession, gameId)
         const response = await activeSession.patch(
           `/api/v1/games/${gameId}/teams/${teamId}/score`,
           { data: { delta: 7 } }
@@ -493,11 +493,11 @@ test.describe("Team endpoints", () => {
         let beforeRevision: number
         let responseStatus: number
         let event: unknown
-        let state: Awaited<ReturnType<typeof readGame>>
+        let state: Awaited<ReturnType<typeof gameRead>>
 
         test.beforeEach(async () => {
           const activeSession = requireGameSession(session)
-          beforeRevision = (await readGame(activeSession, scenario.gameId))
+          beforeRevision = (await gameRead(activeSession, scenario.gameId))
             .revision
           eventSubscription = await subscribeToGameStateEvents(scenario.gameId)
           const response = await activeSession.patch(
@@ -506,7 +506,7 @@ test.describe("Team endpoints", () => {
           )
           responseStatus = response.status()
           event = await eventSubscription.nextMessage()
-          state = await readGame(activeSession, scenario.gameId)
+          state = await gameRead(activeSession, scenario.gameId)
         })
 
         test("publishes the complete changed game snapshot", () => {
@@ -521,20 +521,20 @@ test.describe("Team endpoints", () => {
 
       test.describe("when the score adjustment is zero", () => {
         let responseStatus: number
-        let before: Awaited<ReturnType<typeof readGame>>
-        let after: Awaited<ReturnType<typeof readGame>>
+        let before: Awaited<ReturnType<typeof gameRead>>
+        let after: Awaited<ReturnType<typeof gameRead>>
         let receivedEvent: boolean
 
         test.beforeEach(async () => {
           const activeSession = requireGameSession(session)
-          before = await readGame(activeSession, scenario.gameId)
+          before = await gameRead(activeSession, scenario.gameId)
           eventSubscription = await subscribeToGameStateEvents(scenario.gameId)
           const response = await activeSession.patch(
             `/api/v1/games/${scenario.gameId}/teams/${scenario.teamId}/score`,
             { data: { delta: 0 } }
           )
           responseStatus = response.status()
-          after = await readGame(activeSession, scenario.gameId)
+          after = await gameRead(activeSession, scenario.gameId)
           receivedEvent = await eventSubscription.hasMessageAfterPing()
         })
 
@@ -560,7 +560,7 @@ test.describe("Team endpoints", () => {
       test("applies concurrent score changes without losing increments", async () => {
         const activeSession = requireGameSession(session)
 
-        const before = await readGame(activeSession, scenario.gameId)
+        const before = await gameRead(activeSession, scenario.gameId)
         const deltas = [1, 2, 3, 4, 5]
         const responses = await Promise.all(
           deltas.map((delta) =>
@@ -574,7 +574,7 @@ test.describe("Team endpoints", () => {
           Array(deltas.length).fill(200)
         )
 
-        const after = await readGame(activeSession, scenario.gameId)
+        const after = await gameRead(activeSession, scenario.gameId)
         expect(after.teams[0].score).toBe(
           before.teams[0].score +
             deltas.reduce((total, delta) => total + delta, 0)
@@ -606,14 +606,14 @@ test.describe("Team endpoints", () => {
       gameId: string
       teamId: string
       playerId: string
-      before: Awaited<ReturnType<typeof readGame>>
+      before: Awaited<ReturnType<typeof gameRead>>
     }
 
     test.beforeEach(async ({ playwright }) => {
-      const fixture = await createGameSession(playwright)
+      const fixture = await gameSessionCreate(playwright)
       session = fixture.session
       unauthenticated = await createApiContext(playwright)
-      const { teamId } = await createTeam(session, fixture.gameId)
+      const { teamId } = await teamCreate(session, fixture.gameId)
       const claim = await session.post(
         `/api/v1/games/${fixture.gameId}/players`,
         { data: TEST_FIXTURES.player }
@@ -632,7 +632,7 @@ test.describe("Team endpoints", () => {
         gameId: fixture.gameId,
         teamId,
         playerId,
-        before: await readGame(session, fixture.gameId),
+        before: await gameRead(session, fixture.gameId),
       }
     })
 
@@ -662,7 +662,7 @@ test.describe("Team endpoints", () => {
       const response = await activeSession.delete(
         `/api/v1/games/${scenario.gameId}/teams/${scenario.teamId}`
       )
-      const state = await readGame(activeSession, scenario.gameId)
+      const state = await gameRead(activeSession, scenario.gameId)
       const event = await eventSubscription.nextMessage()
 
       expect(response.status()).toBe(200)
@@ -696,7 +696,7 @@ test.describe("Team endpoints", () => {
       expect(await response.json()).toMatchObject({
         error: ApiErrorCode.TEAM_NOT_FOUND,
       })
-      expect(await readGame(activeSession, scenario.gameId)).toEqual(
+      expect(await gameRead(activeSession, scenario.gameId)).toEqual(
         scenario.before
       )
     })

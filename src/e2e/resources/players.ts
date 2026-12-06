@@ -1,13 +1,13 @@
 import { expect, type APIRequestContext } from "@playwright/test"
 import { TEST_FIXTURES } from "@/e2e/resources/fixtures"
 
-export async function addPlayer(
+export async function playerAdd(
   context: APIRequestContext,
   gameId: string,
   teamId: string,
   name = TEST_FIXTURES.player.name
 ) {
-  const player = await claimPlayer(context, gameId, name)
+  const player = await playerClaim(context, gameId, name)
   const assignment = await context.post(
     `/api/v1/games/${gameId}/teams/${teamId}/players`
   )
@@ -15,7 +15,7 @@ export async function addPlayer(
   return player
 }
 
-export async function claimPlayer(
+export async function playerClaim(
   context: APIRequestContext,
   gameId: string,
   name = TEST_FIXTURES.player.name

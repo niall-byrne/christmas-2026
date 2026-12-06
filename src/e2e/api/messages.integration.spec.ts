@@ -6,14 +6,14 @@ import {
   createPlayerApiContext,
   type PlaywrightTestHost,
 } from "@/e2e/resources/api"
-import { createGameSession, readGame } from "@/e2e/resources/games"
-import { claimPlayer } from "@/e2e/resources/players"
+import { gameSessionCreate, gameRead } from "@/e2e/resources/games"
+import { playerClaim } from "@/e2e/resources/players"
 import {
   createTestRedisClient,
   subscribeToGameStateEvents,
 } from "@/e2e/resources/redis"
 import { TEST_FIXTURES as SHARED_TEST_FIXTURES } from "@/e2e/resources/fixtures"
-import { createTeam } from "@/e2e/resources/teams"
+import { teamCreate } from "@/e2e/resources/teams"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 
 test.describe("Game message endpoint", () => {
@@ -34,14 +34,14 @@ test.describe("Game message endpoint", () => {
 
   test.beforeEach(async ({ playwright }) => {
     playwrightHost = playwright
-    const fixture = await createGameSession(playwrightHost)
+    const fixture = await gameSessionCreate(playwrightHost)
     gameId = fixture.gameId
     roomSession = fixture.session
     sessions.push(roomSession)
 
     playerSession = await createPlayerApiContext(playwright, roomSession)
     sessions.push(playerSession)
-    const player = await claimPlayer(playerSession, gameId)
+    const player = await playerClaim(playerSession, gameId)
     playerId = player.playerId
   })
 
@@ -84,7 +84,7 @@ test.describe("Game message endpoint", () => {
     let subscriber: Awaited<ReturnType<typeof subscribeToGameStateEvents>>
 
     test.beforeEach(async () => {
-      revisionBefore = (await readGame(roomSession, gameId)).revision
+      revisionBefore = (await gameRead(roomSession, gameId)).revision
       subscriber = await createTrackedSubscriber(gameId)
       const response = await playerSession.post(messagePath(), {
         data: { text: `  ${TEST_FIXTURES.message}  ` },
@@ -92,7 +92,7 @@ test.describe("Game message endpoint", () => {
       responseStatus = response.status()
       responseBody = await response.json()
       event = await subscriber.nextMessage()
-      revisionAfter = (await readGame(roomSession, gameId)).revision
+      revisionAfter = (await gameRead(roomSession, gameId)).revision
     })
 
     test("returns an accepted response with an event identifier", () => {
@@ -303,7 +303,7 @@ test.describe("Game message endpoint", () => {
     let responseStatus: number
 
     test.beforeEach(async () => {
-      const team = await createTeam(roomSession, gameId)
+      const team = await teamCreate(roomSession, gameId)
       const assignment = await playerSession.post(
         `/api/v1/games/${gameId}/teams/${team.teamId}/players`
       )
@@ -347,7 +347,7 @@ test.describe("Game message endpoint", () => {
 
     test.beforeEach(async () => {
       secondPlayerSession = await createTrackedSession()
-      const secondPlayer = await claimPlayer(secondPlayerSession, gameId, "Bob")
+      const secondPlayer = await playerClaim(secondPlayerSession, gameId, "Bob")
       secondPlayerId = secondPlayer.playerId
       const subscriber = await createTrackedSubscriber(gameId)
       const firstResponse = await playerSession.post(messagePath(), {

@@ -2,9 +2,9 @@ import { expect, test } from "@/e2e/resources/test"
 import type { APIRequestContext } from "@playwright/test"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import { createApiContext, createPlayerApiContext } from "@/e2e/resources/api"
-import { createGameSession, readGame } from "@/e2e/resources/games"
-import { claimPlayer } from "@/e2e/resources/players"
-import { createTeam } from "@/e2e/resources/teams"
+import { gameSessionCreate, gameRead } from "@/e2e/resources/games"
+import { playerClaim } from "@/e2e/resources/players"
+import { teamCreate } from "@/e2e/resources/teams"
 import { createTestRedisClient } from "@/e2e/resources/redis"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { TEST_FIXTURES } from "@/e2e/resources/fixtures"
@@ -41,7 +41,7 @@ test.describe("Lobby-to-game transition", () => {
     let teamId: string
 
     test.beforeEach(async ({ playwright }) => {
-      const fixture = await createGameSession(playwright)
+      const fixture = await gameSessionCreate(playwright)
       gameId = fixture.gameId
       roomSession = track(fixture.session)
       aliceSession = track(
@@ -49,9 +49,9 @@ test.describe("Lobby-to-game transition", () => {
       )
       bobSession = track(await createPlayerApiContext(playwright, roomSession))
 
-      await claimPlayer(aliceSession, gameId, "Alice")
-      await claimPlayer(bobSession, gameId, "Bob")
-      teamId = (await createTeam(roomSession, gameId)).teamId
+      await playerClaim(aliceSession, gameId, "Alice")
+      await playerClaim(bobSession, gameId, "Bob")
+      teamId = (await teamCreate(roomSession, gameId)).teamId
       await aliceSession.post(teamPlayersPath(gameId, teamId))
       await bobSession.post(teamPlayersPath(gameId, teamId))
       await aliceSession.post(readyPath(gameId))
@@ -59,13 +59,13 @@ test.describe("Lobby-to-game transition", () => {
     })
 
     test("starts at level 1 and increments revision once", async () => {
-      const before = await readGame(roomSession, gameId)
+      const before = await gameRead(roomSession, gameId)
       const response = await aliceSession.patch(gamePath(gameId), {
         data: { level: 1, expectedRevision: before.revision },
       })
 
       expect(response.status()).toBe(200)
-      expect(await readGame(roomSession, gameId)).toMatchObject({
+      expect(await gameRead(roomSession, gameId)).toMatchObject({
         level: 1,
         revision: before.revision + 1,
       })
@@ -106,14 +106,14 @@ test.describe("Lobby-to-game transition", () => {
         }
 
         test.beforeEach(async () => {
-          const before = await readGame(roomSession, gameId)
+          const before = await gameRead(roomSession, gameId)
           const response = await aliceSession.patch(gamePath(gameId), {
             data: { level: 1, expectedRevision },
           })
           scenario = {
             status: response.status(),
             body: await response.json(),
-            state: await readGame(roomSession, gameId),
+            state: await gameRead(roomSession, gameId),
             revisionBefore: before.revision,
           }
         })
@@ -132,7 +132,7 @@ test.describe("Lobby-to-game transition", () => {
     }
 
     test("rejects a stale expected revision", async () => {
-      const before = await readGame(roomSession, gameId)
+      const before = await gameRead(roomSession, gameId)
       const response = await aliceSession.patch(gamePath(gameId), {
         data: { level: 1, expectedRevision: before.revision - 1 },
       })
@@ -141,7 +141,7 @@ test.describe("Lobby-to-game transition", () => {
       expect(await response.json()).toMatchObject({
         error: ApiErrorCode.GAME_REVISION_CONFLICT,
       })
-      expect(await readGame(roomSession, gameId)).toMatchObject({
+      expect(await gameRead(roomSession, gameId)).toMatchObject({
         level: 0,
         revision: before.revision,
       })
@@ -160,7 +160,7 @@ test.describe("Lobby-to-game transition", () => {
 
     test("rejects an unready player", async () => {
       await bobSession.delete(readyPath(gameId))
-      const before = await readGame(roomSession, gameId)
+      const before = await gameRead(roomSession, gameId)
       const response = await aliceSession.patch(gamePath(gameId), {
         data: { level: 1, expectedRevision: before.revision },
       })
@@ -172,7 +172,7 @@ test.describe("Lobby-to-game transition", () => {
     })
 
     test("rejects level 1 combined with a name update", async () => {
-      const before = await readGame(roomSession, gameId)
+      const before = await gameRead(roomSession, gameId)
       const response = await aliceSession.patch(gamePath(gameId), {
         data: {
           level: 1,
@@ -182,7 +182,7 @@ test.describe("Lobby-to-game transition", () => {
       })
 
       expect(response.status()).toBe(400)
-      expect(await readGame(roomSession, gameId)).toMatchObject({
+      expect(await gameRead(roomSession, gameId)).toMatchObject({
         level: 0,
         name: before.name,
         revision: before.revision,
@@ -191,7 +191,7 @@ test.describe("Lobby-to-game transition", () => {
 
     test("rejects an unassigned player", async () => {
       await bobSession.delete(teamPlayersPath(gameId, teamId))
-      const before = await readGame(roomSession, gameId)
+      const before = await gameRead(roomSession, gameId)
       const response = await aliceSession.patch(gamePath(gameId), {
         data: { level: 1, expectedRevision: before.revision },
       })
@@ -204,7 +204,7 @@ test.describe("Lobby-to-game transition", () => {
 
     test("requires a valid room session", async ({ playwright }) => {
       const anonymous = track(await createApiContext(playwright))
-      const before = await readGame(roomSession, gameId)
+      const before = await gameRead(roomSession, gameId)
       const response = await anonymous.patch(gamePath(gameId), {
         data: { level: 1, expectedRevision: before.revision },
       })
@@ -216,7 +216,7 @@ test.describe("Lobby-to-game transition", () => {
     })
 
     test("requires a valid player identity", async () => {
-      const before = await readGame(roomSession, gameId)
+      const before = await gameRead(roomSession, gameId)
       const response = await roomSession.patch(gamePath(gameId), {
         data: { level: 1, expectedRevision: before.revision },
       })
@@ -235,7 +235,7 @@ test.describe("Lobby-to-game transition", () => {
     let bobSession: APIRequestContext
 
     test.beforeEach(async ({ playwright }) => {
-      const fixture = await createGameSession(playwright)
+      const fixture = await gameSessionCreate(playwright)
       gameId = fixture.gameId
       roomSession = track(fixture.session)
       aliceSession = track(
@@ -243,9 +243,9 @@ test.describe("Lobby-to-game transition", () => {
       )
       bobSession = track(await createPlayerApiContext(playwright, roomSession))
 
-      await claimPlayer(aliceSession, gameId, "Alice")
-      await claimPlayer(bobSession, gameId, "Bob")
-      const teamId = (await createTeam(roomSession, gameId)).teamId
+      await playerClaim(aliceSession, gameId, "Alice")
+      await playerClaim(bobSession, gameId, "Bob")
+      const teamId = (await teamCreate(roomSession, gameId)).teamId
       await aliceSession.post(teamPlayersPath(gameId, teamId))
       await bobSession.post(teamPlayersPath(gameId, teamId))
       await aliceSession.post(readyPath(gameId))
@@ -253,7 +253,7 @@ test.describe("Lobby-to-game transition", () => {
     })
 
     test("allows exactly one concurrent start request", async () => {
-      const before = await readGame(roomSession, gameId)
+      const before = await gameRead(roomSession, gameId)
       const bodies = {
         data: { level: 1, expectedRevision: before.revision },
       }
@@ -273,7 +273,7 @@ test.describe("Lobby-to-game transition", () => {
           ),
         })
       }
-      expect(await readGame(roomSession, gameId)).toMatchObject({
+      expect(await gameRead(roomSession, gameId)).toMatchObject({
         level: 1,
         revision: before.revision + 1,
       })
@@ -282,7 +282,7 @@ test.describe("Lobby-to-game transition", () => {
     test("reports corrupt team Redis state as internal server error", async () => {
       const redis = createTestRedisClient()
       try {
-        const before = await readGame(roomSession, gameId)
+        const before = await gameRead(roomSession, gameId)
         await redis.del(redisKeys.teams(gameId))
         await redis.set(redisKeys.teams(gameId), "not-a-set")
         const response = await aliceSession.patch(gamePath(gameId), {
@@ -306,7 +306,7 @@ test.describe("Lobby-to-game transition", () => {
     test("reports more than two players in a team as invalid state", async () => {
       const redis = createTestRedisClient()
       try {
-        const before = await readGame(roomSession, gameId)
+        const before = await gameRead(roomSession, gameId)
         const teamIds = await redis.smembers(redisKeys.teams(gameId))
         const teamId = teamIds[0]
         if (!teamId) throw new Error("Expected one team")
@@ -340,7 +340,7 @@ test.describe("Lobby-to-game transition", () => {
     let roomSession: APIRequestContext
 
     test.beforeEach(async ({ playwright }) => {
-      const fixture = await createGameSession(playwright)
+      const fixture = await gameSessionCreate(playwright)
       gameId = fixture.gameId
       roomSession = track(fixture.session)
     })
@@ -349,8 +349,8 @@ test.describe("Lobby-to-game transition", () => {
       const playerSession = track(
         await createPlayerApiContext(playwright, roomSession)
       )
-      await claimPlayer(playerSession, gameId, "Alice")
-      const before = await readGame(roomSession, gameId)
+      await playerClaim(playerSession, gameId, "Alice")
+      const before = await gameRead(roomSession, gameId)
       const response = await playerSession.patch(gamePath(gameId), {
         data: { level: 1, expectedRevision: before.revision },
       })
@@ -362,15 +362,15 @@ test.describe("Lobby-to-game transition", () => {
     })
 
     test("rejects an empty team", async ({ playwright }) => {
-      const teamId = (await createTeam(roomSession, gameId)).teamId
+      const teamId = (await teamCreate(roomSession, gameId)).teamId
       const playerSession = track(
         await createPlayerApiContext(playwright, roomSession)
       )
-      await claimPlayer(playerSession, gameId, "Alice")
+      await playerClaim(playerSession, gameId, "Alice")
       await playerSession.post(teamPlayersPath(gameId, teamId))
       await playerSession.post(readyPath(gameId))
 
-      const before = await readGame(roomSession, gameId)
+      const before = await gameRead(roomSession, gameId)
       const response = await playerSession.patch(gamePath(gameId), {
         data: { level: 1, expectedRevision: before.revision },
       })
@@ -382,15 +382,15 @@ test.describe("Lobby-to-game transition", () => {
     })
 
     test("rejects a one-player team", async ({ playwright }) => {
-      const teamId = (await createTeam(roomSession, gameId)).teamId
+      const teamId = (await teamCreate(roomSession, gameId)).teamId
       const playerSession = track(
         await createPlayerApiContext(playwright, roomSession)
       )
-      await claimPlayer(playerSession, gameId, "Alice")
+      await playerClaim(playerSession, gameId, "Alice")
       await playerSession.post(teamPlayersPath(gameId, teamId))
       await playerSession.post(readyPath(gameId))
 
-      const before = await readGame(roomSession, gameId)
+      const before = await gameRead(roomSession, gameId)
       const response = await playerSession.patch(gamePath(gameId), {
         data: { level: 1, expectedRevision: before.revision },
       })
@@ -418,7 +418,7 @@ test.describe("Lobby-to-game transition", () => {
         "Kate",
         "Liam",
       ]
-      const fixture = await createGameSession(playwright, {
+      const fixture = await gameSessionCreate(playwright, {
         name: "Maximum lobby",
         password: TEST_FIXTURES.game.password,
         bonusCard: "Test bonus card",
@@ -434,7 +434,7 @@ test.describe("Lobby-to-game transition", () => {
         const playerSession = track(
           await createPlayerApiContext(playwright, maxRoom)
         )
-        await claimPlayer(playerSession, fixture.gameId, name)
+        await playerClaim(playerSession, fixture.gameId, name)
         playerSessions.push(playerSession)
       }
 
@@ -463,14 +463,14 @@ test.describe("Lobby-to-game transition", () => {
         await playerSession.post(readyPath(fixture.gameId))
       }
 
-      const before = await readGame(maxRoom, fixture.gameId)
+      const before = await gameRead(maxRoom, fixture.gameId)
       const response = await playerSessions[0]!.patch(
         gamePath(fixture.gameId),
         { data: { level: 1, expectedRevision: before.revision } }
       )
 
       expect(response.status()).toBe(200)
-      expect(await readGame(maxRoom, fixture.gameId)).toMatchObject({
+      expect(await gameRead(maxRoom, fixture.gameId)).toMatchObject({
         level: 1,
         revision: before.revision + 1,
       })
@@ -504,13 +504,13 @@ test.describe("Lobby-to-game transition", () => {
     let playerId: string
 
     test.beforeEach(async ({ playwright }) => {
-      const fixture = await createGameSession(playwright)
+      const fixture = await gameSessionCreate(playwright)
       gameId = fixture.gameId
       roomSession = track(fixture.session)
       playerSession = track(
         await createPlayerApiContext(playwright, roomSession)
       )
-      playerId = (await claimPlayer(playerSession, gameId, "Alice")).playerId
+      playerId = (await playerClaim(playerSession, gameId, "Alice")).playerId
     })
 
     test("restores an unassigned identity", async () => {
@@ -525,7 +525,7 @@ test.describe("Lobby-to-game transition", () => {
     })
 
     test("returns the current assigned team", async () => {
-      const teamId = (await createTeam(roomSession, gameId)).teamId
+      const teamId = (await teamCreate(roomSession, gameId)).teamId
       await playerSession.post(teamPlayersPath(gameId, teamId))
 
       const response = await playerSession.get(`${gamePath(gameId)}/players/me`)

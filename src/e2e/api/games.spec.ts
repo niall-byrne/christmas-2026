@@ -14,11 +14,11 @@ import {
 } from "@/e2e/resources/api"
 import {
   captureGameMutation,
-  createGame,
-  createGameSession,
-  readGame,
+  gameCreate,
+  gameSessionCreate,
+  gameRead,
 } from "@/e2e/resources/games"
-import { addPlayer, claimPlayer } from "@/e2e/resources/players"
+import { playerAdd, playerClaim } from "@/e2e/resources/players"
 import {
   createTestRedisClient,
   deleteGameRecord,
@@ -26,7 +26,7 @@ import {
   subscribeToGameStateEvents,
 } from "@/e2e/resources/redis"
 import { TEST_FIXTURES } from "@/e2e/resources/fixtures"
-import { createTeam } from "@/e2e/resources/teams"
+import { teamCreate } from "@/e2e/resources/teams"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { GameEventType } from "@/contracts/game/api/data"
 
@@ -52,7 +52,7 @@ test.describe("Game endpoints", () => {
           const responseBody = await response.json()
           const gameState =
             response.status() === 201
-              ? await readGame(context, responseBody.gameId)
+              ? await gameRead(context, responseBody.gameId)
               : undefined
           scenario = {
             gameId: responseBody.gameId,
@@ -247,7 +247,7 @@ test.describe("Game endpoints", () => {
         test.beforeEach(async ({ playwright }) => {
           creator = await createApiContext(playwright)
           session = await createApiContext(playwright)
-          const { gameId } = await createGame(creator)
+          const { gameId } = await gameCreate(creator)
           const joinResponse = await session.post(
             `/api/v1/games/${gameId}/join`,
             {
@@ -290,7 +290,7 @@ test.describe("Game endpoints", () => {
         test.beforeEach(async ({ playwright }) => {
           creator = await createApiContext(playwright)
           session = await createApiContext(playwright)
-          const { gameId } = await createGame(creator)
+          const { gameId } = await gameCreate(creator)
           const response = await session.post(`/api/v1/games/${gameId}/join`, {
             data: { password: "incorrect-password" },
           })
@@ -322,7 +322,7 @@ test.describe("Game endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         session = fixture.session
         unauthenticated = await createApiContext(playwright)
         scenario = await captureResponse(
@@ -355,7 +355,7 @@ test.describe("Game endpoints", () => {
       }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         session = fixture.session
         const response = await session.get(`/api/v1/games/${fixture.gameId}`)
         scenario = {
@@ -386,7 +386,7 @@ test.describe("Game endpoints", () => {
       let scenario: { status: number; body: unknown }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         session = fixture.session
         unauthenticated = await createApiContext(playwright)
         scenario = await captureResponse(
@@ -426,7 +426,7 @@ test.describe("Game endpoints", () => {
       }
 
       test.beforeEach(async ({ playwright }) => {
-        const fixture = await createGameSession(playwright)
+        const fixture = await gameSessionCreate(playwright)
         session = fixture.session
         const response = await session.patch(
           `/api/v1/games/${fixture.gameId}`,
@@ -439,7 +439,7 @@ test.describe("Game endpoints", () => {
       })
 
       async function setupConsensus(
-        playwright: Parameters<typeof createGameSession>[0]
+        playwright: Parameters<typeof gameSessionCreate>[0]
       ) {
         const activeSession = requireGameSession(session)
         playerSession = await createPlayerApiContext(playwright, activeSession)
@@ -447,9 +447,9 @@ test.describe("Game endpoints", () => {
           playwright,
           activeSession
         )
-        await claimPlayer(playerSession, scenario.gameId, "Alice")
-        await claimPlayer(secondPlayerSession, scenario.gameId, "Bob")
-        const team = await createTeam(activeSession, scenario.gameId)
+        await playerClaim(playerSession, scenario.gameId, "Alice")
+        await playerClaim(secondPlayerSession, scenario.gameId, "Bob")
+        const team = await teamCreate(activeSession, scenario.gameId)
         await playerSession.post(
           `/api/v1/games/${scenario.gameId}/teams/${team.teamId}/players`
         )
@@ -531,7 +531,7 @@ test.describe("Game endpoints", () => {
         await setupConsensus(playwright)
         const activeSession = requireGameSession(session)
 
-        const before = await readGame(activeSession, scenario.gameId)
+        const before = await gameRead(activeSession, scenario.gameId)
         const response = await playerSession!.patch(
           `/api/v1/games/${scenario.gameId}`,
           { data: { level: 1, expectedRevision: before.revision } }
@@ -542,7 +542,7 @@ test.describe("Game endpoints", () => {
           name: "Updated Playwright game",
           level: 1,
         })
-        expect(await readGame(activeSession, scenario.gameId)).toMatchObject({
+        expect(await gameRead(activeSession, scenario.gameId)).toMatchObject({
           gameId: scenario.gameId,
           name: "Updated Playwright game",
           level: 1,
@@ -553,13 +553,13 @@ test.describe("Game endpoints", () => {
         let beforeRevision: number
         let responseStatus: number
         let event: unknown
-        let state: Awaited<ReturnType<typeof readGame>>
+        let state: Awaited<ReturnType<typeof gameRead>>
 
         test.beforeEach(async ({ playwright }) => {
           await setupConsensus(playwright)
           const activeSession = requireGameSession(session)
           eventSubscription = await subscribeToGameStateEvents(scenario.gameId)
-          beforeRevision = (await readGame(activeSession, scenario.gameId))
+          beforeRevision = (await gameRead(activeSession, scenario.gameId))
             .revision
           const response = await playerSession!.patch(
             `/api/v1/games/${scenario.gameId}`,
@@ -567,7 +567,7 @@ test.describe("Game endpoints", () => {
           )
           responseStatus = response.status()
           event = await eventSubscription.nextMessage()
-          state = await readGame(activeSession, scenario.gameId)
+          state = await gameRead(activeSession, scenario.gameId)
         })
 
         test("publishes the complete updated game snapshot", () => {
@@ -582,20 +582,20 @@ test.describe("Game endpoints", () => {
 
       test.describe("when the requested game name is unchanged", () => {
         let responseStatus: number
-        let before: Awaited<ReturnType<typeof readGame>>
-        let after: Awaited<ReturnType<typeof readGame>>
+        let before: Awaited<ReturnType<typeof gameRead>>
+        let after: Awaited<ReturnType<typeof gameRead>>
         let receivedEvent: boolean
 
         test.beforeEach(async () => {
           const activeSession = requireGameSession(session)
-          before = await readGame(activeSession, scenario.gameId)
+          before = await gameRead(activeSession, scenario.gameId)
           eventSubscription = await subscribeToGameStateEvents(scenario.gameId)
           const response = await activeSession.patch(
             `/api/v1/games/${scenario.gameId}`,
             { data: { name: before.name } }
           )
           responseStatus = response.status()
-          after = await readGame(activeSession, scenario.gameId)
+          after = await gameRead(activeSession, scenario.gameId)
           receivedEvent = await eventSubscription.hasMessageAfterPing()
         })
 
@@ -643,13 +643,13 @@ test.describe("Game endpoints", () => {
         test.beforeEach(async ({ playwright }) => {
           const activeSession = requireGameSession(session)
 
-          const { teamId } = await createTeam(activeSession, scenario.gameId)
-          await addPlayer(activeSession, scenario.gameId, teamId)
+          const { teamId } = await teamCreate(activeSession, scenario.gameId)
+          await playerAdd(activeSession, scenario.gameId, teamId)
           const unassignedSession = await createPlayerApiContext(
             playwright,
             activeSession
           )
-          await claimPlayer(unassignedSession, scenario.gameId, "Bob")
+          await playerClaim(unassignedSession, scenario.gameId, "Bob")
           await unassignedSession.dispose()
           const response = await activeSession.patch(
             `/api/v1/games/${scenario.gameId}`,
@@ -694,9 +694,9 @@ test.describe("Game endpoints", () => {
           const activeSession = requireGameSession(session)
 
           redis = createTestRedisClient()
-          const team = await createTeam(activeSession, scenario.gameId)
+          const team = await teamCreate(activeSession, scenario.gameId)
           teamId = team.teamId
-          await addPlayer(activeSession, scenario.gameId, teamId)
+          await playerAdd(activeSession, scenario.gameId, teamId)
           gameHashBefore = await redis.hgetall(redisKeys.game(scenario.gameId))
           teamHashBefore = await redis.hgetall(
             redisKeys.team(scenario.gameId, teamId)

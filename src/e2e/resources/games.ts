@@ -6,7 +6,7 @@ import {
 import { createApiContext, type PlaywrightTestHost } from "@/e2e/resources/api"
 import { TEST_FIXTURES } from "@/e2e/resources/fixtures"
 
-export async function createGame(
+export async function gameCreate(
   context: APIRequestContext,
   game = TEST_FIXTURES.game
 ) {
@@ -17,7 +17,7 @@ export async function createGame(
   return response.json() as Promise<{ gameId: string }>
 }
 
-export async function readGame(context: APIRequestContext, gameId: string) {
+export async function gameRead(context: APIRequestContext, gameId: string) {
   const response = await context.get(`/api/v1/games/${gameId}`)
   expect(response.status()).toBe(200)
   return response.json()
@@ -31,16 +31,16 @@ export async function captureGameMutation(
   return {
     responseStatus: response.status(),
     responseBody: await response.json(),
-    gameState: await readGame(context, gameId),
+    gameState: await gameRead(context, gameId),
   }
 }
 
-export async function createGameSession(
+export async function gameSessionCreate(
   playwright: PlaywrightTestHost,
   game = TEST_FIXTURES.game
 ) {
   const session = await createApiContext(playwright)
-  const { gameId } = await createGame(session, game)
+  const { gameId } = await gameCreate(session, game)
   const joinResponse = await session.post(`/api/v1/games/${gameId}/join`, {
     data: { password: TEST_FIXTURES.game.password },
   })
