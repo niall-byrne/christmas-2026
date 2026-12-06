@@ -4,7 +4,7 @@ import { formatValidationIssues } from "@/cli/lib/util/validation"
 import { ERROR_MESSAGES } from "@/schemas/game/api/error"
 import { GameCreateBodySchema } from "@/schemas/game/api/game"
 
-export function validateCreateGameData(value: unknown): GameCreateRequest {
+export function gameCreateDataValidate(value: unknown): GameCreateRequest {
   const parsed = GameCreateBodySchema.safeParse(value)
   if (!parsed.success) {
     throw new CliBaseError(

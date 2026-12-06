@@ -1,13 +1,13 @@
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { ConfigDrivenCliCommand } from "@/cli/commands/bases/baseCommand"
-import { createGameConfig } from "@/cli/commands/create-game/config"
+import { gameCreateConfig } from "@/cli/commands/game-create/config"
 
-export class CreateGameCommand extends ConfigDrivenCliCommand<
-  typeof createGameConfig
+export class GameCreateCommand extends ConfigDrivenCliCommand<
+  typeof gameCreateConfig
 > {
   constructor() {
-    super(createGameConfig)
+    super(gameCreateConfig)
   }
 }
 
@@ -15,7 +15,7 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
 ) {
-  void new CreateGameCommand().run(process.argv.slice(2)).then((exitCode) => {
+  void new GameCreateCommand().run(process.argv.slice(2)).then((exitCode) => {
     process.exitCode = exitCode
   })
 }

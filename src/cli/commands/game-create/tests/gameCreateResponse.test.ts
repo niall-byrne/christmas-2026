@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { parseCreatedGameId } from "@/cli/commands/create-game/gameResponse"
+import { gameCreateResponseParse } from "@/cli/commands/game-create/gameCreateResponse"
 
-describe("parseCreatedGameId", () => {
+describe("gameCreateResponseParse", () => {
   const TEST_FIXTURES = {
     gameId: "a1b2c3d4e5f6g7h8i9j0k1l2",
     customField: "createdId",
@@ -12,7 +12,7 @@ describe("parseCreatedGameId", () => {
       let gameId: string
 
       beforeEach(() => {
-        gameId = parseCreatedGameId({ gameId: TEST_FIXTURES.gameId })
+        gameId = gameCreateResponseParse({ gameId: TEST_FIXTURES.gameId })
       })
 
       it("returns the game ID", () => {
@@ -24,7 +24,7 @@ describe("parseCreatedGameId", () => {
       let gameId: string
 
       beforeEach(() => {
-        gameId = parseCreatedGameId(
+        gameId = gameCreateResponseParse(
           { [TEST_FIXTURES.customField]: TEST_FIXTURES.gameId },
           TEST_FIXTURES.customField
         )
@@ -49,7 +49,7 @@ describe("parseCreatedGameId", () => {
 
       beforeEach(() => {
         try {
-          parseCreatedGameId(payload)
+          gameCreateResponseParse(payload)
         } catch (caught) {
           error = caught
         }
@@ -68,7 +68,7 @@ describe("parseCreatedGameId", () => {
 
     beforeEach(() => {
       try {
-        parseCreatedGameId({ gameId: "invalid" })
+        gameCreateResponseParse({ gameId: "invalid" })
       } catch (caught) {
         error = caught
       }

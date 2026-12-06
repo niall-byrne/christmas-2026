@@ -50,9 +50,9 @@ vi.mock("qrcode", () => ({
   default: { toFile: toFileMock },
 }))
 
-import { CreateGameCommand } from "@/cli/commands/create-game/index"
+import { GameCreateCommand } from "@/cli/commands/game-create/index"
 
-describe("create-game integration", () => {
+describe("game-create integration", () => {
   const TEST_FIXTURES = {
     args: ["--file", "./games/family.json"],
     game: {
@@ -71,12 +71,12 @@ describe("create-game integration", () => {
   } as const
 
   let fetchMock: ReturnType<typeof vi.fn>
-  let command: CreateGameCommand
+  let command: GameCreateCommand
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>
   let consoleLogSpy: ReturnType<typeof vi.spyOn>
 
   beforeEach(() => {
-    command = new CreateGameCommand()
+    command = new GameCreateCommand()
     vi.stubEnv("HOST", TEST_FIXTURES.host)
     vi.stubEnv("LOG_LEVEL", "silent")
     vi.spyOn(process, "loadEnvFile").mockImplementation(() => undefined)

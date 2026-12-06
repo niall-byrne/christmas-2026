@@ -1,7 +1,7 @@
 import type { CliStep } from "@/contracts/cli/step"
-import { parseCreatedGameId } from "@/cli/commands/create-game/gameResponse"
+import { gameCreateResponseParse } from "@/cli/commands/game-create/gameCreateResponse"
 import { BaseCliConfig } from "@/cli/commands/bases/baseConfig"
-import { validateCreateGameData } from "@/cli/commands/create-game/validateGameData"
+import { gameCreateDataValidate } from "@/cli/commands/game-create/gameCreateData"
 import { CliBaseError } from "@/cli/lib/error/bases/cliBaseError"
 import { BonusCardSchema, CardStateSchema } from "@/schemas/game/api/data/card"
 import { ERROR_MESSAGES } from "@/schemas/game/api/error"
@@ -20,7 +20,7 @@ import { ResolveHttpOriginStep } from "@/cli/lib/step/resolveHttpOriginStep"
 import { TransformStep } from "@/cli/lib/step/transformStep"
 import { ValidateStep } from "@/cli/lib/step/validateStep"
 
-export class CreateGameConfig extends BaseCliConfig {
+export class GameCreateConfig extends BaseCliConfig {
   readonly usage =
     "Usage: npm run game:create [--file <path>] [--url <origin>] [--out <path>]"
 
@@ -54,7 +54,7 @@ export class CreateGameConfig extends BaseCliConfig {
     }),
     new ValidateStep({
       key: "gameData",
-      validate: validateCreateGameData,
+      validate: gameCreateDataValidate,
     }),
     new PostJsonStep({
       url: (context) =>
@@ -66,7 +66,7 @@ export class CreateGameConfig extends BaseCliConfig {
       contentTypeHeader: "content-type",
       contentType: "application/json",
       successStatus: 201,
-      parseSuccess: (payload) => parseCreatedGameId(payload, "gameId"),
+      parseSuccess: (payload) => gameCreateResponseParse(payload, "gameId"),
     }),
     new CreateJoinUrlStep({
       originKey: "origin",
@@ -158,4 +158,4 @@ export class CreateGameConfig extends BaseCliConfig {
   }
 }
 
-export const createGameConfig = new CreateGameConfig()
+export const gameCreateConfig = new GameCreateConfig()

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import type { GameCreateRequest } from "@/contracts/game/api/data"
-import { validateCreateGameData } from "@/cli/commands/create-game/validateGameData"
+import { gameCreateDataValidate } from "@/cli/commands/game-create/gameCreateData"
 import { CliBaseError } from "@/cli/lib/error/bases/cliBaseError"
 
-describe("validateCreateGameData", () => {
+describe("gameCreateDataValidate", () => {
   const TEST_FIXTURES = {
     validGame: {
       name: "Christmas Card Showdown",
@@ -16,11 +16,11 @@ describe("validateCreateGameData", () => {
     } satisfies GameCreateRequest,
   }
 
-  describe("when game data matches the create-game schema", () => {
+  describe("when game data matches the game-create schema", () => {
     let parsedData: GameCreateRequest
 
     beforeEach(() => {
-      parsedData = validateCreateGameData(TEST_FIXTURES.validGame)
+      parsedData = gameCreateDataValidate(TEST_FIXTURES.validGame)
     })
 
     it("returns the validated game data", () => {
@@ -33,7 +33,7 @@ describe("validateCreateGameData", () => {
 
     beforeEach(() => {
       try {
-        validateCreateGameData({
+        gameCreateDataValidate({
           ...TEST_FIXTURES.validGame,
           cards: [],
         })
@@ -54,7 +54,7 @@ describe("validateCreateGameData", () => {
 
     beforeEach(() => {
       try {
-        validateCreateGameData(null)
+        gameCreateDataValidate(null)
       } catch (caught) {
         error = caught
       }
