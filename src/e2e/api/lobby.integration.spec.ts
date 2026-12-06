@@ -263,17 +263,17 @@ test.describe("Lobby integration", () => {
       thirdPlayerSession = thirdSession!
 
       firstTeamId = (await teamCreate(roomSession, gameId)).teamId
-      const secondTeam = await roomSession.post(
+      firstPlayerId = (await playerClaim(firstPlayerSession!, gameId, "Alice"))
+        .playerId
+      await playerClaim(secondPlayerSession!, gameId, "Bob")
+      await playerClaim(thirdPlayerSession, gameId, "Cara")
+      const secondTeam = await firstPlayerSession!.post(
         `/api/v1/games/${gameId}/teams`,
         { data: { name: "Team Two", color: "#123456" } }
       )
       expect(secondTeam.status()).toBe(201)
       secondTeamId = (await secondTeam.json()).teamId
 
-      firstPlayerId = (await playerClaim(firstPlayerSession!, gameId, "Alice"))
-        .playerId
-      await playerClaim(secondPlayerSession!, gameId, "Bob")
-      await playerClaim(thirdPlayerSession, gameId, "Cara")
       expect(
         (
           await firstPlayerSession!.post(teamPlayersPath(gameId, firstTeamId))
@@ -333,13 +333,13 @@ test.describe("Lobby integration", () => {
       roomSession = track(fixture.session)
       ;[playerSession] = await createPlayerSessions(playwright, roomSession, 1)
       firstTeamId = (await teamCreate(roomSession, gameId)).teamId
-      const secondTeam = await roomSession.post(
+      playerId = (await playerClaim(playerSession!, gameId, "Alice")).playerId
+      const secondTeam = await playerSession!.post(
         `/api/v1/games/${gameId}/teams`,
         { data: { name: "Team Two", color: "#123456" } }
       )
       expect(secondTeam.status()).toBe(201)
       secondTeamId = (await secondTeam.json()).teamId
-      playerId = (await playerClaim(playerSession!, gameId, "Alice")).playerId
       expect(
         (
           await playerSession!.post(teamPlayersPath(gameId, firstTeamId))
@@ -1046,6 +1046,7 @@ test.describe("Lobby integration", () => {
   test.describe("When a game starts with an existing team", () => {
     let gameId: string
     let roomSession: APIRequestContext
+    let playerSession: APIRequestContext
     let existingTeamId: string
 
     test.beforeEach(async ({ playwright }) => {
@@ -1058,6 +1059,7 @@ test.describe("Lobby integration", () => {
         roomSession,
         2
       )
+      playerSession = aliceSession!
       await playerClaim(aliceSession!, gameId, "Alice")
       await playerClaim(bobSession!, gameId, "Bob")
       await aliceSession!.post(teamPlayersPath(gameId, existingTeamId))
@@ -1072,9 +1074,12 @@ test.describe("Lobby integration", () => {
     })
 
     test("rejects team creation", async () => {
-      const response = await roomSession.post(`/api/v1/games/${gameId}/teams`, {
-        data: { name: "Team Three", color: "#654321" },
-      })
+      const response = await playerSession.post(
+        `/api/v1/games/${gameId}/teams`,
+        {
+          data: { name: "Team Three", color: "#654321" },
+        }
+      )
 
       expect(response.status()).toBe(409)
       expect(await response.json()).toMatchObject({
@@ -1112,12 +1117,6 @@ test.describe("Lobby integration", () => {
         await createPlayerApiContext(playwright, roomSession)
       )
       existingTeamId = (await teamCreate(roomSession, gameId)).teamId
-      const destinationResponse = await roomSession.post(
-        `/api/v1/games/${gameId}/teams`,
-        { data: { name: "Team Two", color: "#123456" } }
-      )
-      expect(destinationResponse.status()).toBe(201)
-      destinationTeamId = (await destinationResponse.json()).teamId
       const [anotherSession, thirdSession, fourthSession] =
         await createPlayerSessions(playwright, roomSession, 3)
       await claimPlayers(
@@ -1125,6 +1124,12 @@ test.describe("Lobby integration", () => {
         gameId,
         ["Alice", "Bob", "Cara", "Dan"]
       )
+      const destinationResponse = await playerSession.post(
+        `/api/v1/games/${gameId}/teams`,
+        { data: { name: "Team Two", color: "#123456" } }
+      )
+      expect(destinationResponse.status()).toBe(201)
+      destinationTeamId = (await destinationResponse.json()).teamId
       await playerSession.post(teamPlayersPath(gameId, existingTeamId))
       await anotherSession!.post(teamPlayersPath(gameId, existingTeamId))
       await thirdSession!.post(teamPlayersPath(gameId, destinationTeamId))
@@ -1218,13 +1223,8 @@ test.describe("Lobby integration", () => {
       await playerClaim(callerSession, gameId, "Bob")
       await playerClaim(thirdSession!, gameId, "Cara")
       await playerClaim(fourthSession!, gameId, "Dan")
-      const team = await teamCreate(roomSession, gameId)
-      const otherTeamResponse = await roomSession.post(
-        `/api/v1/games/${gameId}/teams`,
-        { data: { name: "Team Two", color: "#123456" } }
-      )
-      expect(otherTeamResponse.status()).toBe(201)
-      const otherTeam = await otherTeamResponse.json()
+      const team = await teamCreate(targetSession!, gameId)
+      const otherTeam = await teamCreate(thirdSession!, gameId)
       await targetSession!.post(teamPlayersPath(gameId, team.teamId))
       await callerSession.post(teamPlayersPath(gameId, team.teamId))
       await thirdSession!.post(teamPlayersPath(gameId, otherTeam.teamId))

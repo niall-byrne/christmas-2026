@@ -621,11 +621,14 @@ test.describe("Player API endpoints", () => {
 
     test.describe("when the current team record is malformed", () => {
       let session: APIRequestContext | undefined
+      let playerSession: APIRequestContext | undefined
+      let secondPlayerSession: APIRequestContext | undefined
       let redis: ReturnType<typeof createTestRedisClient>
       let gameId: string
       let currentTeamId: string
       let destinationTeamId: string
       let playerId: string
+      let destinationPlayerId: string
       let playerBefore: Record<string, string>
       let revisionBefore: string | null
 
@@ -633,19 +636,21 @@ test.describe("Player API endpoints", () => {
         const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        currentTeamId = (await teamCreate(session, gameId)).teamId
-        const destinationTeamResponse = await session.post(
-          `/api/v1/games/${gameId}/teams`,
-          { data: { name: "Team Two", color: "#123456" } }
-        )
-        expect(destinationTeamResponse.status()).toBe(201)
-        destinationTeamId = (await destinationTeamResponse.json()).teamId
+        playerSession = await createPlayerApiContext(playwright, session)
         playerId = (
-          await playerClaim(session, gameId, TEST_FIXTURES.player.name)
+          await playerClaim(playerSession, gameId, TEST_FIXTURES.player.name)
         ).playerId
-        expect(
-          (await session.post(teamPlayersPath(gameId, currentTeamId))).status()
-        ).toBe(200)
+        currentTeamId = (await teamCreate(playerSession, gameId)).teamId
+        secondPlayerSession = await createPlayerApiContext(playwright, session)
+        destinationPlayerId = (
+          await playerClaim(secondPlayerSession, gameId, "Bob")
+        ).playerId
+        const destinationTeam = await teamCreate(secondPlayerSession, gameId)
+        destinationTeamId = destinationTeam.teamId
+        const assignment = await playerSession.post(
+          teamPlayersPath(gameId, currentTeamId)
+        )
+        expect(assignment.status()).toBe(200)
         redis = createTestRedisClient()
         playerBefore = await redis.hgetall(
           redisKeys.gamePlayer(gameId, playerId)
@@ -655,11 +660,13 @@ test.describe("Player API endpoints", () => {
 
       test.afterEach(async () => {
         await redis.quit()
+        await secondPlayerSession?.dispose()
+        await playerSession?.dispose()
         await session?.dispose()
       })
 
       async function expectSwitchRejectedWithoutMutation() {
-        const response = await session!.post(
+        const response = await playerSession!.post(
           teamPlayersPath(gameId, destinationTeamId)
         )
         expect(response.status()).toBe(500)
@@ -674,7 +681,7 @@ test.describe("Player API endpoints", () => {
         ).toEqual([playerId])
         expect(
           await redis.smembers(redisKeys.teamPlayers(gameId, destinationTeamId))
-        ).toEqual([])
+        ).toEqual([destinationPlayerId])
         expect(await redis.hget(redisKeys.game(gameId), "revision")).toBe(
           revisionBefore
         )

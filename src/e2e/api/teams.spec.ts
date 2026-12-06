@@ -4,6 +4,7 @@ import { ApiErrorCode } from "@/contracts/game/api/data"
 import {
   captureResponse,
   createApiContext,
+  createPlayerApiContext,
   requireGameSession,
   sendRequest,
 } from "@/e2e/resources/api"
@@ -58,8 +59,177 @@ test.describe("Team endpoints", () => {
       })
     })
 
+    test.describe("requests without a player identity", () => {
+      let session: APIRequestContext | undefined
+      let gameId: string
+      let scenario: { status: number; body: unknown }
+
+      test.beforeEach(async ({ playwright }) => {
+        const fixture = await gameSessionCreate(playwright)
+        session = fixture.session
+        gameId = fixture.gameId
+        scenario = await captureResponse(
+          await session.post(`/api/v1/games/${gameId}/teams`, {
+            data: TEST_FIXTURES.team,
+          })
+        )
+      })
+
+      test.afterEach(async () => {
+        await session?.dispose()
+      })
+
+      test("returns unauthorized", () => {
+        expect(scenario.status).toBe(401)
+        expect(scenario.body).toMatchObject({
+          error: ApiErrorCode.UNAUTHORIZED,
+        })
+      })
+    })
+
+    test.describe("requests with a removed player identity", () => {
+      let session: APIRequestContext | undefined
+      let gameId: string
+      let before: Awaited<ReturnType<typeof gameRead>>
+      let responseStatus: number
+      let responseBody: unknown
+
+      test.beforeEach(async ({ playwright }) => {
+        const fixture = await gameSessionCreate(playwright)
+        session = fixture.session
+        gameId = fixture.gameId
+        const claim = await session.post(`/api/v1/games/${gameId}/players`, {
+          data: TEST_FIXTURES.player,
+        })
+        expect(claim.status()).toBe(201)
+        const removal = await session.delete(`/api/v1/games/${gameId}/players`)
+        expect(removal.status()).toBe(200)
+        before = await gameRead(session, gameId)
+        const response = await session.post(`/api/v1/games/${gameId}/teams`, {
+          data: TEST_FIXTURES.team,
+        })
+        responseStatus = response.status()
+        responseBody = await response.json()
+      })
+
+      test.afterEach(async () => {
+        await session?.dispose()
+      })
+
+      test("rejects team creation without changing game state", async () => {
+        expect(responseStatus).toBe(401)
+        expect(responseBody).toMatchObject({
+          error: ApiErrorCode.UNAUTHORIZED,
+        })
+        expect(await gameRead(requireGameSession(session), gameId)).toEqual(
+          before
+        )
+      })
+    })
+
+    test.describe("requests with an invalid player identity", () => {
+      let session: APIRequestContext | undefined
+      let gameId: string
+      let before: Awaited<ReturnType<typeof gameRead>>
+      let responseStatus: number
+      let responseBody: unknown
+
+      test.beforeEach(async ({ playwright }) => {
+        const fixture = await gameSessionCreate(playwright)
+        session = fixture.session
+        gameId = fixture.gameId
+        before = await gameRead(session, gameId)
+        await session.addCookies([
+          {
+            name: `game_player_${gameId}`,
+            value: "invalid-token",
+            url: "http://127.0.0.1:3000",
+          },
+        ])
+        const response = await session.post(`/api/v1/games/${gameId}/teams`, {
+          data: TEST_FIXTURES.team,
+        })
+        responseStatus = response.status()
+        responseBody = await response.json()
+      })
+
+      test.afterEach(async () => {
+        await session?.dispose()
+      })
+
+      test("rejects the request without changing game state", async () => {
+        expect(responseStatus).toBe(401)
+        expect(responseBody).toMatchObject({
+          error: ApiErrorCode.UNAUTHORIZED,
+        })
+        expect(await gameRead(requireGameSession(session), gameId)).toEqual(
+          before
+        )
+      })
+    })
+
+    test.describe("requests with a player identity from another game", () => {
+      let session: APIRequestContext | undefined
+      let sourceSession: APIRequestContext | undefined
+      let gameId: string
+      let before: Awaited<ReturnType<typeof gameRead>>
+      let responseStatus: number
+      let responseBody: unknown
+
+      test.beforeEach(async ({ playwright }) => {
+        const target = await gameSessionCreate(playwright)
+        const source = await gameSessionCreate(playwright)
+        session = target.session
+        sourceSession = source.session
+        gameId = target.gameId
+        const claim = await sourceSession.post(
+          `/api/v1/games/${source.gameId}/players`,
+          { data: TEST_FIXTURES.player }
+        )
+        expect(claim.status()).toBe(201)
+        const sourceState = await sourceSession.storageState()
+        const sourcePlayerCookie = sourceState.cookies.find(
+          ({ name }) => name === `game_player_${source.gameId}`
+        )
+        expect(sourcePlayerCookie).toBeDefined()
+        if (!sourcePlayerCookie) {
+          throw new Error("Expected source player identity cookie")
+        }
+        await session.addCookies([
+          {
+            name: `game_player_${gameId}`,
+            value: sourcePlayerCookie.value,
+            url: "http://127.0.0.1:3000",
+          },
+        ])
+
+        before = await gameRead(session, gameId)
+        const response = await session.post(`/api/v1/games/${gameId}/teams`, {
+          data: TEST_FIXTURES.team,
+        })
+        responseStatus = response.status()
+        responseBody = await response.json()
+      })
+
+      test.afterEach(async () => {
+        await session?.dispose()
+        await sourceSession?.dispose()
+      })
+
+      test("rejects the request without changing game state", async () => {
+        expect(responseStatus).toBe(401)
+        expect(responseBody).toMatchObject({
+          error: ApiErrorCode.UNAUTHORIZED,
+        })
+        expect(await gameRead(requireGameSession(session), gameId)).toEqual(
+          before
+        )
+      })
+    })
+
     test.describe("requests with a valid game session", () => {
       let session: APIRequestContext | undefined
+      let secondPlayerSession: APIRequestContext | undefined
       let eventSubscription:
         Awaited<ReturnType<typeof subscribeToGameStateEvents>> | undefined
       let scenario: {
@@ -79,6 +249,11 @@ test.describe("Team endpoints", () => {
         const { gameId } = fixture
         const activeSession = fixture.session
         session = activeSession
+        const claim = await activeSession.post(
+          `/api/v1/games/${gameId}/players`,
+          { data: TEST_FIXTURES.player }
+        )
+        expect(claim.status()).toBe(201)
         const response = await activeSession.post(
           `/api/v1/games/${gameId}/teams`,
           {
@@ -96,6 +271,8 @@ test.describe("Team endpoints", () => {
       test.afterEach(async () => {
         await eventSubscription?.close()
         eventSubscription = undefined
+        await secondPlayerSession?.dispose()
+        secondPlayerSession = undefined
         await session?.dispose()
       })
 
@@ -228,7 +405,9 @@ test.describe("Team endpoints", () => {
             await redis.smembers(redisKeys.teams(scenario.gameId))
           ).toEqual(teamMembershipBefore)
           expect(
-            await redis.keys(`${redisKeys.teamPrefix(scenario.gameId)}*`)
+            (
+              await redis.keys(`${redisKeys.teamPrefix(scenario.gameId)}*`)
+            ).sort()
           ).toEqual(teamKeysBefore)
         })
       })
@@ -252,9 +431,207 @@ test.describe("Team endpoints", () => {
                 name: TEST_FIXTURES.team.name,
                 color: TEST_FIXTURES.team.color.toLowerCase(),
                 score: 0,
+                players: [
+                  {
+                    playerId: expect.any(String),
+                    name: TEST_FIXTURES.player.name,
+                    ready: false,
+                  },
+                ],
               }),
             ],
           })
+        })
+      })
+
+      test.describe("when the creator switches from a solo team", () => {
+        let revisionBeforeSwitch: number
+        let createdTeamId: string
+        let state: Awaited<ReturnType<typeof gameRead>>
+
+        test.beforeEach(async () => {
+          const activeSession = requireGameSession(session)
+          const ready = await activeSession.post(
+            `/api/v1/games/${scenario.gameId}/players/ready`
+          )
+          expect(ready.status()).toBe(200)
+          revisionBeforeSwitch = (
+            await gameRead(activeSession, scenario.gameId)
+          ).revision
+
+          const response = await activeSession.post(
+            `/api/v1/games/${scenario.gameId}/teams`,
+            { data: { name: "New team", color: "#123456" } }
+          )
+          expect(response.status()).toBe(201)
+          createdTeamId = (await response.json()).teamId
+          state = await gameRead(activeSession, scenario.gameId)
+        })
+
+        test("moves the creator, resets readiness, and deletes the empty old team", async () => {
+          const activeSession = requireGameSession(session)
+          const redis = createTestRedisClient()
+          try {
+            const identityResponse = await activeSession.get(
+              `/api/v1/games/${scenario.gameId}/players/me`
+            )
+            const { playerId } = await identityResponse.json()
+            expect(state.revision).toBe(revisionBeforeSwitch + 1)
+            expect(state.teams).toHaveLength(1)
+            expect(state.teams[0]).toMatchObject({
+              teamId: createdTeamId,
+              name: "New team",
+              players: [
+                {
+                  playerId,
+                  name: TEST_FIXTURES.player.name,
+                  ready: false,
+                },
+              ],
+            })
+            expect(
+              await redis.sismember(
+                redisKeys.teamPlayers(scenario.gameId, createdTeamId),
+                playerId
+              )
+            ).toBe(1)
+            expect(
+              await redis.hget(
+                redisKeys.gamePlayer(scenario.gameId, playerId),
+                "team_id"
+              )
+            ).toBe(createdTeamId)
+            expect(
+              await redis.exists(
+                redisKeys.team(scenario.gameId, scenario.responseBody.teamId)
+              )
+            ).toBe(0)
+            expect(
+              await redis.sismember(
+                redisKeys.teamNames(scenario.gameId),
+                TEST_FIXTURES.team.name.toLowerCase()
+              )
+            ).toBe(0)
+            expect(
+              await redis.sismember(
+                redisKeys.teamColors(scenario.gameId),
+                TEST_FIXTURES.team.color.toLowerCase()
+              )
+            ).toBe(0)
+          } finally {
+            await redis.quit()
+          }
+        })
+      })
+
+      test.describe("when another member remains on the creator's old team", () => {
+        let revisionBeforeSwitch: number
+        let createdTeamId: string
+        let state: Awaited<ReturnType<typeof gameRead>>
+
+        test.beforeEach(async ({ playwright }) => {
+          const activeSession = requireGameSession(session)
+          secondPlayerSession = await createPlayerApiContext(
+            playwright,
+            activeSession
+          )
+          const claim = await secondPlayerSession.post(
+            `/api/v1/games/${scenario.gameId}/players`,
+            { data: { name: "Bob" } }
+          )
+          expect(claim.status()).toBe(201)
+          const assignment = await secondPlayerSession.post(
+            `/api/v1/games/${scenario.gameId}/teams/${scenario.responseBody.teamId}/players`
+          )
+          expect(assignment.status()).toBe(200)
+          revisionBeforeSwitch = (
+            await gameRead(activeSession, scenario.gameId)
+          ).revision
+
+          const response = await activeSession.post(
+            `/api/v1/games/${scenario.gameId}/teams`,
+            { data: { name: "New team", color: "#123456" } }
+          )
+          expect(response.status()).toBe(201)
+          createdTeamId = (await response.json()).teamId
+          state = await gameRead(activeSession, scenario.gameId)
+        })
+
+        test("keeps the old team and assigns its remaining player to it", async () => {
+          expect(state.revision).toBe(revisionBeforeSwitch + 1)
+          expect(state.teams).toHaveLength(2)
+          expect(state.teams).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                teamId: scenario.responseBody.teamId,
+                players: [expect.objectContaining({ name: "Bob" })],
+              }),
+              expect.objectContaining({
+                teamId: createdTeamId,
+                players: [
+                  expect.objectContaining({
+                    name: TEST_FIXTURES.player.name,
+                    ready: false,
+                  }),
+                ],
+              }),
+            ])
+          )
+        })
+      })
+
+      test.describe("when the creator's old team has a legacy Unicode name", () => {
+        let responseStatus: number
+        let createdTeamId: string
+        let state: Awaited<ReturnType<typeof gameRead>>
+        let redis: ReturnType<typeof createTestRedisClient>
+
+        test.beforeEach(async () => {
+          const activeSession = requireGameSession(session)
+          redis = createTestRedisClient()
+          const oldTeamId = scenario.responseBody.teamId
+          const oldTeamKey = redisKeys.team(scenario.gameId, oldTeamId)
+          await redis.hset(oldTeamKey, "name", "NORTH\u00a0STAR")
+          await redis.hdel(oldTeamKey, "normalized_name")
+          await redis.srem(
+            redisKeys.teamNames(scenario.gameId),
+            TEST_FIXTURES.team.name.toLowerCase()
+          )
+          await redis.sadd(redisKeys.teamNames(scenario.gameId), "north star")
+
+          const response = await activeSession.post(
+            `/api/v1/games/${scenario.gameId}/teams`,
+            { data: { name: "New team", color: "#123456" } }
+          )
+          responseStatus = response.status()
+          if (responseStatus === 201) {
+            createdTeamId = (await response.json()).teamId
+          }
+          state = await gameRead(activeSession, scenario.gameId)
+        })
+
+        test.afterEach(async () => {
+          await redis.quit()
+        })
+
+        test("switches the creator and releases the canonical legacy name", async () => {
+          expect(responseStatus).toBe(201)
+          expect(state.teams).toHaveLength(1)
+          expect(state.teams[0]).toMatchObject({
+            teamId: createdTeamId,
+            players: [
+              expect.objectContaining({
+                name: TEST_FIXTURES.player.name,
+                ready: false,
+              }),
+            ],
+          })
+          expect(
+            await redis.sismember(
+              redisKeys.teamNames(scenario.gameId),
+              "north star"
+            )
+          ).toBe(0)
         })
       })
 
@@ -278,45 +655,89 @@ test.describe("Team endpoints", () => {
           state = await gameRead(activeSession, scenario.gameId)
         })
 
-        test("publishes the complete changed game snapshot", () => {
+        test("publishes the complete changed game snapshot", async () => {
           expect(responseStatus).toBe(201)
           expect(event).toEqual({
             type: GameEventType.STATE_CHANGED,
             data: state,
           })
+          expect(await eventSubscription?.hasMessageAfterPing()).toBe(false)
           expect(state.revision).toBe(beforeRevision + 1)
         })
       })
 
-      test("rejects a team name that is already in use", async () => {
-        const activeSession = requireGameSession(session)
+      test.describe("when a team name is already reserved", () => {
+        let before: Awaited<ReturnType<typeof gameRead>>
+        let responseStatus: number
+        let responseBody: unknown
 
-        const duplicateName = await activeSession.post(
-          `/api/v1/games/${scenario.gameId}/teams`,
-          { data: { name: TEST_FIXTURES.team.name, color: "#112233" } }
-        )
-        expect(duplicateName.status()).toBe(409)
-        expect(await duplicateName.json()).toMatchObject({
-          error: ApiErrorCode.TEAM_NAME_NOT_AVAILABLE,
+        test.beforeEach(async () => {
+          const activeSession = requireGameSession(session)
+          expect(
+            (
+              await activeSession.post(
+                `/api/v1/games/${scenario.gameId}/players/ready`
+              )
+            ).status()
+          ).toBe(200)
+          before = await gameRead(activeSession, scenario.gameId)
+          const response = await activeSession.post(
+            `/api/v1/games/${scenario.gameId}/teams`,
+            { data: { name: TEST_FIXTURES.team.name, color: "#112233" } }
+          )
+          responseStatus = response.status()
+          responseBody = await response.json()
         })
-        expect(
-          (await gameRead(activeSession, scenario.gameId)).teams
-        ).toHaveLength(1)
+
+        test("rejects creation without changing membership or readiness", async () => {
+          const activeSession = requireGameSession(session)
+          expect(responseStatus).toBe(409)
+          expect(responseBody).toMatchObject({
+            error: ApiErrorCode.TEAM_NAME_NOT_AVAILABLE,
+          })
+          expect(await gameRead(activeSession, scenario.gameId)).toEqual(before)
+        })
       })
 
-      test("rejects a team color that is already in use", async () => {
-        const activeSession = requireGameSession(session)
-        const duplicateColor = await activeSession.post(
-          `/api/v1/games/${scenario.gameId}/teams`,
-          { data: { name: "Different team", color: TEST_FIXTURES.team.color } }
-        )
-        expect(duplicateColor.status()).toBe(409)
-        expect(await duplicateColor.json()).toMatchObject({
-          error: ApiErrorCode.TEAM_COLOUR_NOT_AVAILABLE,
+      test.describe("when a team color is already reserved", () => {
+        let before: Awaited<ReturnType<typeof gameRead>>
+        let responseStatus: number
+        let responseBody: unknown
+
+        test.beforeEach(async () => {
+          const activeSession = requireGameSession(session)
+          expect(
+            (
+              await activeSession.post(
+                `/api/v1/games/${scenario.gameId}/players/ready`
+              )
+            ).status()
+          ).toBe(200)
+          before = await gameRead(activeSession, scenario.gameId)
+          const response = await activeSession.post(
+            `/api/v1/games/${scenario.gameId}/teams`,
+            {
+              data: {
+                name: "Different team",
+                color: TEST_FIXTURES.team.color,
+              },
+            }
+          )
+          responseStatus = response.status()
+          responseBody = await response.json()
+        })
+
+        test("rejects creation without changing membership or readiness", async () => {
+          const activeSession = requireGameSession(session)
+          expect(responseStatus).toBe(409)
+          expect(responseBody).toMatchObject({
+            error: ApiErrorCode.TEAM_COLOUR_NOT_AVAILABLE,
+          })
+          expect(await gameRead(activeSession, scenario.gameId)).toEqual(before)
         })
       })
 
-      test("returns game not found when the game does not exist", async () => {
+      test("returns game not found when the game no longer exists", async () => {
         const activeSession = requireGameSession(session)
         await deleteGameRecord(scenario.gameId)
         const missingGame = await activeSession.post(
@@ -352,7 +773,7 @@ test.describe("Team endpoints", () => {
         })
         expect(
           (await gameRead(activeSession, scenario.gameId)).teams
-        ).toHaveLength(2)
+        ).toHaveLength(1)
       })
     })
   })

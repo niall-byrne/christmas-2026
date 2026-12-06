@@ -9,6 +9,14 @@ export const TEST_FIXTURES = {
     ],
   },
   team: { name: "Reindeer", color: "#AABBCC" },
+  teamColors: [
+    "#AABBCC",
+    "#BBCCDD",
+    "#CCDDEE",
+    "#DDEEFF",
+    "#EEFFAA",
+    "#FFBBCC",
+  ],
   player: { name: "Alice" },
   redis: {
     invalidRevision: "invalid-revision",

@@ -16,19 +16,23 @@ class TeamCreateEndpoint extends ApiEndpointBase<
 > {
   protected override paramsSchema = GameParamsSchema
   protected override bodySchema = TeamCreateBodySchema
+  protected override requiresPlayerAuth = true
 
   protected async execute({
     params,
     body,
     logger,
+    playerIdentity,
   }: ApiEndpointInput<
     z.output<typeof GameParamsSchema>,
     z.output<typeof TeamCreateBodySchema>
   >) {
+    const player = this.requirePlayerIdentity(playerIdentity)
     const data = await new TeamCreateService().execute({
       gameId: params.gameId,
       name: body.name,
       color: body.color,
+      player,
       logger,
     })
 

@@ -29,6 +29,47 @@ test.describe("Lobby-to-game transition", () => {
     return `${gamePath(gameId)}/players/ready`
   }
 
+  async function createTeamCapacityGame(
+    playwright: Parameters<typeof gameSessionCreate>[0],
+    teamCount: number
+  ) {
+    const names = ["Alice", "Bob", "Cara", "Dan", "Eve", "Finn", "Gia"]
+    const fixture = await gameSessionCreate(playwright, {
+      name: `Team capacity ${teamCount}`,
+      password: TEST_FIXTURES.game.password,
+      bonusCard: "Test bonus card",
+      cards: names.map((recipient, index) => ({
+        recipient,
+        identifier: `team-capacity-card-${index}`,
+      })),
+    })
+    const room = track(fixture.session)
+    const playerSessions: APIRequestContext[] = []
+
+    for (const name of names) {
+      const playerSession = track(
+        await createPlayerApiContext(playwright, room)
+      )
+      await playerClaim(playerSession, fixture.gameId, name)
+      playerSessions.push(playerSession)
+    }
+
+    for (let index = 0; index < teamCount; index += 1) {
+      const response = await playerSessions[index]!.post(
+        `${gamePath(fixture.gameId)}/teams`,
+        {
+          data: {
+            name: `Team ${index + 1}`,
+            color: `#${String(index + 1).padStart(6, "0")}`,
+          },
+        }
+      )
+      expect(response.status()).toBe(201)
+    }
+
+    return { gameId: fixture.gameId, room, playerSessions }
+  }
+
   test.afterEach(async () => {
     await Promise.all(sessions.splice(0).map((session) => session.dispose()))
   })
@@ -51,7 +92,7 @@ test.describe("Lobby-to-game transition", () => {
 
       await playerClaim(aliceSession, gameId, "Alice")
       await playerClaim(bobSession, gameId, "Bob")
-      teamId = (await teamCreate(roomSession, gameId)).teamId
+      teamId = (await teamCreate(aliceSession, gameId)).teamId
       await aliceSession.post(teamPlayersPath(gameId, teamId))
       await bobSession.post(teamPlayersPath(gameId, teamId))
       await aliceSession.post(readyPath(gameId))
@@ -245,7 +286,7 @@ test.describe("Lobby-to-game transition", () => {
 
       await playerClaim(aliceSession, gameId, "Alice")
       await playerClaim(bobSession, gameId, "Bob")
-      const teamId = (await teamCreate(roomSession, gameId)).teamId
+      const teamId = (await teamCreate(aliceSession, gameId)).teamId
       await aliceSession.post(teamPlayersPath(gameId, teamId))
       await bobSession.post(teamPlayersPath(gameId, teamId))
       await aliceSession.post(readyPath(gameId))
@@ -426,7 +467,7 @@ test.describe("Lobby-to-game transition", () => {
           recipient,
           identifier: `card-${index}`,
         })),
-      } as never)
+      })
       const maxRoom = track(fixture.session)
       const playerSessions: APIRequestContext[] = []
 
@@ -439,7 +480,7 @@ test.describe("Lobby-to-game transition", () => {
       }
 
       for (let teamIndex = 0; teamIndex < 6; teamIndex += 1) {
-        const response = await maxRoom.post(
+        const response = await playerSessions[teamIndex * 2]!.post(
           `${gamePath(fixture.gameId)}/teams`,
           {
             data: {
@@ -476,23 +517,79 @@ test.describe("Lobby-to-game transition", () => {
       })
     })
 
-    test("rejects the sixth-team limit with a seventh team", async () => {
-      for (let index = 0; index < 6; index += 1) {
-        const response = await roomSession.post(`${gamePath(gameId)}/teams`, {
-          data: {
-            name: `Team ${index + 1}`,
-            color: `#${String(index + 1).padStart(6, "0")}`,
-          },
-        })
-        expect(response.status()).toBe(201)
-      }
+    test.describe("when six teams already exist", () => {
+      let gameId: string
+      let room: APIRequestContext
+      let playerSessions: APIRequestContext[]
+      let before: Awaited<ReturnType<typeof gameRead>>
+      let responseStatus: number
+      let responseBody: unknown
+      let after: Awaited<ReturnType<typeof gameRead>>
 
-      const response = await roomSession.post(`${gamePath(gameId)}/teams`, {
-        data: { name: "Team 7", color: "#777777" },
+      test.beforeEach(async ({ playwright }) => {
+        const scenario = await createTeamCapacityGame(playwright, 6)
+        gameId = scenario.gameId
+        room = scenario.room
+        playerSessions = scenario.playerSessions
+
+        const readiness = await playerSessions[0]!.post(readyPath(gameId))
+        expect(readiness.status()).toBe(200)
+        before = await gameRead(room, gameId)
+        const response = await playerSessions[0]!.post(
+          `${gamePath(gameId)}/teams`,
+          { data: { name: "Team 7", color: "#777777" } }
+        )
+        responseStatus = response.status()
+        responseBody = await response.json()
+        after = await gameRead(room, gameId)
       })
-      expect(response.status()).toBe(409)
-      expect(await response.json()).toMatchObject({
-        error: ApiErrorCode.TEAMS_LIMIT_REACHED,
+
+      test("rejects another team without changing the lobby state", () => {
+        expect(responseStatus).toBe(409)
+        expect(responseBody).toMatchObject({
+          error: ApiErrorCode.TEAMS_LIMIT_REACHED,
+        })
+        expect(after).toEqual(before)
+      })
+    })
+
+    test.describe("when two players concurrently create the sixth team", () => {
+      let gameId: string
+      let room: APIRequestContext
+      let playerSessions: APIRequestContext[]
+      let beforeRevision: number
+      let responses: Awaited<ReturnType<APIRequestContext["post"]>>[]
+      let after: Awaited<ReturnType<typeof gameRead>>
+
+      test.beforeEach(async ({ playwright }) => {
+        const scenario = await createTeamCapacityGame(playwright, 5)
+        gameId = scenario.gameId
+        room = scenario.room
+        playerSessions = scenario.playerSessions
+        beforeRevision = (await gameRead(room, gameId)).revision
+
+        responses = await Promise.all([
+          playerSessions[5]!.post(`${gamePath(gameId)}/teams`, {
+            data: { name: "Concurrent team A", color: "#AAAAAA" },
+          }),
+          playerSessions[6]!.post(`${gamePath(gameId)}/teams`, {
+            data: { name: "Concurrent team B", color: "#BBBBBB" },
+          }),
+        ])
+        after = await gameRead(room, gameId)
+      })
+
+      test("allows only one creation and never exceeds the team limit", async () => {
+        expect(responses.map((response) => response.status()).sort()).toEqual([
+          201, 409,
+        ])
+        const conflict = responses.find((response) => response.status() === 409)
+        expect(conflict).toBeDefined()
+        expect(await conflict?.json()).toMatchObject({
+          error: ApiErrorCode.TEAMS_LIMIT_REACHED,
+        })
+        expect(after.teams).toHaveLength(6)
+        expect(after.revision).toBe(beforeRevision + 1)
       })
     })
   })

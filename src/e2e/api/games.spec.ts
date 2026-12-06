@@ -449,7 +449,7 @@ test.describe("Game endpoints", () => {
         )
         await playerClaim(playerSession, scenario.gameId, "Alice")
         await playerClaim(secondPlayerSession, scenario.gameId, "Bob")
-        const team = await teamCreate(activeSession, scenario.gameId)
+        const team = await teamCreate(playerSession, scenario.gameId)
         await playerSession.post(
           `/api/v1/games/${scenario.gameId}/teams/${team.teamId}/players`
         )
