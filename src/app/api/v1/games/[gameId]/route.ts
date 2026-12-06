@@ -1,1 +1,1 @@
-export { GET, PATCH } from "@/game/api/endpoints/game"
+export { GET, PATCH } from "@/game/api/endpoints/games"

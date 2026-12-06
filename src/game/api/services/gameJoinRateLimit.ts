@@ -1,11 +1,27 @@
 import "server-only"
+import type { GameApiRedisClient } from "@/game/api/redis/client"
 import { createHash } from "node:crypto"
 import { isIP } from "node:net"
 import { ApiErrorCode } from "@/contracts/game/api/data"
+import type { GameApiService } from "@/contracts/game/api"
 import { ApiRouteError } from "@/game/api/error/endpoint"
 import { RedisClient } from "@/redis/api/client"
 
-export class GameAuthRateLimiter {
+export interface GameAuthRateLimitInput {
+  requestHeaders: Headers
+}
+
+export class GameJoinRateLimitService implements GameApiService<
+  GameAuthRateLimitInput,
+  void
+> {
+  constructor(
+    private readonly client: Pick<
+      GameApiRedisClient,
+      "eval"
+    > = RedisClient.getClient()
+  ) {}
+
   protected readonly reserveAttemptScript = `
     local current = tonumber(redis.call("GET", KEYS[1]) or "0")
     local maximum = tonumber(ARGV[1])
@@ -45,11 +61,11 @@ export class GameAuthRateLimiter {
     return { maxRequests, windowSeconds }
   }
 
-  protected getClientIp(request: Pick<Request, "headers">): string {
+  protected getClientIp(headers: Headers): string {
     const forwardedIp =
-      request.headers.get("x-vercel-forwarded-for") ??
-      request.headers.get("x-forwarded-for") ??
-      request.headers.get("x-real-ip")
+      headers.get("x-vercel-forwarded-for") ??
+      headers.get("x-forwarded-for") ??
+      headers.get("x-real-ip")
     const candidate = forwardedIp?.split(",")[0]?.trim()
 
     if (candidate && isIP(candidate) !== 0) {
@@ -69,10 +85,10 @@ export class GameAuthRateLimiter {
     return `rate-limit:game-auth:${environment}:${ipHash}`
   }
 
-  async enforce(request: Pick<Request, "headers">): Promise<void> {
+  async execute({ requestHeaders }: GameAuthRateLimitInput): Promise<void> {
     const { maxRequests, windowSeconds } = this.getConfig()
-    const ip = this.getClientIp(request)
-    const result: unknown = await RedisClient.getClient().eval(
+    const ip = this.getClientIp(requestHeaders)
+    const result: unknown = await this.client.eval(
       this.reserveAttemptScript,
       1,
       this.getKey(ip),
@@ -93,5 +109,3 @@ export class GameAuthRateLimiter {
     })
   }
 }
-
-export const gameAuthRateLimiter = new GameAuthRateLimiter()

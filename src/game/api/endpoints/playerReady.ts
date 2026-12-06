@@ -1,16 +1,11 @@
 import "server-only"
 import type { ApiEndpointInput } from "@/contracts/game/api"
-import { GameMutationEndpointBase } from "@/game/api/endpoints/bases/gameMutationEndpointBase"
-import { redisKeys } from "@/game/api/redis/redisKeys"
-import { executeGameScript } from "@/game/api/redis/scripts/execute"
-import { setReadyStatusScript } from "@/game/api/redis/scripts/setReadyStatus"
-import { RedisClient } from "@/redis/api/client"
+import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
+import { PlayerReadySetService } from "@/game/api/services/playerReadySet"
 import { GameParamsSchema } from "@/schemas/game/api/game"
 import { z } from "zod"
 
-class MarkPlayerReadyEndpoint extends GameMutationEndpointBase<
-  typeof GameParamsSchema
-> {
+class MarkPlayerReadyEndpoint extends ApiEndpointBase<typeof GameParamsSchema> {
   protected override paramsSchema = GameParamsSchema
   protected override requiresPlayerAuth = true
 
@@ -20,33 +15,21 @@ class MarkPlayerReadyEndpoint extends GameMutationEndpointBase<
     playerIdentity,
   }: ApiEndpointInput<z.output<typeof GameParamsSchema>, unknown>) {
     const player = this.requirePlayerIdentity(playerIdentity)
-    const client = RedisClient.getClient()
-    const playerKey = redisKeys.gamePlayer(params.gameId, player.playerId)
-
-    const result = await executeGameScript(
-      client,
-      setReadyStatusScript,
-      [
-        redisKeys.game(params.gameId),
-        playerKey,
-        redisKeys.teams(params.gameId),
-      ],
-      ["1"]
-    )
-
-    await this.publishMutationState(params.gameId, logger, result)
+    const data = await new PlayerReadySetService().execute({
+      gameId: params.gameId,
+      player,
+      ready: true,
+      logger,
+    })
 
     return {
       status: 200,
-      data: {
-        playerId: player.playerId,
-        ready: true,
-      },
+      data,
     }
   }
 }
 
-class MarkPlayerNotReadyEndpoint extends GameMutationEndpointBase<
+class MarkPlayerNotReadyEndpoint extends ApiEndpointBase<
   typeof GameParamsSchema
 > {
   protected override paramsSchema = GameParamsSchema
@@ -58,28 +41,16 @@ class MarkPlayerNotReadyEndpoint extends GameMutationEndpointBase<
     playerIdentity,
   }: ApiEndpointInput<z.output<typeof GameParamsSchema>, unknown>) {
     const player = this.requirePlayerIdentity(playerIdentity)
-    const client = RedisClient.getClient()
-    const playerKey = redisKeys.gamePlayer(params.gameId, player.playerId)
-
-    const result = await executeGameScript(
-      client,
-      setReadyStatusScript,
-      [
-        redisKeys.game(params.gameId),
-        playerKey,
-        redisKeys.teams(params.gameId),
-      ],
-      ["0"]
-    )
-
-    await this.publishMutationState(params.gameId, logger, result)
+    const data = await new PlayerReadySetService().execute({
+      gameId: params.gameId,
+      player,
+      ready: false,
+      logger,
+    })
 
     return {
       status: 200,
-      data: {
-        playerId: player.playerId,
-        ready: false,
-      },
+      data,
     }
   }
 }

@@ -1,15 +1,8 @@
 import "server-only"
 import type { ApiEndpointInput } from "@/contracts/game/api"
-import { GameScriptContractErrorCode } from "@/contracts/game/api/data/gameScript"
-import { GameScriptContractError } from "@/game/api/redis/scripts/errors/gameScriptContract"
-import { GameMutationEndpointBase } from "@/game/api/endpoints/bases/gameMutationEndpointBase"
-import { gameIds } from "@/game/api/services/ids"
-import { deleteTeamScript } from "@/game/api/redis/scripts/deleteTeam"
-import { redisKeys } from "@/game/api/redis/redisKeys"
-import { redisLookupKey } from "@/game/api/redis/redisLookupKey"
-import { createTeamScript } from "@/game/api/redis/scripts/createTeam"
-import { executeGameScript } from "@/game/api/redis/scripts/execute"
-import { RedisClient } from "@/redis/api/client"
+import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
+import { TeamCreateService } from "@/game/api/services/teamCreate"
+import { TeamDeleteService } from "@/game/api/services/teamDelete"
 import { GameParamsSchema } from "@/schemas/game/api/game"
 import {
   CreateTeamBodySchema,
@@ -17,7 +10,7 @@ import {
 } from "@/schemas/game/api/data/team"
 import { z } from "zod"
 
-class CreateTeamEndpoint extends GameMutationEndpointBase<
+class TeamCreateEndpoint extends ApiEndpointBase<
   typeof GameParamsSchema,
   typeof CreateTeamBodySchema
 > {
@@ -32,89 +25,39 @@ class CreateTeamEndpoint extends GameMutationEndpointBase<
     z.output<typeof GameParamsSchema>,
     z.output<typeof CreateTeamBodySchema>
   >) {
-    const client = RedisClient.getClient()
-    const gameKey = redisKeys.game(params.gameId)
-    const normalizedName = redisLookupKey(body.name)
-    const normalizedColor = body.color.toLowerCase()
-    const teamNamesKey = redisKeys.teamNames(params.gameId)
-    const teamColorsKey = redisKeys.teamColors(params.gameId)
-    const teamId = gameIds.createEntityId()
-    const teamKey = redisKeys.team(params.gameId, teamId)
-
-    const result = await executeGameScript(
-      client,
-      createTeamScript,
-      [
-        gameKey,
-        redisKeys.teams(params.gameId),
-        teamNamesKey,
-        teamColorsKey,
-        teamKey,
-      ],
-      [normalizedName, normalizedColor, teamId, body.name, normalizedColor, "0"]
-    )
-
-    if (result[0] !== teamId) {
-      throw new GameScriptContractError(
-        GameScriptContractErrorCode.CREATE_TEAM_ID
-      )
-    }
-
-    await this.publishGameStateChanged(params.gameId, logger)
+    const data = await new TeamCreateService().execute({
+      gameId: params.gameId,
+      name: body.name,
+      color: body.color,
+      logger,
+    })
 
     return {
       status: 201,
-      data: {
-        teamId,
-        name: body.name,
-        color: normalizedColor,
-        score: 0,
-      },
+      data,
     }
   }
 }
 
-class DeleteTeamEndpoint extends GameMutationEndpointBase<
-  typeof TeamParamsSchema
-> {
+class TeamDeleteEndpoint extends ApiEndpointBase<typeof TeamParamsSchema> {
   protected override paramsSchema = TeamParamsSchema
 
   protected async execute({
     params,
     logger,
   }: ApiEndpointInput<z.output<typeof TeamParamsSchema>, unknown>) {
-    const client = RedisClient.getClient()
-    const teamKey = redisKeys.team(params.gameId, params.teamId)
-    const teamName = await client.hget(teamKey, "name")
-    const teamColor = await client.hget(teamKey, "color")
-
-    await executeGameScript(
-      client,
-      deleteTeamScript,
-      [
-        redisKeys.game(params.gameId),
-        redisKeys.teams(params.gameId),
-        redisKeys.teamNames(params.gameId),
-        redisKeys.teamColors(params.gameId),
-        teamKey,
-        redisKeys.teamPlayers(params.gameId, params.teamId),
-        redisKeys.playerNames(params.gameId),
-      ],
-      [
-        redisLookupKey(teamName ?? ""),
-        (teamColor ?? "").toLowerCase(),
-        params.teamId,
-      ]
-    )
-
-    await this.publishGameStateChanged(params.gameId, logger)
+    const data = await new TeamDeleteService().execute({
+      gameId: params.gameId,
+      teamId: params.teamId,
+      logger,
+    })
 
     return {
       status: 200,
-      data: { teamId: params.teamId, message: "Team deleted" },
+      data,
     }
   }
 }
 
-export const POST = new CreateTeamEndpoint().handle
-export const DELETE = new DeleteTeamEndpoint().handle
+export const POST = new TeamCreateEndpoint().handle
+export const DELETE = new TeamDeleteEndpoint().handle

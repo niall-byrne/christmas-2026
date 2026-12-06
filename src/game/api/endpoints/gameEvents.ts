@@ -1,8 +1,7 @@
 import "server-only"
 import type { ApiEndpointInput } from "@/contracts/game/api"
 import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
-import { gameStateChannel } from "@/game/api/redis/gameStateChannel"
-import { redisBroker } from "@/redis/api/broker"
+import { GameEventsStreamService } from "@/game/api/services/gameEventsStream"
 import { GameParamsSchema } from "@/schemas/game/api/game"
 import { z } from "zod"
 
@@ -15,10 +14,10 @@ class GameEventsEndpoint extends ApiEndpointBase<typeof GameParamsSchema> {
     params,
     request,
   }: ApiEndpointInput<z.output<typeof GameParamsSchema>, unknown>) {
-    return redisBroker.createStreamResponse(
-      gameStateChannel(params.gameId),
-      request
-    )
+    return new GameEventsStreamService().execute({
+      gameId: params.gameId,
+      request,
+    })
   }
 }
 

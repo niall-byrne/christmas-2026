@@ -1,1 +1,1 @@
-export { POST } from "@/game/api/endpoints/createGame"
+export { POST } from "@/game/api/endpoints/gameCreate"

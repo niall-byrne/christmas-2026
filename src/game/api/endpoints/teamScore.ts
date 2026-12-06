@@ -1,20 +1,14 @@
 import "server-only"
 import type { ApiEndpointInput } from "@/contracts/game/api"
-import { GameScriptContractErrorCode } from "@/contracts/game/api/data/gameScript"
-import { GameScriptContractError } from "@/game/api/redis/scripts/errors/gameScriptContract"
-import { GameMutationEndpointBase } from "@/game/api/endpoints/bases/gameMutationEndpointBase"
-import { redisKeys } from "@/game/api/redis/redisKeys"
-import { executeGameScript } from "@/game/api/redis/scripts/execute"
-import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
-import { updateTeamScoreScript } from "@/game/api/redis/scripts/updateTeamScore"
-import { RedisClient } from "@/redis/api/client"
+import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
+import { TeamScoreUpdateService } from "@/game/api/services/teamScoreUpdate"
 import {
   TeamParamsSchema,
   UpdateTeamScoreBodySchema,
 } from "@/schemas/game/api/data/team"
 import { z } from "zod"
 
-class UpdateTeamScoreEndpoint extends GameMutationEndpointBase<
+class TeamScoreUpdateEndpoint extends ApiEndpointBase<
   typeof TeamParamsSchema,
   typeof UpdateTeamScoreBodySchema
 > {
@@ -29,36 +23,18 @@ class UpdateTeamScoreEndpoint extends GameMutationEndpointBase<
     z.output<typeof TeamParamsSchema>,
     z.output<typeof UpdateTeamScoreBodySchema>
   >) {
-    const client = RedisClient.getClient()
-    const gameKey = redisKeys.game(params.gameId)
-    const teamKey = redisKeys.team(params.gameId, params.teamId)
-
-    const result = await executeGameScript(
-      client,
-      updateTeamScoreScript,
-      [gameKey, teamKey],
-      [String(body.delta)]
-    )
-    const isNoOp = result[0] === GAME_SCRIPT_RESULT.NO_OP
-    const score = isNoOp ? result[1] : result[0]
-
-    if (
-      (typeof score !== "number" && typeof score !== "string") ||
-      !Number.isSafeInteger(Number(score))
-    ) {
-      throw new GameScriptContractError(GameScriptContractErrorCode.TEAM_SCORE)
-    }
-
-    await this.publishMutationState(params.gameId, logger, result)
+    const data = await new TeamScoreUpdateService().execute({
+      gameId: params.gameId,
+      teamId: params.teamId,
+      delta: body.delta,
+      logger,
+    })
 
     return {
       status: 200,
-      data: {
-        teamId: params.teamId,
-        score: Number(score),
-      },
+      data,
     }
   }
 }
 
-export const PATCH = new UpdateTeamScoreEndpoint().handle
+export const PATCH = new TeamScoreUpdateEndpoint().handle

@@ -1,5 +1,6 @@
+import "server-only"
 import type { ApiEndpointLogger } from "@/contracts/game/api/logger"
-import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
+import type { GameApiService } from "@/contracts/game/api"
 import {
   InvalidGameStateReason,
   InvalidGameStateError,
@@ -9,30 +10,24 @@ import { gameStateChannel } from "@/game/api/redis/gameStateChannel"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 import { GameEventType } from "@/contracts/game/api/data"
 import { redisBroker } from "@/redis/api/broker"
-import { z } from "zod"
 
-export abstract class GameMutationEndpointBase<
-  TParams extends z.ZodType = z.ZodType,
-  TBody extends z.ZodType = z.ZodType,
-> extends ApiEndpointBase<TParams, TBody> {
-  protected didMutate(result: Array<string | number>): boolean {
-    return result[0] !== GAME_SCRIPT_RESULT.NO_OP
-  }
+export interface GameStatePublishInput {
+  gameId: string
+  logger: Pick<ApiEndpointLogger, "warn">
+  result?: Array<string | number>
+}
 
-  protected async publishMutationState(
-    gameId: string,
-    logger: ApiEndpointLogger,
-    result: Array<string | number>
-  ): Promise<void> {
-    if (this.didMutate(result)) {
-      await this.publishGameStateChanged(gameId, logger)
-    }
-  }
+export class GameStatePublishService implements GameApiService<
+  GameStatePublishInput,
+  void
+> {
+  async execute({
+    gameId,
+    logger,
+    result,
+  }: GameStatePublishInput): Promise<void> {
+    if (result?.[0] === GAME_SCRIPT_RESULT.NO_OP) return
 
-  protected async publishGameStateChanged(
-    gameId: string,
-    logger: ApiEndpointLogger
-  ): Promise<void> {
     try {
       const snapshot = await new GameState(gameId).read()
       if (!snapshot) {

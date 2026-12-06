@@ -1,12 +1,18 @@
 import "server-only"
-import type Redis from "ioredis"
+import type { GameApiRedisClient } from "@/game/api/redis/client"
 import type { AuthorizedPlayerSession } from "@/contracts/game/api/auth"
-import type { GameApiService, GameApiServiceInput } from "@/contracts/game/api"
+import type { GameApiService } from "@/contracts/game/api"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import { Authorization } from "@/game/api/auth"
 import { AuthorizationError } from "@/game/api/error/auth"
 import { ApiRouteError } from "@/game/api/error/endpoint"
 import { redisKeys } from "@/game/api/redis/redisKeys"
+import { RedisClient } from "@/redis/api/client"
+
+export interface PlayerIdentityInput {
+  gameId: string
+  requestHeaders: Headers
+}
 
 export interface PlayerIdentityOutput {
   identity: AuthorizedPlayerSession
@@ -14,19 +20,26 @@ export interface PlayerIdentityOutput {
   teamId: string | null
 }
 
-export class PlayerIdentityService implements GameApiService<PlayerIdentityOutput> {
-  constructor(private readonly client: Redis) {}
+export class PlayerIdentityService implements GameApiService<
+  PlayerIdentityInput,
+  PlayerIdentityOutput
+> {
+  constructor(
+    private readonly client: Pick<
+      GameApiRedisClient,
+      "exists" | "sismember" | "hget"
+    > = RedisClient.getClient()
+  ) {}
 
-  async execute(input: GameApiServiceInput): Promise<PlayerIdentityOutput> {
-    if ("expectedRevision" in input && input.expectedRevision !== undefined) {
-      throw new ApiRouteError(ApiErrorCode.INVALID_LEVEL, 400)
-    }
-    const { gameId, request } = input
+  async execute({
+    gameId,
+    requestHeaders,
+  }: PlayerIdentityInput): Promise<PlayerIdentityOutput> {
     if ((await this.client.exists(redisKeys.game(gameId))) !== 1) {
       throw new ApiRouteError(ApiErrorCode.GAME_NOT_FOUND, 404)
     }
 
-    const identity = this.authorizePlayer(request, gameId)
+    const identity = this.authorizePlayer(requestHeaders, gameId)
     const playerKey = redisKeys.gamePlayer(gameId, identity.playerId)
     const [playerExists, isClaimed, name, teamId] = await Promise.all([
       this.client.exists(playerKey),
@@ -49,9 +62,12 @@ export class PlayerIdentityService implements GameApiService<PlayerIdentityOutpu
     }
   }
 
-  private authorizePlayer(request: Request, gameId: string) {
+  private authorizePlayer(requestHeaders: Headers, gameId: string) {
     try {
-      return Authorization.authorizePlayerRequest(request, gameId)
+      return Authorization.authorizePlayerRequest(
+        { headers: requestHeaders },
+        gameId
+      )
     } catch (error) {
       if (error instanceof AuthorizationError) {
         throw new ApiRouteError(ApiErrorCode.UNAUTHORIZED, 401)

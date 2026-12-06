@@ -1,1 +1,1 @@
-export { DELETE, POST } from "@/game/api/endpoints/removePlayerVote"
+export { DELETE, POST } from "@/game/api/endpoints/playerRemovalVote"

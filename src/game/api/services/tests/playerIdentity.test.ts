@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import type Redis from "ioredis"
+import type { GameApiRedisClient } from "@/game/api/redis/client"
 import { Authorization } from "@/game/api/auth"
 import { PlayerIdentityService } from "@/game/api/services/playerIdentity"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 
 const TEST_INPUT = {
   gameId: "game123",
-  request: new Request("http://localhost/api/v1/games/game123/players/me"),
+  requestHeaders: new Headers(),
 }
 
 describe("PlayerIdentityService", () => {
-  let client: Redis
+  let client: Pick<GameApiRedisClient, "exists" | "sismember" | "hget">
 
   beforeEach(() => {
     vi.restoreAllMocks()
@@ -22,24 +22,7 @@ describe("PlayerIdentityService", () => {
         .mockImplementation((_key: unknown, field: unknown) =>
           Promise.resolve(field === "name" ? "Alice" : "team123")
         ),
-    } as unknown as Redis
-  })
-
-  describe("when a revision is supplied", () => {
-    let error: unknown
-
-    beforeEach(async () => {
-      error = await new PlayerIdentityService(client)
-        .execute({ ...TEST_INPUT, expectedRevision: 7 })
-        .catch((caught) => caught)
-    })
-
-    it("rejects the identity request", () => {
-      expect(error).toMatchObject({
-        error: ApiErrorCode.INVALID_LEVEL,
-        statusCode: 400,
-      })
-    })
+    } satisfies Pick<GameApiRedisClient, "exists" | "sismember" | "hget">
   })
 
   describe("when the player has a canonical name and team", () => {
@@ -73,10 +56,9 @@ describe("PlayerIdentityService", () => {
         gameId: TEST_INPUT.gameId,
         playerId: "player123",
       })
-      vi.mocked(client.hget).mockImplementation(((
-        _key: unknown,
-        field: unknown
-      ) => Promise.resolve(field === "name" ? null : "team123")) as never)
+      vi.mocked(client.hget)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce("team123")
       error = await new PlayerIdentityService(client)
         .execute(TEST_INPUT)
         .catch((caught) => caught)

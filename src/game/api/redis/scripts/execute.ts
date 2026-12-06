@@ -2,7 +2,7 @@ import "server-only"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import { ApiRouteError } from "@/game/api/error/endpoint"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
-import type Redis from "ioredis"
+import type { GameApiRedisClient } from "@/game/api/redis/client"
 
 const SCRIPT_ERROR_STATUSES: Partial<Record<ApiErrorCode, number>> = {
   [ApiErrorCode.GAME_NOT_FOUND]: 404,
@@ -28,7 +28,7 @@ function isScriptValue(value: unknown): value is string | number {
 }
 
 export async function executeGameScript(
-  client: Redis,
+  client: Pick<GameApiRedisClient, "eval">,
   script: string,
   keys: string[],
   args: string[] = []
