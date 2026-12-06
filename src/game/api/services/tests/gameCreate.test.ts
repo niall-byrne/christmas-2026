@@ -5,7 +5,7 @@ import { GameScriptContractError } from "@/game/api/redis/scripts/errors/gameScr
 import { GameCreateService } from "@/game/api/services/gameCreate"
 import { gameIds } from "@/game/api/services/ids"
 import { gamePasswords } from "@/game/api/services/password"
-import { serializeCardEntry } from "@/game/api/services/card"
+import { cardEntrySerialize } from "@/game/api/services/card"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 
 describe("GameCreateService", () => {
@@ -80,7 +80,7 @@ describe("GameCreateService", () => {
         level: String(GAME_LOBBY_LEVEL),
       })
       expect(JSON.parse(cardLookup)).toEqual({
-        alice: serializeCardEntry("Alice", "card-1"),
+        alice: cardEntrySerialize("Alice", "card-1"),
       })
     })
   })

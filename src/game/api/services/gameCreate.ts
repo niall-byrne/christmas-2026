@@ -4,7 +4,7 @@ import type { GameApiService } from "@/contracts/game/api"
 import { GAME_LOBBY_LEVEL } from "@/contracts/game/api/data"
 import { GameScriptContractErrorCode } from "@/contracts/game/api/data/gameScript"
 import { GameScriptContractError } from "@/game/api/redis/scripts/errors/gameScriptContract"
-import { serializeCardEntry } from "@/game/api/services/card"
+import { cardEntrySerialize } from "@/game/api/services/card"
 import { gameIds } from "@/game/api/services/ids"
 import { GameJoinRateLimitService } from "@/game/api/services/gameJoinRateLimit"
 import { gamePasswords } from "@/game/api/services/password"
@@ -52,7 +52,7 @@ export class GameCreateService implements GameApiService<
     const cardsLookup = Object.fromEntries(
       cards.map(({ recipient, identifier }) => [
         redisLookupKey(recipient),
-        serializeCardEntry(recipient, identifier),
+        cardEntrySerialize(recipient, identifier),
       ])
     )
 

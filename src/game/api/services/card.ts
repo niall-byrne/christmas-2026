@@ -1,6 +1,6 @@
 import { normalizeWhitespace } from "@/shared/text/normalize"
 
-export function serializeCardEntry(
+export function cardEntrySerialize(
   recipient: string,
   identifier: string
 ): string {

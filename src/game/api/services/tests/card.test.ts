@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { serializeCardEntry } from "@/game/api/services/card"
+import { cardEntrySerialize } from "@/game/api/services/card"
 
-describe("serializeCardEntry", () => {
+describe("cardEntrySerialize", () => {
   const TEST_FIXTURES = {
     recipient: "  Mary   Jane  ",
     identifier: "  card\t  42 ",
@@ -15,7 +15,7 @@ describe("serializeCardEntry", () => {
     let serializedEntry: string
 
     beforeEach(() => {
-      serializedEntry = serializeCardEntry(
+      serializedEntry = cardEntrySerialize(
         TEST_FIXTURES.recipient,
         TEST_FIXTURES.identifier
       )
