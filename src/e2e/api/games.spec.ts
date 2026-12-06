@@ -414,6 +414,8 @@ test.describe("Game endpoints", () => {
 
     test.describe("requests with a valid game session", () => {
       let session: APIRequestContext | undefined
+      let playerSession: APIRequestContext | undefined
+      let secondPlayerSession: APIRequestContext | undefined
       let eventSubscription:
         Awaited<ReturnType<typeof subscribeToGameStateEvents>> | undefined
       let scenario: {
@@ -436,9 +438,37 @@ test.describe("Game endpoints", () => {
         }
       })
 
+      async function setupConsensus(
+        playwright: Parameters<typeof createGameSession>[0]
+      ) {
+        const activeSession = requireGameSession(session)
+        playerSession = await createPlayerApiContext(playwright, activeSession)
+        secondPlayerSession = await createPlayerApiContext(
+          playwright,
+          activeSession
+        )
+        await claimPlayer(playerSession, scenario.gameId, "Alice")
+        await claimPlayer(secondPlayerSession, scenario.gameId, "Bob")
+        const team = await createTeam(activeSession, scenario.gameId)
+        await playerSession.post(
+          `/api/v1/games/${scenario.gameId}/teams/${team.teamId}/players`
+        )
+        await secondPlayerSession.post(
+          `/api/v1/games/${scenario.gameId}/teams/${team.teamId}/players`
+        )
+        await playerSession.post(
+          `/api/v1/games/${scenario.gameId}/players/ready`
+        )
+        await secondPlayerSession.post(
+          `/api/v1/games/${scenario.gameId}/players/ready`
+        )
+      }
+
       test.afterEach(async () => {
         await eventSubscription?.close()
         eventSubscription = undefined
+        await secondPlayerSession?.dispose()
+        await playerSession?.dispose()
         await session?.dispose()
       })
 
@@ -497,12 +527,14 @@ test.describe("Game endpoints", () => {
         })
       })
 
-      test("updates the game level", async () => {
+      test("updates the game level", async ({ playwright }) => {
+        await setupConsensus(playwright)
         const activeSession = requireGameSession(session)
 
-        const response = await activeSession.patch(
+        const before = await readGame(activeSession, scenario.gameId)
+        const response = await playerSession!.patch(
           `/api/v1/games/${scenario.gameId}`,
-          { data: { level: 1 } }
+          { data: { level: 1, expectedRevision: before.revision } }
         )
         expect(response.status()).toBe(200)
         expect(await response.json()).toMatchObject({
@@ -523,14 +555,15 @@ test.describe("Game endpoints", () => {
         let event: unknown
         let state: Awaited<ReturnType<typeof readGame>>
 
-        test.beforeEach(async () => {
+        test.beforeEach(async ({ playwright }) => {
+          await setupConsensus(playwright)
           const activeSession = requireGameSession(session)
           eventSubscription = await subscribeToGameStateEvents(scenario.gameId)
           beforeRevision = (await readGame(activeSession, scenario.gameId))
             .revision
-          const response = await activeSession.patch(
+          const response = await playerSession!.patch(
             `/api/v1/games/${scenario.gameId}`,
-            { data: { level: 1 } }
+            { data: { level: 1, expectedRevision: beforeRevision } }
           )
           responseStatus = response.status()
           event = await eventSubscription.nextMessage()

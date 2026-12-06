@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import {
   GAME_COMPLETE_LEVEL,
@@ -198,51 +198,148 @@ describe("game schemas", () => {
   })
 
   describe("UpdateGameBodySchema", () => {
-    it("accepts level alone, name alone, or both together", () => {
-      expect(UpdateGameBodySchema.parse({ level: 3 })).toEqual({ level: 3 })
-      expect(UpdateGameBodySchema.parse({ name: "  Finals  " })).toEqual({
-        name: "Finals",
+    describe("when updating valid lobby or game metadata", () => {
+      let parsed: unknown
+
+      beforeEach(() => {
+        parsed = UpdateGameBodySchema.parse({ level: 5, name: "Championship" })
       })
-      expect(
-        UpdateGameBodySchema.parse({ level: 5, name: "Championship" })
-      ).toEqual({
-        level: 5,
-        name: "Championship",
+
+      it("accepts level and name together", () => {
+        expect(parsed).toEqual({ level: 5, name: "Championship" })
       })
     })
 
-    it("rejects an empty object with INVALID_LEVEL", () => {
-      const result = UpdateGameBodySchema.safeParse({})
-      expect(result.success).toBe(false)
-      if (!result.success) {
-        expect(result.error.issues[0]?.message).toBe(ApiErrorCode.INVALID_LEVEL)
-      }
+    describe("when starting the lobby game", () => {
+      let parsed: unknown
+
+      beforeEach(() => {
+        parsed = UpdateGameBodySchema.parse({ level: 1, expectedRevision: 7 })
+      })
+
+      it("accepts the expected revision", () => {
+        expect(parsed).toEqual({ level: 1, expectedRevision: 7 })
+      })
     })
 
-    it("rejects a null level with INVALID_LEVEL", () => {
-      const result = UpdateGameBodySchema.safeParse({ level: null })
-      expect(result.success).toBe(false)
-      if (!result.success) {
-        expect(result.error.issues[0]?.message).toBe(ApiErrorCode.INVALID_LEVEL)
-      }
+    describe("when the body is empty", () => {
+      let result: ReturnType<typeof UpdateGameBodySchema.safeParse>
+
+      beforeEach(() => {
+        result = UpdateGameBodySchema.safeParse({})
+      })
+
+      it("rejects it with INVALID_LEVEL", () => {
+        expect(result.success).toBe(false)
+        if (!result.success) {
+          expect(result.error.issues[0]?.message).toBe(
+            ApiErrorCode.INVALID_LEVEL
+          )
+        }
+      })
     })
 
-    it("rejects invalid field values with their respective error codes", () => {
-      const badLevel = UpdateGameBodySchema.safeParse({ level: 9 })
-      expect(badLevel.success).toBe(false)
-      if (!badLevel.success) {
-        expect(badLevel.error.issues[0]?.message).toBe(
-          ApiErrorCode.INVALID_LEVEL
-        )
-      }
+    const malformedRevisions: Array<{ label: string; value: unknown }> = [
+      { label: "missing", value: undefined },
+      { label: "zero", value: 0 },
+      { label: "negative", value: -1 },
+      { label: "fractional", value: 1.5 },
+      { label: "numeric string", value: "7" },
+      { label: "null", value: null },
+      {
+        label: "unsafe integer",
+        value: Number.MAX_SAFE_INTEGER + 1,
+      },
+    ]
 
-      const badName = UpdateGameBodySchema.safeParse({ name: "" })
-      expect(badName.success).toBe(false)
-      if (!badName.success) {
-        expect(badName.error.issues[0]?.message).toBe(
-          ApiErrorCode.INVALID_GAME_NAME
-        )
-      }
+    for (const { label, value } of malformedRevisions) {
+      describe(`when expectedRevision is ${label}`, () => {
+        let result: ReturnType<typeof UpdateGameBodySchema.safeParse>
+
+        beforeEach(() => {
+          result = UpdateGameBodySchema.safeParse(
+            value === undefined
+              ? { level: 1 }
+              : { level: 1, expectedRevision: value }
+          )
+        })
+
+        it("rejects it with INVALID_EXPECTED_REVISION", () => {
+          expect(result.success).toBe(false)
+          if (!result.success) {
+            expect(result.error.issues[0]?.message).toBe(
+              ApiErrorCode.INVALID_EXPECTED_REVISION
+            )
+          }
+        })
+      })
+    }
+
+    describe("when level 1 is combined with a name", () => {
+      let result: ReturnType<typeof UpdateGameBodySchema.safeParse>
+
+      beforeEach(() => {
+        result = UpdateGameBodySchema.safeParse({
+          level: 1,
+          name: "Championship",
+          expectedRevision: 7,
+        })
+      })
+
+      it("rejects the mixed update", () => {
+        expect(result.success).toBe(false)
+      })
+    })
+
+    describe("when the level is null", () => {
+      let result: ReturnType<typeof UpdateGameBodySchema.safeParse>
+
+      beforeEach(() => {
+        result = UpdateGameBodySchema.safeParse({ level: null })
+      })
+
+      it("rejects it with INVALID_LEVEL", () => {
+        expect(result.success).toBe(false)
+        if (!result.success) {
+          expect(result.error.issues[0]?.message).toBe(
+            ApiErrorCode.INVALID_LEVEL
+          )
+        }
+      })
+    })
+
+    describe("when the level exceeds the supported range", () => {
+      let result: ReturnType<typeof UpdateGameBodySchema.safeParse>
+
+      beforeEach(() => {
+        result = UpdateGameBodySchema.safeParse({ level: 9 })
+      })
+
+      it("rejects it with INVALID_LEVEL", () => {
+        expect(result.success).toBe(false)
+        if (!result.success) {
+          expect(result.error.issues[0]?.message).toBe(
+            ApiErrorCode.INVALID_LEVEL
+          )
+        }
+      })
+    })
+
+    describe("when the name is empty", () => {
+      let result: ReturnType<typeof UpdateGameBodySchema.safeParse>
+
+      beforeEach(() => {
+        result = UpdateGameBodySchema.safeParse({ name: "" })
+      })
+
+      it("rejects it with INVALID_GAME_NAME", () => {
+        expect(result.success).toBe(false)
+        if (!result.success) {
+          expect(result.error.issues[0]?.message).toBe(
+            ApiErrorCode.INVALID_GAME_NAME
+          )
+        }
+      })
     })
   })
 

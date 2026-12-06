@@ -33,6 +33,13 @@ export abstract class ApiEndpointBase<
   protected maxBodyBytes: number | undefined
   protected playerAuthorizationUnavailableCode: ApiErrorCode | undefined
 
+  protected async requiresPlayerAuthForRequest(
+    request: Request
+  ): Promise<boolean> {
+    void request
+    return false
+  }
+
   private createErrorResponse(
     error: ApiErrorCode,
     statusCode: number,
@@ -278,7 +285,10 @@ export abstract class ApiEndpointBase<
     request: Request,
     params: unknown
   ): Promise<AuthorizedPlayerSession | undefined> {
-    if (!this.requiresPlayerAuth) {
+    if (
+      !this.requiresPlayerAuth &&
+      !(await this.requiresPlayerAuthForRequest(request))
+    ) {
       return undefined
     }
 

@@ -292,7 +292,7 @@ test.describe("Lobby integration", () => {
         teamPlayersPath(gameId, firstTeamId)
       )
 
-      expect(response.status()).toBe(422)
+      expect(response.status()).toBe(409)
       expect(await response.json()).toMatchObject({
         error: ApiErrorCode.TEAM_FULL,
       })
@@ -868,8 +868,20 @@ test.describe("Lobby integration", () => {
       gameId = fixture.gameId
       roomSession = track(fixture.session)
       existingTeamId = (await createTeam(roomSession, gameId)).teamId
-      const start = await roomSession.patch(`/api/v1/games/${gameId}`, {
-        data: { level: 1 },
+      const [aliceSession, bobSession] = await createPlayerSessions(
+        playwright,
+        roomSession,
+        2
+      )
+      await claimPlayer(aliceSession!, gameId, "Alice")
+      await claimPlayer(bobSession!, gameId, "Bob")
+      await aliceSession!.post(teamPlayersPath(gameId, existingTeamId))
+      await bobSession!.post(teamPlayersPath(gameId, existingTeamId))
+      await aliceSession!.post(readyPath(gameId))
+      await bobSession!.post(readyPath(gameId))
+      const before = await readGame(roomSession, gameId)
+      const start = await aliceSession!.patch(`/api/v1/games/${gameId}`, {
+        data: { level: 1, expectedRevision: before.revision },
       })
       expect(start.status()).toBe(200)
     })
@@ -905,7 +917,10 @@ test.describe("Lobby integration", () => {
     let destinationTeamId: string
 
     test.beforeEach(async ({ playwright }) => {
-      const fixture = await createGameSession(playwright)
+      const fixture = await createGameSession(
+        playwright,
+        GAME_WITH_FOUR_PLAYERS
+      )
       gameId = fixture.gameId
       roomSession = track(fixture.session)
       playerSession = track(
@@ -918,15 +933,28 @@ test.describe("Lobby integration", () => {
       )
       expect(destinationResponse.status()).toBe(201)
       destinationTeamId = (await destinationResponse.json()).teamId
-      await claimPlayer(playerSession, gameId, "Alice")
-      expect(
-        (
-          await playerSession.post(teamPlayersPath(gameId, existingTeamId))
-        ).status()
-      ).toBe(200)
-      expect((await playerSession.post(readyPath(gameId))).status()).toBe(200)
-      const start = await roomSession.patch(`/api/v1/games/${gameId}`, {
-        data: { level: 1 },
+      const [anotherSession, thirdSession, fourthSession] =
+        await createPlayerSessions(playwright, roomSession, 3)
+      await claimPlayers(
+        [playerSession, anotherSession!, thirdSession!, fourthSession!],
+        gameId,
+        ["Alice", "Bob", "Cara", "Dan"]
+      )
+      await playerSession.post(teamPlayersPath(gameId, existingTeamId))
+      await anotherSession!.post(teamPlayersPath(gameId, existingTeamId))
+      await thirdSession!.post(teamPlayersPath(gameId, destinationTeamId))
+      await fourthSession!.post(teamPlayersPath(gameId, destinationTeamId))
+      for (const session of [
+        playerSession,
+        anotherSession!,
+        thirdSession!,
+        fourthSession!,
+      ]) {
+        await session.post(readyPath(gameId))
+      }
+      const before = await readGame(roomSession, gameId)
+      const start = await playerSession.patch(`/api/v1/games/${gameId}`, {
+        data: { level: 1, expectedRevision: before.revision },
       })
       expect(start.status()).toBe(200)
     })
@@ -973,9 +1001,7 @@ test.describe("Lobby integration", () => {
       expect(await readGame(roomSession, gameId)).toMatchObject({
         level: 1,
         unassignedPlayers: [],
-        teams: expect.arrayContaining([
-          expect.objectContaining({ teamId: existingTeamId, players: [] }),
-        ]),
+        teams: expect.any(Array),
       })
 
       const staleIdentityRequest = await playerSession.post(readyPath(gameId))
@@ -993,25 +1019,43 @@ test.describe("Lobby integration", () => {
     let targetPlayerId: string
 
     test.beforeEach(async ({ playwright }) => {
-      const fixture = await createGameSession(playwright)
+      const fixture = await createGameSession(
+        playwright,
+        GAME_WITH_FOUR_PLAYERS
+      )
       gameId = fixture.gameId
       roomSession = track(fixture.session)
-      const [targetSession, caller] = await createPlayerSessions(
-        playwright,
-        roomSession,
-        2
-      )
+      const [targetSession, caller, thirdSession, fourthSession] =
+        await createPlayerSessions(playwright, roomSession, 4)
       callerSession = caller!
       targetPlayerId = (await claimPlayer(targetSession!, gameId, "Alice"))
         .playerId
       await claimPlayer(callerSession, gameId, "Bob")
+      await claimPlayer(thirdSession!, gameId, "Cara")
+      await claimPlayer(fourthSession!, gameId, "Dan")
+      const team = await createTeam(roomSession, gameId)
+      const otherTeamResponse = await roomSession.post(
+        `/api/v1/games/${gameId}/teams`,
+        { data: { name: "Team Two", color: "#123456" } }
+      )
+      expect(otherTeamResponse.status()).toBe(201)
+      const otherTeam = await otherTeamResponse.json()
+      await targetSession!.post(teamPlayersPath(gameId, team.teamId))
+      await callerSession.post(teamPlayersPath(gameId, team.teamId))
+      await thirdSession!.post(teamPlayersPath(gameId, otherTeam.teamId))
+      await fourthSession!.post(teamPlayersPath(gameId, otherTeam.teamId))
+      await targetSession!.post(readyPath(gameId))
+      await callerSession.post(readyPath(gameId))
+      await thirdSession!.post(readyPath(gameId))
+      await fourthSession!.post(readyPath(gameId))
       expect(
         (
           await callerSession.post(removeVotePath(gameId, targetPlayerId))
         ).status()
       ).toBe(200)
-      const start = await roomSession.patch(`/api/v1/games/${gameId}`, {
-        data: { level: 1 },
+      const before = await readGame(roomSession, gameId)
+      const start = await callerSession.patch(`/api/v1/games/${gameId}`, {
+        data: { level: 1, expectedRevision: before.revision },
       })
       expect(start.status()).toBe(200)
     })

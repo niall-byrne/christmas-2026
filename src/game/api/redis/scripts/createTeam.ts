@@ -44,6 +44,10 @@ export const createTeamScript = `
     return { "${ApiErrorCode.TEAM_COLOUR_NOT_AVAILABLE}" }
   end
 
+  if redis.call("SCARD", gameMembersKey) >= 6 then
+    return { "${ApiErrorCode.TEAMS_LIMIT_REACHED}" }
+  end
+
   redis.call("HSET", teamKey, "name", teamName, "color", teamColor, "score", score)
   redis.call("SADD", gameMembersKey, teamId)
   redis.call("SADD", teamNamesKey, normalizedName)

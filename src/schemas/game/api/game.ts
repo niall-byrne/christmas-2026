@@ -56,13 +56,75 @@ export const JoinGameBodySchema = z.object({
   password: GamePasswordSchema,
 })
 
+export const ExpectedRevisionSchema = z
+  .number({ error: ApiErrorCode.INVALID_EXPECTED_REVISION })
+  .int(ApiErrorCode.INVALID_EXPECTED_REVISION)
+  .positive(ApiErrorCode.INVALID_EXPECTED_REVISION)
+  .safe(ApiErrorCode.INVALID_EXPECTED_REVISION)
+
+export const LobbyStartUpdateBodySchema = z
+  .object({
+    level: z.literal(1, { error: ApiErrorCode.INVALID_LEVEL }),
+    name: z.never().optional(),
+    expectedRevision: ExpectedRevisionSchema,
+  })
+  .strict()
+
+export const GenericUpdateBodySchema = z
+  .object({
+    level: z
+      .union(
+        [z.literal(0), z.literal(2), z.literal(3), z.literal(4), z.literal(5)],
+        { error: ApiErrorCode.INVALID_LEVEL }
+      )
+      .optional(),
+    name: GameNameSchema.optional(),
+  })
+  .strict()
+  .refine((data) => data.level !== undefined || data.name !== undefined, {
+    message: ApiErrorCode.INVALID_LEVEL,
+  })
+
 export const UpdateGameBodySchema = z
   .object({
     level: GameLevelSchema.optional(),
     name: GameNameSchema.optional(),
+    expectedRevision: ExpectedRevisionSchema.optional(),
   })
-  .refine((data) => data.level !== undefined || data.name !== undefined, {
-    message: ApiErrorCode.INVALID_LEVEL,
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.level === 1) {
+      if (
+        typeof data.expectedRevision !== "number" ||
+        !Number.isSafeInteger(data.expectedRevision) ||
+        data.expectedRevision < 1
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: ApiErrorCode.INVALID_EXPECTED_REVISION,
+        })
+      }
+      if (data.name !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          message: ApiErrorCode.INVALID_LEVEL,
+        })
+      }
+      return
+    }
+
+    if (data.expectedRevision !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: ApiErrorCode.INVALID_LEVEL,
+      })
+    }
+    if (data.level === undefined && data.name === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: ApiErrorCode.INVALID_LEVEL,
+      })
+    }
   })
 
 export const GameParamsSchema = z.object({

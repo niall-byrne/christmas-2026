@@ -477,26 +477,41 @@ test.describe("Player API endpoints", () => {
 
     test.describe("when the game is no longer in the lobby", () => {
       let session: APIRequestContext | undefined
+      let secondPlayerSession: APIRequestContext | undefined
       let gameId: string
       let teamId: string
       let scenario: { status: number; body: unknown }
 
-      test.beforeEach(async ({ playwright }) => {
+      async function setupStartedLobby(
+        playwright: Parameters<typeof createGameSession>[0]
+      ) {
         const fixture = await createGameSession(playwright)
         gameId = fixture.gameId
         session = fixture.session
         teamId = (await createTeam(session, gameId)).teamId
         await claimPlayer(session, gameId, TEST_FIXTURES.player.name)
+        secondPlayerSession = await createPlayerApiContext(playwright, session)
+        await claimPlayer(secondPlayerSession, gameId, "Bob")
+        await session.post(teamPlayersPath(gameId, teamId))
+        await secondPlayerSession.post(teamPlayersPath(gameId, teamId))
+        await session.post(readyPath(gameId))
+        await secondPlayerSession.post(readyPath(gameId))
+        const before = await readGame(session, gameId)
         const start = await session.patch(`/api/v1/games/${gameId}`, {
-          data: { level: 1 },
+          data: { level: 1, expectedRevision: before.revision },
         })
         expect(start.status()).toBe(200)
         scenario = await captureResponse(
           await session.post(teamPlayersPath(gameId, teamId))
         )
+      }
+
+      test.beforeEach(async ({ playwright }) => {
+        await setupStartedLobby(playwright)
       })
 
       test.afterEach(async () => {
+        await secondPlayerSession?.dispose()
         await session?.dispose()
       })
 
