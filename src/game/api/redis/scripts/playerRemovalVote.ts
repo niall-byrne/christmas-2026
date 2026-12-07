@@ -60,6 +60,15 @@ export const playerRemovalVoteApproveScript = `
     return plan
   end
 
+  if #plan.removals > 0 then
+    for _, playerId in ipairs(plan.playerIds) do
+      local ready = redis.call("HGET", plan.players[playerId].key, "ready")
+      if ready ~= "0" and ready ~= "1" then
+        return invalidGameState()
+      end
+    end
+  end
+
   local vote = plan.votes[targetId]
   local isNewApproval = not approvalAlreadyExists
   if not vote.wasExisting or isNewApproval then
@@ -79,6 +88,11 @@ export const playerRemovalVoteApproveScript = `
       plan,
       true
     )
+    for _, playerId in ipairs(plan.playerIds) do
+      if plan.active[playerId] then
+        redis.call("HSET", plan.players[playerId].key, "ready", "0")
+      end
+    end
     redis.call("HINCRBY", gameKey, "revision", 1)
     return {
       "${GAME_SCRIPT_RESULT.SUCCESS}",
