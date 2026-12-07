@@ -33,6 +33,7 @@ description: Project conventions for writing and running Vitest unit/component t
 ## 5. Universal Testing Standards (Zero-Slop Principle)
 
 - **Centralized Fixtures:** Define a `TEST_FIXTURES` constant object at the top of root `describe` blocks for shared test inputs and expected values.
+- **Readable parameterized cases:** Use named object rows (for example, `{ label, input }`) with `it.each`/`describe.each` instead of positional tuples or bare value lists.
 - **One behavior per test:** Keep each `it`/`test` focused on one behavior and its result. Do not combine independent rejection cases into one test or use conjunctions to bundle separate behaviors in a test title. Split those cases into separate tests, grouped by the relevant scenario.
 - **Describe concrete behavior:** Use names that tell a reader what state or operation is involved. Avoid vague terms such as "preflight", "boundary", or "failure" without naming the checked condition and affected behavior.
 - **Organize around observable behavior:** Group tests by the behavior and public boundary they verify, not by internal implementation details. For API E2E tests, group by endpoint and request scenario rather than Lua script or Redis helper. Name and organize tests that exercise a workflow across multiple endpoints as integration tests.

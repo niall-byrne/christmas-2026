@@ -33,12 +33,12 @@ describe("game schemas", () => {
     })
 
     it.each([
-      ["empty string", ""],
-      ["whitespace-only string", "   \t\n  "],
-      ["name exceeding 80 chars", "x".repeat(81)],
-      ["non-string input", 123],
-      ["undefined", undefined],
-    ])("rejects %s with INVALID_GAME_NAME", (_label, input) => {
+      { label: "empty string", input: "" },
+      { label: "whitespace-only string", input: "   \t\n  " },
+      { label: "name exceeding 80 chars", input: "x".repeat(81) },
+      { label: "non-string input", input: 123 },
+      { label: "undefined", input: undefined },
+    ])("rejects $label with INVALID_GAME_NAME", ({ input }) => {
       const result = GameNameSchema.safeParse(input)
       expect(result.success).toBe(false)
       if (!result.success) {
@@ -50,18 +50,25 @@ describe("game schemas", () => {
   })
 
   describe("GameLevelSchema", () => {
-    it.each([0, 1, 2, 3, 4, 5])("accepts valid integer level %i", (level) => {
+    it.each([
+      { level: 0 },
+      { level: 1 },
+      { level: 2 },
+      { level: 3 },
+      { level: 4 },
+      { level: 5 },
+    ])("accepts valid integer level $level", ({ level }) => {
       expect(GameLevelSchema.parse(level)).toBe(level)
     })
 
     it.each([
-      ["negative integer", -1],
-      ["integer above 5", 6],
-      ["float", 2.5],
-      ["numeric string", "1"],
-      ["NaN", Number.NaN],
-      ["null", null],
-    ])("rejects %s with INVALID_LEVEL", (_label, input) => {
+      { label: "negative integer", input: -1 },
+      { label: "integer above 5", input: 6 },
+      { label: "float", input: 2.5 },
+      { label: "numeric string", input: "1" },
+      { label: "NaN", input: Number.NaN },
+      { label: "null", input: null },
+    ])("rejects $label with INVALID_LEVEL", ({ input }) => {
       const result = GameLevelSchema.safeParse(input)
       expect(result.success).toBe(false)
       if (!result.success) {
@@ -78,12 +85,12 @@ describe("game schemas", () => {
     })
 
     it.each([
-      ["empty string", ""],
-      ["whitespace-only string", "   \t\n  "],
-      ["password exceeding 128 chars", "p".repeat(129)],
-      ["non-string input", 1234],
-      ["undefined", undefined],
-    ])("rejects %s with INVALID_GAME_PASSWORD", (_label, input) => {
+      { label: "empty string", input: "" },
+      { label: "whitespace-only string", input: "   \t\n  " },
+      { label: "password exceeding 128 chars", input: "p".repeat(129) },
+      { label: "non-string input", input: 1234 },
+      { label: "undefined", input: undefined },
+    ])("rejects $label with INVALID_GAME_PASSWORD", ({ input }) => {
       const result = GamePasswordSchema.safeParse(input)
       expect(result.success).toBe(false)
       if (!result.success) {

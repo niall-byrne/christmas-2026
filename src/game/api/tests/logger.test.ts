@@ -389,11 +389,14 @@ describe("ApiLogger", () => {
     })
 
     describe.each([
-      ["empty Headers", new Headers()],
-      ["blank x-vercel-id header", new Headers({ "x-vercel-id": "   " })],
-      ["null headers", null],
-      ["undefined headers", undefined],
-    ])("when given %s", (_label, headers) => {
+      { label: "empty Headers", headers: new Headers() },
+      {
+        label: "blank x-vercel-id header",
+        headers: new Headers({ "x-vercel-id": "   " }),
+      },
+      { label: "null headers", headers: null },
+      { label: "undefined headers", headers: undefined },
+    ])("when given $label", ({ headers }) => {
       let extracted: string
 
       beforeEach(() => {

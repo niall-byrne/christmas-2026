@@ -40,11 +40,11 @@ describe("team schemas", () => {
     })
 
     it.each([
-      ["empty string", ""],
-      ["whitespace only", "   "],
-      ["exceeding 80 chars", "x".repeat(81)],
-      ["non-string", 42],
-    ])("rejects %s with INVALID_TEAM_NAME", (_label, input) => {
+      { label: "empty string", input: "" },
+      { label: "whitespace only", input: "   " },
+      { label: "exceeding 80 chars", input: "x".repeat(81) },
+      { label: "non-string", input: 42 },
+    ])("rejects $label with INVALID_TEAM_NAME", ({ input }) => {
       const result = TeamNameSchema.safeParse(input)
       expect(result.success).toBe(false)
       if (!result.success) {
@@ -64,16 +64,16 @@ describe("team schemas", () => {
     })
 
     it.each([
-      ["empty string", ""],
-      ["whitespace only", "   "],
-      ["missing hash prefix", "ef4444"],
-      ["3-digit shorthand hex", "#fff"],
-      ["8-digit hex with alpha", "#ef4444ff"],
-      ["non-hex characters", "#gggggg"],
-      ["CSS colour name", "red"],
-      ["non-string", null],
-      ["undefined", undefined],
-    ])("rejects %s with INVALID_TEAM_COLOUR", (_label, input) => {
+      { label: "empty string", input: "" },
+      { label: "whitespace only", input: "   " },
+      { label: "missing hash prefix", input: "ef4444" },
+      { label: "3-digit shorthand hex", input: "#fff" },
+      { label: "8-digit hex with alpha", input: "#ef4444ff" },
+      { label: "non-hex characters", input: "#gggggg" },
+      { label: "CSS colour name", input: "red" },
+      { label: "non-string", input: null },
+      { label: "undefined", input: undefined },
+    ])("rejects $label with INVALID_TEAM_COLOUR", ({ input }) => {
       const result = TeamColorSchema.safeParse(input)
       expect(result.success).toBe(false)
       if (!result.success) {
@@ -85,16 +85,19 @@ describe("team schemas", () => {
   })
 
   describe("TeamScoreDeltaSchema", () => {
-    it.each([0, 10, -5, 1000])("accepts integer delta %i", (delta) => {
-      expect(TeamScoreDeltaSchema.parse(delta)).toBe(delta)
-    })
+    it.each([{ delta: 0 }, { delta: 10 }, { delta: -5 }, { delta: 1000 }])(
+      "accepts integer delta $delta",
+      ({ delta }) => {
+        expect(TeamScoreDeltaSchema.parse(delta)).toBe(delta)
+      }
+    )
 
     it.each([
-      ["float", 1.5],
-      ["numeric string", "10"],
-      ["NaN", Number.NaN],
-      ["undefined", undefined],
-    ])("rejects %s with INVALID_SCORE_DELTA", (_label, input) => {
+      { label: "float", input: 1.5 },
+      { label: "numeric string", input: "10" },
+      { label: "NaN", input: Number.NaN },
+      { label: "undefined", input: undefined },
+    ])("rejects $label with INVALID_SCORE_DELTA", ({ input }) => {
       const result = TeamScoreDeltaSchema.safeParse(input)
       expect(result.success).toBe(false)
       if (!result.success) {

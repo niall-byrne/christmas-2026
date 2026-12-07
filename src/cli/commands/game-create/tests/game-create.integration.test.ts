@@ -384,25 +384,42 @@ describe("game-create integration", () => {
   })
 
   describe.each([
-    [400, ApiErrorCode.INVALID_GAME_CARDS, "Invalid cards"],
-    [429, ApiErrorCode.RATE_LIMITED, "Too many requests"],
-    [500, ApiErrorCode.INTERNAL_SERVER_ERROR, "Internal server error"],
-  ])("when the API responds with HTTP %i", (status, error, message) => {
-    let exitCode: number
+    {
+      status: 400,
+      error: ApiErrorCode.INVALID_GAME_CARDS,
+      message: "Invalid cards",
+    },
+    {
+      status: 429,
+      error: ApiErrorCode.RATE_LIMITED,
+      message: "Too many requests",
+    },
+    {
+      status: 500,
+      error: ApiErrorCode.INTERNAL_SERVER_ERROR,
+      message: "Internal server error",
+    },
+  ])(
+    "when the API responds with HTTP $status",
+    ({ status, error, message }) => {
+      let exitCode: number
 
-    beforeEach(async () => {
-      fetchMock.mockResolvedValue(Response.json({ error, message }, { status }))
-      exitCode = await command.run(TEST_FIXTURES.args)
-    })
+      beforeEach(async () => {
+        fetchMock.mockResolvedValue(
+          Response.json({ error, message }, { status })
+        )
+        exitCode = await command.run(TEST_FIXTURES.args)
+      })
 
-    it("prints the API error and returns exit code 1", () => {
-      expect(exitCode).toBe(1)
-      expect(consoleErrorSpy).toHaveBeenCalledWith(
-        `Game creation failed with HTTP ${status}: ${error}: ${message}`
-      )
-      expect(toFileMock).not.toHaveBeenCalled()
-    })
-  })
+      it("prints the API error and returns exit code 1", () => {
+        expect(exitCode).toBe(1)
+        expect(consoleErrorSpy).toHaveBeenCalledWith(
+          `Game creation failed with HTTP ${status}: ${error}: ${message}`
+        )
+        expect(toFileMock).not.toHaveBeenCalled()
+      })
+    }
+  )
 
   describe("when the network request fails", () => {
     let exitCode: number

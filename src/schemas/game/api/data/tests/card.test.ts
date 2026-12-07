@@ -15,12 +15,12 @@ describe("card schemas", () => {
     })
 
     it.each([
-      ["empty string", ""],
-      ["whitespace-only string", "   "],
-      ["exceeding 80 chars", "b".repeat(81)],
-      ["non-string", 42],
-      ["undefined", undefined],
-    ])("rejects %s with INVALID_BONUS_CARD", (_label, input) => {
+      { label: "empty string", input: "" },
+      { label: "whitespace-only string", input: "   " },
+      { label: "exceeding 80 chars", input: "b".repeat(81) },
+      { label: "non-string", input: 42 },
+      { label: "undefined", input: undefined },
+    ])("rejects $label with INVALID_BONUS_CARD", ({ input }) => {
       const result = BonusCardSchema.safeParse(input)
       expect(result.success).toBe(false)
       if (!result.success) {
@@ -59,25 +59,28 @@ describe("card schemas", () => {
     })
 
     it.each([
-      ["empty array", []],
-      ["non-array", "Alice"],
-      ["missing identifier", [{ recipient: "Alice" }]],
-      ["empty recipient", [{ recipient: "   ", identifier: "Gold Star" }]],
-      [
-        "duplicate case-insensitive recipients",
-        [
+      { label: "empty array", input: [] },
+      { label: "non-array", input: "Alice" },
+      { label: "missing identifier", input: [{ recipient: "Alice" }] },
+      {
+        label: "empty recipient",
+        input: [{ recipient: "   ", identifier: "Gold Star" }],
+      },
+      {
+        label: "duplicate case-insensitive recipients",
+        input: [
           { recipient: "Alice", identifier: "Gold Star" },
           { recipient: "  alice ", identifier: "Snowflake" },
         ],
-      ],
-      [
-        "duplicate recipients with extra internal whitespace",
-        [
+      },
+      {
+        label: "duplicate recipients with extra internal whitespace",
+        input: [
           { recipient: "Mary Jane", identifier: "Gold Star" },
           { recipient: "  mary   jane ", identifier: "Snowflake" },
         ],
-      ],
-    ])("rejects %s with INVALID_GAME_CARDS", (_label, input) => {
+      },
+    ])("rejects $label with INVALID_GAME_CARDS", ({ input }) => {
       const result = GameCardsSchema.safeParse(input)
       expect(result.success).toBe(false)
       if (!result.success) {

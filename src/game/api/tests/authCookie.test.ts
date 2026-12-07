@@ -147,10 +147,13 @@ describe("AuthCookie", () => {
     })
 
     describe.each([
-      ["no cookie header", undefined],
-      ["an unrelated cookie", "theme=dark"],
-      ["an empty matching cookie", `${TEST_FIXTURES.cookieName}=`],
-    ])("when the request has %s", (_scenario, cookie) => {
+      { scenario: "no cookie header", cookie: undefined },
+      { scenario: "an unrelated cookie", cookie: "theme=dark" },
+      {
+        scenario: "an empty matching cookie",
+        cookie: `${TEST_FIXTURES.cookieName}=`,
+      },
+    ])("when the request has $scenario", ({ cookie }) => {
       let readToken: () => string
 
       beforeEach(() => {
@@ -185,11 +188,11 @@ describe("AuthCookie", () => {
     })
 
     describe.each([
-      ["no signature separator", "not-a-token"],
-      ["an extra token segment", "payload.signature.extra"],
-      ["an empty payload segment", ".signature"],
-      ["an empty signature segment", "payload."],
-    ])("when the token has %s", (_scenario, token) => {
+      { scenario: "no signature separator", token: "not-a-token" },
+      { scenario: "an extra token segment", token: "payload.signature.extra" },
+      { scenario: "an empty payload segment", token: ".signature" },
+      { scenario: "an empty signature segment", token: "payload." },
+    ])("when the token has $scenario", ({ token }) => {
       let decodePayload: () => unknown
 
       beforeEach(() => {

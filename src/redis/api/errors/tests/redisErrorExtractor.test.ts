@@ -79,15 +79,18 @@ describe("RedisErrorExtractor", () => {
     })
 
     describe.each([
-      [
-        "a non-Redis Error with an unrelated code",
-        Object.assign(new Error("File missing"), { code: "ENOENT" }),
-      ],
-      ["a standard Error without Redis fields", new Error("Generic failure")],
-      ["a string throwable", "redis down"],
-      ["null", null],
-      ["undefined", undefined],
-    ])("when given %s", (_label, input) => {
+      {
+        label: "a non-Redis Error with an unrelated code",
+        input: Object.assign(new Error("File missing"), { code: "ENOENT" }),
+      },
+      {
+        label: "a standard Error without Redis fields",
+        input: new Error("Generic failure"),
+      },
+      { label: "a string throwable", input: "redis down" },
+      { label: "null", input: null },
+      { label: "undefined", input: undefined },
+    ])("when given $label", ({ input }) => {
       let result: RedisErrorMetadata
 
       beforeEach(() => {

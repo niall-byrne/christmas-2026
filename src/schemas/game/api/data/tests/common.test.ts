@@ -52,15 +52,15 @@ describe("common schemas", () => {
     })
 
     it.each([
-      ["empty string", ""],
-      ["too short (23 chars)", "a".repeat(23)],
-      ["too long (25 chars)", "a".repeat(25)],
-      ["uppercase characters", "A".repeat(24)],
-      ["special characters", "a".repeat(23) + "_"],
-      ["non-string number", 123456789012345678901234],
-      ["null", null],
-      ["undefined", undefined],
-    ])("rejects %s with %s", (_label, input) => {
+      { label: "empty string", input: "" },
+      { label: "too short (23 chars)", input: "a".repeat(23) },
+      { label: "too long (25 chars)", input: "a".repeat(25) },
+      { label: "uppercase characters", input: "A".repeat(24) },
+      { label: "special characters", input: "a".repeat(23) + "_" },
+      { label: "non-string number", input: 123456789012345678901234 },
+      { label: "null", input: null },
+      { label: "undefined", input: undefined },
+    ])("rejects $label with the schema's validation error", ({ input }) => {
       const result = schema.safeParse(input)
       expect(result.success).toBe(false)
       if (!result.success) {

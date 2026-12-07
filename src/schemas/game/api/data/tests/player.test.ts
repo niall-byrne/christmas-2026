@@ -21,12 +21,12 @@ describe("player schemas", () => {
     })
 
     it.each([
-      ["empty string", ""],
-      ["whitespace only", "   "],
-      ["exceeding 80 chars", "p".repeat(81)],
-      ["non-string", 101],
-      ["undefined", undefined],
-    ])("rejects %s with INVALID_PLAYER_NAME", (_label, input) => {
+      { label: "empty string", input: "" },
+      { label: "whitespace only", input: "   " },
+      { label: "exceeding 80 chars", input: "p".repeat(81) },
+      { label: "non-string", input: 101 },
+      { label: "undefined", input: undefined },
+    ])("rejects $label with INVALID_PLAYER_NAME", ({ input }) => {
       const result = PlayerNameSchema.safeParse(input)
       expect(result.success).toBe(false)
       if (!result.success) {
