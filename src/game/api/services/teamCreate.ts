@@ -10,6 +10,7 @@ import { teamCreateScript } from "@/game/api/redis/scripts/teamCreate"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { redisLookupKey } from "@/game/api/redis/redisLookupKey"
+import { teamNormalizedName } from "@/game/api/redis/lookups/teams"
 import { RedisClient } from "@/redis/api/client"
 import { GameStatePublishService } from "@/game/api/services/gameStatePublish"
 
@@ -54,13 +55,10 @@ export class TeamCreateService implements GameApiService<
     const currentTeamId = await this.client.hget(playerKey, "team_id")
     let currentTeamNormalizedName = ""
     if (currentTeamId) {
-      const currentTeamKey = redisKeys.team(gameId, currentTeamId)
-      const [storedNormalizedName, currentTeamName] = await Promise.all([
-        this.client.hget(currentTeamKey, "normalized_name"),
-        this.client.hget(currentTeamKey, "name"),
-      ])
-      currentTeamNormalizedName =
-        storedNormalizedName ?? redisLookupKey(currentTeamName ?? "")
+      currentTeamNormalizedName = await teamNormalizedName(
+        this.client,
+        redisKeys.team(gameId, currentTeamId)
+      )
     }
     const result = await executeGameScript(
       this.client,

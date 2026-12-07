@@ -33,7 +33,7 @@ describe("TeamLeaveService", () => {
       ] as Array<string | number>)
 
       result = await new TeamLeaveService(
-        { eval: vi.fn() },
+        { eval: vi.fn(), hget: vi.fn().mockResolvedValue(null) },
         {
           execute: publishExecute,
         }
@@ -64,7 +64,7 @@ describe("TeamLeaveService", () => {
       ])
 
       result = await new TeamLeaveService(
-        { eval: vi.fn() },
+        { eval: vi.fn(), hget: vi.fn().mockResolvedValue(null) },
         {
           execute: publishExecute,
         }
@@ -85,7 +85,7 @@ describe("TeamLeaveService", () => {
       vi.mocked(executeGameScript).mockResolvedValue(["Alice", 5, "0"])
 
       error = await new TeamLeaveService(
-        { eval: vi.fn() },
+        { eval: vi.fn(), hget: vi.fn().mockResolvedValue(null) },
         {
           execute: publishExecute,
         }

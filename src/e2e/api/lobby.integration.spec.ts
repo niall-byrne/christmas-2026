@@ -249,6 +249,7 @@ test.describe("Lobby integration", () => {
     let firstTeamId: string
     let secondTeamId: string
     let firstPlayerId: string
+    let thirdPlayerId: string
     let revisionBeforeAssignment: number
 
     test.beforeEach(async ({ playwright }) => {
@@ -263,16 +264,12 @@ test.describe("Lobby integration", () => {
       thirdPlayerSession = thirdSession!
 
       firstTeamId = (await teamCreate(roomSession, gameId)).teamId
+      secondTeamId = (await teamCreate(roomSession, gameId)).teamId
       firstPlayerId = (await playerClaim(firstPlayerSession!, gameId, "Alice"))
         .playerId
       await playerClaim(secondPlayerSession!, gameId, "Bob")
-      await playerClaim(thirdPlayerSession, gameId, "Cara")
-      const secondTeam = await firstPlayerSession!.post(
-        `/api/v1/games/${gameId}/teams`,
-        { data: { name: "Team Two", color: "#123456" } }
-      )
-      expect(secondTeam.status()).toBe(201)
-      secondTeamId = (await secondTeam.json()).teamId
+      thirdPlayerId = (await playerClaim(thirdPlayerSession, gameId, "Cara"))
+        .playerId
 
       expect(
         (
@@ -317,6 +314,68 @@ test.describe("Lobby integration", () => {
         expect.objectContaining({ name: "Cara" }),
       ])
     })
+
+    test("keeps a solo source team unchanged when switching into a full team", async () => {
+      const sourceAssignment = await thirdPlayerSession.post(
+        teamPlayersPath(gameId, secondTeamId)
+      )
+      expect(sourceAssignment.status()).toBe(200)
+      const redis = createTrackedRedisClient()
+      const sourceTeam = await redis.hgetall(
+        redisKeys.team(gameId, secondTeamId)
+      )
+      const playerBefore = await redis.hgetall(
+        redisKeys.gamePlayer(gameId, thirdPlayerId)
+      )
+      const revisionBeforeSwitch = (await gameRead(roomSession, gameId))
+        .revision
+
+      const response = await thirdPlayerSession.post(
+        teamPlayersPath(gameId, firstTeamId)
+      )
+
+      expect(response.status()).toBe(409)
+      expect(await response.json()).toMatchObject({
+        error: ApiErrorCode.TEAM_FULL,
+      })
+      const state = await gameRead(roomSession, gameId)
+      expect(state.revision).toBe(revisionBeforeSwitch)
+      expect(
+        state.teams.find(
+          ({ teamId }: { teamId: string }) => teamId === secondTeamId
+        )?.players
+      ).toEqual([expect.objectContaining({ playerId: thirdPlayerId })])
+      expect(
+        state.teams.find(
+          ({ teamId }: { teamId: string }) => teamId === firstTeamId
+        )?.players
+      ).toHaveLength(2)
+      expect(
+        await redis.hgetall(redisKeys.gamePlayer(gameId, thirdPlayerId))
+      ).toEqual(playerBefore)
+      expect(
+        await redis.smembers(redisKeys.teamPlayers(gameId, secondTeamId))
+      ).toEqual([thirdPlayerId])
+      expect(
+        await redis.smembers(redisKeys.teamPlayers(gameId, firstTeamId))
+      ).toHaveLength(2)
+      expect(await redis.exists(redisKeys.team(gameId, secondTeamId))).toBe(1)
+      expect(await redis.sismember(redisKeys.teams(gameId), secondTeamId)).toBe(
+        1
+      )
+      expect(
+        await redis.sismember(
+          redisKeys.teamNames(gameId),
+          sourceTeam.normalized_name!
+        )
+      ).toBe(1)
+      expect(
+        await redis.sismember(
+          redisKeys.teamColors(gameId),
+          sourceTeam.color!.toLowerCase()
+        )
+      ).toBe(1)
+    })
   })
 
   test.describe("When a player switches teams", () => {
@@ -326,6 +385,8 @@ test.describe("Lobby integration", () => {
     let playerId: string
     let firstTeamId: string
     let secondTeamId: string
+    let redis: ReturnType<typeof createTrackedRedisClient>
+    let firstTeam: Record<string, string>
 
     test.beforeEach(async ({ playwright }) => {
       const fixture = await gameSessionCreate(playwright)
@@ -333,13 +394,10 @@ test.describe("Lobby integration", () => {
       roomSession = track(fixture.session)
       ;[playerSession] = await createPlayerSessions(playwright, roomSession, 1)
       firstTeamId = (await teamCreate(roomSession, gameId)).teamId
+      secondTeamId = (await teamCreate(roomSession, gameId)).teamId
+      redis = createTrackedRedisClient()
+      firstTeam = await redis.hgetall(redisKeys.team(gameId, firstTeamId))
       playerId = (await playerClaim(playerSession!, gameId, "Alice")).playerId
-      const secondTeam = await playerSession!.post(
-        `/api/v1/games/${gameId}/teams`,
-        { data: { name: "Team Two", color: "#123456" } }
-      )
-      expect(secondTeam.status()).toBe(201)
-      secondTeamId = (await secondTeam.json()).teamId
       expect(
         (
           await playerSession!.post(teamPlayersPath(gameId, firstTeamId))
@@ -348,39 +406,201 @@ test.describe("Lobby integration", () => {
       expect((await playerSession!.post(readyPath(gameId))).status()).toBe(200)
     })
 
-    test("moves the player and resets readiness", async () => {
+    test.describe("when the player switches from their only member team", () => {
+      let revisionBeforeSwitch: number
+      let assignmentStatus: number
+      let assignmentBody: unknown
+      let state: Awaited<ReturnType<typeof gameRead>>
+
+      test.beforeEach(async () => {
+        revisionBeforeSwitch = (await gameRead(roomSession, gameId)).revision
+        const assignment = await playerSession!.post(
+          teamPlayersPath(gameId, secondTeamId)
+        )
+        assignmentStatus = assignment.status()
+        assignmentBody = await assignment.json()
+        state = await gameRead(roomSession, gameId)
+      })
+
+      test("assigns the player to the destination and resets readiness", () => {
+        expect(assignmentStatus).toBe(200)
+        expect(assignmentBody).toMatchObject({
+          playerId,
+          teamId: secondTeamId,
+          ready: false,
+        })
+        expect(state.revision).toBe(revisionBeforeSwitch + 1)
+        expect(
+          state.teams.find(
+            ({ teamId }: { teamId: string }) => teamId === secondTeamId
+          )?.players
+        ).toEqual([expect.objectContaining({ playerId, ready: false })])
+      })
+
+      test("deletes the empty old team and releases its reservations", async () => {
+        expect(assignmentStatus).toBe(200)
+        expect(
+          state.teams.find(
+            ({ teamId }: { teamId: string }) => teamId === firstTeamId
+          )
+        ).toBeUndefined()
+        expect(await redis.exists(redisKeys.team(gameId, firstTeamId))).toBe(0)
+        expect(
+          await redis.exists(redisKeys.teamPlayers(gameId, firstTeamId))
+        ).toBe(0)
+        expect(
+          await redis.sismember(redisKeys.teams(gameId), firstTeamId)
+        ).toBe(0)
+        expect(
+          await redis.sismember(
+            redisKeys.teamNames(gameId),
+            firstTeam.normalized_name!
+          )
+        ).toBe(0)
+        expect(
+          await redis.sismember(
+            redisKeys.teamColors(gameId),
+            firstTeam.color!.toLowerCase()
+          )
+        ).toBe(0)
+      })
+    })
+
+    test.describe("when the old team has a legacy Unicode name", () => {
+      let responseStatus: number
+      let state: Awaited<ReturnType<typeof gameRead>>
+
+      test.beforeEach(async () => {
+        await redis.hset(
+          redisKeys.team(gameId, firstTeamId),
+          "name",
+          "NORTH\u00a0STAR"
+        )
+        await redis.hdel(redisKeys.team(gameId, firstTeamId), "normalized_name")
+        await redis.srem(
+          redisKeys.teamNames(gameId),
+          firstTeam.normalized_name!
+        )
+        await redis.sadd(redisKeys.teamNames(gameId), "north star")
+
+        const response = await playerSession!.post(
+          teamPlayersPath(gameId, secondTeamId)
+        )
+        responseStatus = response.status()
+        state = await gameRead(roomSession, gameId)
+      })
+
+      test("deletes the team and releases its canonical reservations", async () => {
+        expect(responseStatus).toBe(200)
+        expect(
+          state.teams.find(
+            ({ teamId }: { teamId: string }) => teamId === firstTeamId
+          )
+        ).toBeUndefined()
+        expect(await redis.exists(redisKeys.team(gameId, firstTeamId))).toBe(0)
+        expect(
+          await redis.exists(redisKeys.teamPlayers(gameId, firstTeamId))
+        ).toBe(0)
+        expect(
+          await redis.sismember(redisKeys.teams(gameId), firstTeamId)
+        ).toBe(0)
+        expect(
+          await redis.sismember(redisKeys.teamNames(gameId), "north star")
+        ).toBe(0)
+        expect(
+          await redis.sismember(
+            redisKeys.teamColors(gameId),
+            firstTeam.color!.toLowerCase()
+          )
+        ).toBe(0)
+      })
+    })
+
+    test("preserves the old team when another member remains", async ({
+      playwright,
+    }) => {
+      const remainingPlayerSession = (
+        await createPlayerSessions(playwright, roomSession, 1)
+      )[0]!
+      const remainingPlayerId = (
+        await playerClaim(remainingPlayerSession, gameId, "Bob")
+      ).playerId
+      expect(
+        (
+          await remainingPlayerSession.post(
+            teamPlayersPath(gameId, firstTeamId)
+          )
+        ).status()
+      ).toBe(200)
       const revisionBeforeSwitch = (await gameRead(roomSession, gameId))
         .revision
 
-      const assignment = await playerSession!.post(
+      const response = await playerSession!.post(
         teamPlayersPath(gameId, secondTeamId)
       )
 
-      expect(assignment.status()).toBe(200)
-      expect(await assignment.json()).toMatchObject({
-        playerId,
-        teamId: secondTeamId,
-        ready: false,
-      })
+      expect(response.status()).toBe(200)
       const state = await gameRead(roomSession, gameId)
       expect(state.revision).toBe(revisionBeforeSwitch + 1)
       expect(
         state.teams.find(
           ({ teamId }: { teamId: string }) => teamId === firstTeamId
         )?.players
-      ).toEqual([])
+      ).toEqual([expect.objectContaining({ playerId: remainingPlayerId })])
+      expect(await redis.exists(redisKeys.team(gameId, firstTeamId))).toBe(1)
+      expect(await redis.sismember(redisKeys.teams(gameId), firstTeamId)).toBe(
+        1
+      )
       expect(
-        state.teams.find(
-          ({ teamId }: { teamId: string }) => teamId === secondTeamId
-        )?.players
-      ).toEqual([expect.objectContaining({ playerId, ready: false })])
+        await redis.sismember(
+          redisKeys.teamNames(gameId),
+          firstTeam.normalized_name!
+        )
+      ).toBe(1)
+      expect(
+        await redis.sismember(
+          redisKeys.teamColors(gameId),
+          firstTeam.color!.toLowerCase()
+        )
+      ).toBe(1)
+    })
+  })
+
+  test.describe("Idempotent team assignment", () => {
+    let gameId: string
+    let session: APIRequestContext
+    let teamId: string
+
+    test.beforeEach(async ({ playwright }) => {
+      const fixture = await gameSessionCreate(playwright)
+      gameId = fixture.gameId
+      session = track(fixture.session)
+      teamId = (await teamCreate(session, gameId)).teamId
+      expect((await playerClaim(session, gameId)).playerId).toBeTruthy()
+      expect(
+        (await session.post(teamPlayersPath(gameId, teamId))).status()
+      ).toBe(200)
+    })
+
+    test("does not mutate or publish when the player joins the same team again", async () => {
+      const before = await gameRead(session, gameId)
+      const subscriber = await createTrackedSubscriber(gameId)
+
+      const response = await session.post(teamPlayersPath(gameId, teamId))
+
+      expect(response.status()).toBe(200)
+      expect(await response.json()).toMatchObject({ teamId })
+      expect(await gameRead(session, gameId)).toEqual(before)
+      expect(await subscriber.hasMessageAfterPing()).toBe(false)
     })
   })
 
   test.describe("When an unassigned player uses team-only operations", () => {
     let gameId: string
     let session: APIRequestContext
+    let redis: ReturnType<typeof createTrackedRedisClient>
     let otherTeamId: string
+    let otherTeam: Record<string, string>
     let revisionBeforeOperations: number
 
     test.beforeEach(async ({ playwright }) => {
@@ -388,6 +608,8 @@ test.describe("Lobby integration", () => {
       gameId = fixture.gameId
       session = track(fixture.session)
       otherTeamId = (await teamCreate(session, gameId)).teamId
+      redis = createTrackedRedisClient()
+      otherTeam = await redis.hgetall(redisKeys.team(gameId, otherTeamId))
       const claim = await session.post(playerPath(gameId), {
         data: TEST_FIXTURES.player,
       })
@@ -407,7 +629,7 @@ test.describe("Lobby integration", () => {
       )
     })
 
-    test("cannot leave a team they do not belong to", async () => {
+    test("does not delete another team's empty team on a no-op leave", async () => {
       const response = await session.delete(
         teamPlayersPath(gameId, otherTeamId)
       )
@@ -417,7 +639,24 @@ test.describe("Lobby integration", () => {
       expect(await gameRead(session, gameId)).toMatchObject({
         revision: revisionBeforeOperations,
         unassignedPlayers: [{ name: TEST_FIXTURES.player.name }],
+        teams: [{ teamId: otherTeamId, players: [] }],
       })
+      expect(await redis.exists(redisKeys.team(gameId, otherTeamId))).toBe(1)
+      expect(await redis.sismember(redisKeys.teams(gameId), otherTeamId)).toBe(
+        1
+      )
+      expect(
+        await redis.sismember(
+          redisKeys.teamNames(gameId),
+          otherTeam.normalized_name!
+        )
+      ).toBe(1)
+      expect(
+        await redis.sismember(
+          redisKeys.teamColors(gameId),
+          otherTeam.color!.toLowerCase()
+        )
+      ).toBe(1)
     })
   })
 
@@ -452,7 +691,7 @@ test.describe("Lobby integration", () => {
       })
       const state = await gameRead(session, gameId)
       expect(state.revision).toBe(revisionBeforeLeave + 1)
-      expect(state.teams).toMatchObject([{ teamId, players: [] }])
+      expect(state.teams).toEqual([])
       expect(state.unassignedPlayers).toEqual([
         {
           playerId,
@@ -1117,6 +1356,7 @@ test.describe("Lobby integration", () => {
         await createPlayerApiContext(playwright, roomSession)
       )
       existingTeamId = (await teamCreate(roomSession, gameId)).teamId
+      destinationTeamId = (await teamCreate(roomSession, gameId)).teamId
       const [anotherSession, thirdSession, fourthSession] =
         await createPlayerSessions(playwright, roomSession, 3)
       await claimPlayers(
@@ -1124,12 +1364,6 @@ test.describe("Lobby integration", () => {
         gameId,
         ["Alice", "Bob", "Cara", "Dan"]
       )
-      const destinationResponse = await playerSession.post(
-        `/api/v1/games/${gameId}/teams`,
-        { data: { name: "Team Two", color: "#123456" } }
-      )
-      expect(destinationResponse.status()).toBe(201)
-      destinationTeamId = (await destinationResponse.json()).teamId
       await playerSession.post(teamPlayersPath(gameId, existingTeamId))
       await anotherSession!.post(teamPlayersPath(gameId, existingTeamId))
       await thirdSession!.post(teamPlayersPath(gameId, destinationTeamId))

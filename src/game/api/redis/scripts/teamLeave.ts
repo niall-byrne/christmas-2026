@@ -11,6 +11,8 @@ export const teamLeaveScript = `
   local teamPlayersKey = KEYS[3]
   local playerKey = KEYS[4]
   local teamsKey = KEYS[5]
+  local teamNamesKey = KEYS[6]
+  local teamColorsKey = KEYS[7]
 
   if redis.call("EXISTS", gameKey) == 0 then
     return { "${ApiErrorCode.GAME_NOT_FOUND}" }
@@ -29,6 +31,8 @@ export const teamLeaveScript = `
     or not keyHasType(teamPlayersKey, "set")
     or not keyHasType(playerKey, "hash")
     or not keyHasType(teamsKey, "set")
+    or not keyHasType(teamNamesKey, "set")
+    or not keyHasType(teamColorsKey, "set")
     or not revisionCanIncrement(gameKey) then
     return invalidGameState()
   end
@@ -58,9 +62,30 @@ export const teamLeaveScript = `
     return invalidGameState()
   end
 
+  local deleteTeam = redis.call("SCARD", teamPlayersKey) == 1
+  local normalizedTeamName = nil
+  local teamColor = nil
+  if deleteTeam then
+    local teamName = redis.call("HGET", teamKey, "name")
+    teamColor = redis.call("HGET", teamKey, "color")
+    normalizedTeamName = redis.call("HGET", teamKey, "normalized_name")
+      or ARGV[3]
+    if not teamName or not teamColor or normalizedTeamName == ""
+      or redis.call("SISMEMBER", teamNamesKey, normalizedTeamName) ~= 1
+      or redis.call("SISMEMBER", teamColorsKey, string.lower(teamColor)) ~= 1 then
+      return invalidGameState()
+    end
+  end
+
   redis.call("SREM", teamPlayersKey, playerId)
   redis.call("HDEL", playerKey, "team_id")
   redis.call("HSET", playerKey, "ready", "0")
+  if deleteTeam then
+    redis.call("SREM", teamsKey, ARGV[2])
+    redis.call("SREM", teamNamesKey, normalizedTeamName)
+    redis.call("SREM", teamColorsKey, string.lower(teamColor))
+    redis.call("DEL", teamKey, teamPlayersKey)
+  end
   redis.call("HINCRBY", gameKey, "revision", 1)
   return { "${GAME_SCRIPT_RESULT.SUCCESS}", playerName or "", "", "0" }
 `

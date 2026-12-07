@@ -12,6 +12,8 @@ export const teamAssignmentScript = `
   local playerKey = KEYS[4]
   local gamePlayersKey = KEYS[5]
   local teamsKey = KEYS[6]
+  local teamNamesKey = KEYS[7]
+  local teamColorsKey = KEYS[8]
 
   if redis.call("EXISTS", gameKey) == 0 then
     return { "${ApiErrorCode.GAME_NOT_FOUND}" }
@@ -31,6 +33,8 @@ export const teamAssignmentScript = `
     or not keyHasType(playerKey, "hash")
     or not keyHasType(gamePlayersKey, "set")
     or not keyHasType(teamsKey, "set")
+    or not keyHasType(teamNamesKey, "set")
+    or not keyHasType(teamColorsKey, "set")
     or not revisionCanIncrement(gameKey) then
     return invalidGameState()
   end
@@ -44,6 +48,8 @@ export const teamAssignmentScript = `
   end
 
   local playerId = ARGV[1]
+  local expectedCurrentTeamId = ARGV[3]
+  local expectedCurrentTeamNormalizedName = ARGV[4]
   if redis.call("SISMEMBER", teamsKey, ARGV[2]) ~= 1 then
     return { "${ApiErrorCode.TEAM_NOT_FOUND}" }
   end
@@ -100,8 +106,42 @@ export const teamAssignmentScript = `
     return invalidGameState()
   end
 
+  local oldTeamKey = nil
+  local oldTeamPlayersKey = nil
+  local deleteOldTeam = false
+  local oldTeamNormalizedName = nil
+  local oldTeamColor = nil
   if currentTeamId then
-    redis.call("SREM", KEYS[1] .. ":team:" .. currentTeamId .. ":players", playerId)
+    oldTeamKey = KEYS[1] .. ":team:" .. currentTeamId
+    oldTeamPlayersKey = oldTeamKey .. ":players"
+    deleteOldTeam = redis.call("SCARD", oldTeamPlayersKey) == 1
+    if deleteOldTeam then
+      local oldTeamName = redis.call("HGET", oldTeamKey, "name")
+      oldTeamColor = redis.call("HGET", oldTeamKey, "color")
+      oldTeamNormalizedName = redis.call("HGET", oldTeamKey, "normalized_name")
+      if not oldTeamNormalizedName then
+        if currentTeamId ~= expectedCurrentTeamId
+          or expectedCurrentTeamNormalizedName == "" then
+          return invalidGameState()
+        end
+        oldTeamNormalizedName = expectedCurrentTeamNormalizedName
+      end
+      if not oldTeamName or not oldTeamColor
+        or redis.call("SISMEMBER", teamNamesKey, oldTeamNormalizedName) ~= 1
+        or redis.call("SISMEMBER", teamColorsKey, string.lower(oldTeamColor)) ~= 1 then
+        return invalidGameState()
+      end
+    end
+  end
+
+  if currentTeamId then
+    redis.call("SREM", oldTeamPlayersKey, playerId)
+    if deleteOldTeam then
+      redis.call("SREM", teamsKey, currentTeamId)
+      redis.call("SREM", teamNamesKey, oldTeamNormalizedName)
+      redis.call("SREM", teamColorsKey, string.lower(oldTeamColor))
+      redis.call("DEL", oldTeamKey, oldTeamPlayersKey)
+    end
   end
 
   redis.call("SADD", teamPlayersKey, playerId)

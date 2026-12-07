@@ -11,6 +11,7 @@ import { executeGameScript } from "@/game/api/redis/scripts/execute"
 import { RedisClient } from "@/redis/api/client"
 import { GameStatePublishService } from "@/game/api/services/gameStatePublish"
 import { PlayerStateResultService } from "@/game/api/services/playerStateResult"
+import { teamNormalizedName } from "@/game/api/redis/lookups/teams"
 
 export interface TeamLeaveInput {
   gameId: string
@@ -33,7 +34,7 @@ export class TeamLeaveService implements GameApiService<
   constructor(
     private readonly client: Pick<
       GameApiRedisClient,
-      "eval"
+      "eval" | "hget"
     > = RedisClient.getClient(),
     private readonly publishState = new GameStatePublishService()
   ) {}
@@ -44,6 +45,9 @@ export class TeamLeaveService implements GameApiService<
     player,
     logger,
   }: TeamLeaveInput): Promise<TeamLeaveOutput> {
+    const teamKey = redisKeys.team(gameId, teamId)
+    const teamName = await teamNormalizedName(this.client, teamKey)
+
     const result = await executeGameScript(
       this.client,
       teamLeaveScript,
@@ -53,8 +57,10 @@ export class TeamLeaveService implements GameApiService<
         redisKeys.teamPlayers(gameId, teamId),
         redisKeys.gamePlayer(gameId, player.playerId),
         redisKeys.teams(gameId),
+        redisKeys.teamNames(gameId),
+        redisKeys.teamColors(gameId),
       ],
-      [player.playerId, teamId]
+      [player.playerId, teamId, teamName]
     )
     await this.publishState.execute({ gameId, logger, result })
 

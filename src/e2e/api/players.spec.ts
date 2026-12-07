@@ -631,6 +631,8 @@ test.describe("Player API endpoints", () => {
       let destinationPlayerId: string
       let playerBefore: Record<string, string>
       let revisionBefore: string | null
+      let currentTeamColor: string
+      let currentTeamNormalizedName: string
 
       test.beforeEach(async ({ playwright }) => {
         const fixture = await gameSessionCreate(playwright)
@@ -655,6 +657,14 @@ test.describe("Player API endpoints", () => {
         playerBefore = await redis.hgetall(
           redisKeys.gamePlayer(gameId, playerId)
         )
+        currentTeamColor = (await redis.hget(
+          redisKeys.team(gameId, currentTeamId),
+          "color"
+        ))!
+        currentTeamNormalizedName = (await redis.hget(
+          redisKeys.team(gameId, currentTeamId),
+          "normalized_name"
+        ))!
         revisionBefore = await redis.hget(redisKeys.game(gameId), "revision")
       })
 
@@ -709,12 +719,41 @@ test.describe("Player API endpoints", () => {
           TEST_FIXTURES.redis.wrongTypeValue
         )
       })
+
+      test("rejects switching when the current team's color reservation is missing", async () => {
+        await redis.srem(
+          redisKeys.teamColors(gameId),
+          currentTeamColor.toLowerCase()
+        )
+
+        await expectSwitchRejectedWithoutMutation()
+
+        expect(await redis.exists(redisKeys.team(gameId, currentTeamId))).toBe(
+          1
+        )
+        expect(
+          await redis.sismember(redisKeys.teams(gameId), currentTeamId)
+        ).toBe(1)
+        expect(
+          await redis.sismember(
+            redisKeys.teamNames(gameId),
+            currentTeamNormalizedName
+          )
+        ).toBe(1)
+        expect(
+          await redis.sismember(
+            redisKeys.teamColors(gameId),
+            currentTeamColor.toLowerCase()
+          )
+        ).toBe(0)
+      })
     })
   })
 
   test.describe("DELETE /api/v1/games/:gameId/teams/:teamId/players", () => {
     test.describe("when a claimed player leaves a team", () => {
       let session: APIRequestContext | undefined
+      let redis: ReturnType<typeof createTestRedisClient>
       let gameId: string
       let teamId: string
       let scenario: {
@@ -722,31 +761,314 @@ test.describe("Player API endpoints", () => {
         responseBody: unknown
         gameState: unknown
       }
+      let team: Record<string, string>
+      let playerId: string
+      let revisionBeforeLeave: number
 
       test.beforeEach(async ({ playwright }) => {
         const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
         teamId = (await teamCreate(session, gameId)).teamId
-        await playerClaim(session, gameId, TEST_FIXTURES.player.name)
+        redis = createTestRedisClient()
+        team = await redis.hgetall(redisKeys.team(gameId, teamId))
+        playerId = (
+          await playerClaim(session, gameId, TEST_FIXTURES.player.name)
+        ).playerId
         await session.post(teamPlayersPath(gameId, teamId))
+        revisionBeforeLeave = (await gameRead(session, gameId)).revision
         const response = await session.delete(teamPlayersPath(gameId, teamId))
         scenario = await captureGameMutation(session, gameId, response)
       })
 
       test.afterEach(async () => {
+        await redis.quit()
         await session?.dispose()
       })
 
-      test("returns the player to the unassigned list", () => {
+      test("returns the player to the unassigned roster", () => {
         expect(scenario.responseStatus).toBe(200)
-        expect(scenario.responseBody).toMatchObject({ teamId: null })
+        expect(scenario.responseBody).toMatchObject({
+          playerId,
+          teamId: null,
+          ready: false,
+        })
         expect(scenario.gameState).toMatchObject({
           unassignedPlayers: [
-            { name: TEST_FIXTURES.player.name, ready: false },
+            { playerId, name: TEST_FIXTURES.player.name, ready: false },
           ],
-          teams: [{ teamId, players: [] }],
         })
+        expect(scenario.gameState).toMatchObject({
+          revision: revisionBeforeLeave + 1,
+        })
+      })
+
+      test("deletes the empty team and releases its reservations", async () => {
+        expect(scenario.responseStatus).toBe(200)
+        expect(scenario.gameState).toMatchObject({ teams: [] })
+        expect(await redis.exists(redisKeys.team(gameId, teamId))).toBe(0)
+        expect(await redis.exists(redisKeys.teamPlayers(gameId, teamId))).toBe(
+          0
+        )
+        expect(await redis.sismember(redisKeys.teams(gameId), teamId)).toBe(0)
+        expect(
+          await redis.sismember(
+            redisKeys.teamNames(gameId),
+            team.normalized_name!
+          )
+        ).toBe(0)
+        expect(
+          await redis.sismember(
+            redisKeys.teamColors(gameId),
+            team.color!.toLowerCase()
+          )
+        ).toBe(0)
+      })
+
+      test("preserves the player's claim after leaving", async () => {
+        const player = await redis.hgetall(
+          redisKeys.gamePlayer(gameId, playerId)
+        )
+        expect(player).toMatchObject({
+          name: TEST_FIXTURES.player.name,
+          ready: "0",
+        })
+        expect(player).not.toHaveProperty("team_id")
+        expect(await redis.sismember(redisKeys.players(gameId), playerId)).toBe(
+          1
+        )
+        expect(
+          await redis.sismember(
+            redisKeys.playerNames(gameId),
+            player.normalized_name!
+          )
+        ).toBe(1)
+      })
+    })
+
+    test.describe("when the team name reservation is missing", () => {
+      let session: APIRequestContext | undefined
+      let redis: ReturnType<typeof createTestRedisClient>
+      let gameId: string
+      let teamId: string
+      let playerId: string
+      let teamBefore: Record<string, string>
+      let playerBefore: Record<string, string>
+      let revisionBefore: string | null
+      let scenario: { status: number; body: unknown }
+
+      test.beforeEach(async ({ playwright }) => {
+        const fixture = await gameSessionCreate(playwright)
+        gameId = fixture.gameId
+        session = fixture.session
+        teamId = (await teamCreate(session, gameId)).teamId
+        playerId = (
+          await playerClaim(session, gameId, TEST_FIXTURES.player.name)
+        ).playerId
+        redis = createTestRedisClient()
+        await session.post(teamPlayersPath(gameId, teamId))
+        teamBefore = await redis.hgetall(redisKeys.team(gameId, teamId))
+        playerBefore = await redis.hgetall(
+          redisKeys.gamePlayer(gameId, playerId)
+        )
+        revisionBefore = await redis.hget(redisKeys.game(gameId), "revision")
+        await redis.srem(
+          redisKeys.teamNames(gameId),
+          teamBefore.normalized_name!
+        )
+        scenario = await captureResponse(
+          await session.delete(teamPlayersPath(gameId, teamId))
+        )
+      })
+
+      test.afterEach(async () => {
+        await redis.quit()
+        await session?.dispose()
+      })
+
+      test("rejects leaving without partially deleting the solo team", async () => {
+        expect(scenario.status).toBe(500)
+        expect(scenario.body).toMatchObject({
+          error: ApiErrorCode.INTERNAL_SERVER_ERROR,
+        })
+        expect(
+          await redis.hgetall(redisKeys.gamePlayer(gameId, playerId))
+        ).toEqual(playerBefore)
+        expect(await redis.hgetall(redisKeys.team(gameId, teamId))).toEqual(
+          teamBefore
+        )
+        expect(
+          await redis.smembers(redisKeys.teamPlayers(gameId, teamId))
+        ).toEqual([playerId])
+        expect(await redis.sismember(redisKeys.teams(gameId), teamId)).toBe(1)
+        expect(
+          await redis.sismember(
+            redisKeys.teamNames(gameId),
+            teamBefore.normalized_name!
+          )
+        ).toBe(0)
+        expect(
+          await redis.sismember(
+            redisKeys.teamColors(gameId),
+            teamBefore.color!.toLowerCase()
+          )
+        ).toBe(1)
+        expect(await redis.hget(redisKeys.game(gameId), "revision")).toBe(
+          revisionBefore
+        )
+      })
+    })
+
+    test.describe("when another team member remains", () => {
+      let session: APIRequestContext | undefined
+      let remainingSession: APIRequestContext | undefined
+      let redis: ReturnType<typeof createTestRedisClient>
+      let gameId: string
+      let teamId: string
+      let playerId: string
+      let remainingPlayerId: string
+      let team: Record<string, string>
+      let revisionBeforeLeave: number
+
+      test.beforeEach(async ({ playwright }) => {
+        const fixture = await gameSessionCreate(playwright)
+        gameId = fixture.gameId
+        session = fixture.session
+        remainingSession = await createPlayerApiContext(playwright, session)
+        teamId = (await teamCreate(session, gameId)).teamId
+        redis = createTestRedisClient()
+        team = await redis.hgetall(redisKeys.team(gameId, teamId))
+        playerId = (
+          await playerClaim(session, gameId, TEST_FIXTURES.player.name)
+        ).playerId
+        remainingPlayerId = (await playerClaim(remainingSession, gameId, "Bob"))
+          .playerId
+        expect(
+          (await session.post(teamPlayersPath(gameId, teamId))).status()
+        ).toBe(200)
+        expect(
+          (
+            await remainingSession.post(teamPlayersPath(gameId, teamId))
+          ).status()
+        ).toBe(200)
+        revisionBeforeLeave = (await gameRead(session, gameId)).revision
+      })
+
+      test.afterEach(async () => {
+        await redis.quit()
+        await remainingSession?.dispose()
+        await session?.dispose()
+      })
+
+      test("keeps the team and its name and color reservations", async () => {
+        const response = await session!.delete(teamPlayersPath(gameId, teamId))
+
+        expect(response.status()).toBe(200)
+        expect(await response.json()).toMatchObject({
+          playerId,
+          teamId: null,
+          ready: false,
+        })
+        const state = await gameRead(session!, gameId)
+        expect(state.revision).toBe(revisionBeforeLeave + 1)
+        expect(state.teams).toMatchObject([
+          {
+            teamId,
+            players: [{ playerId: remainingPlayerId }],
+          },
+        ])
+        expect(await redis.exists(redisKeys.team(gameId, teamId))).toBe(1)
+        expect(await redis.sismember(redisKeys.teams(gameId), teamId)).toBe(1)
+        expect(
+          await redis.sismember(
+            redisKeys.teamNames(gameId),
+            team.normalized_name!
+          )
+        ).toBe(1)
+        expect(
+          await redis.sismember(
+            redisKeys.teamColors(gameId),
+            team.color!.toLowerCase()
+          )
+        ).toBe(1)
+      })
+    })
+
+    test.describe("when a solo team has a legacy Unicode name", () => {
+      let session: APIRequestContext | undefined
+      let redis: ReturnType<typeof createTestRedisClient>
+      let gameId: string
+      let teamId: string
+      let playerId: string
+      let teamColor: string
+      let responseStatus: number
+
+      test.beforeEach(async ({ playwright }) => {
+        const fixture = await gameSessionCreate(playwright)
+        gameId = fixture.gameId
+        session = fixture.session
+        teamId = (await teamCreate(session, gameId)).teamId
+        redis = createTestRedisClient()
+        playerId = (
+          await playerClaim(session, gameId, TEST_FIXTURES.player.name)
+        ).playerId
+        expect(
+          (await session.post(teamPlayersPath(gameId, teamId))).status()
+        ).toBe(200)
+
+        const teamKey = redisKeys.team(gameId, teamId)
+        const oldNormalizedName = await redis.hget(teamKey, "normalized_name")
+        teamColor = (await redis.hget(teamKey, "color"))!
+        await redis.hset(teamKey, "name", "NORTH\u00a0STAR")
+        await redis.hdel(teamKey, "normalized_name")
+        await redis.srem(redisKeys.teamNames(gameId), oldNormalizedName!)
+        await redis.sadd(redisKeys.teamNames(gameId), "north star")
+
+        const response = await session.delete(teamPlayersPath(gameId, teamId))
+        responseStatus = response.status()
+      })
+
+      test.afterEach(async () => {
+        await redis.quit()
+        await session?.dispose()
+      })
+
+      test("deletes the team and releases the canonical name reservation", async () => {
+        expect(responseStatus).toBe(200)
+        expect(await redis.exists(redisKeys.team(gameId, teamId))).toBe(0)
+        expect(await redis.exists(redisKeys.teamPlayers(gameId, teamId))).toBe(
+          0
+        )
+        expect(await redis.sismember(redisKeys.teams(gameId), teamId)).toBe(0)
+        expect(
+          await redis.sismember(redisKeys.teamNames(gameId), "north star")
+        ).toBe(0)
+        expect(
+          await redis.sismember(
+            redisKeys.teamColors(gameId),
+            teamColor.toLowerCase()
+          )
+        ).toBe(0)
+      })
+
+      test("preserves the player's claim after legacy team cleanup", async () => {
+        const player = await redis.hgetall(
+          redisKeys.gamePlayer(gameId, playerId)
+        )
+        expect(player).toMatchObject({
+          name: TEST_FIXTURES.player.name,
+          ready: "0",
+        })
+        expect(player).not.toHaveProperty("team_id")
+        expect(await redis.sismember(redisKeys.players(gameId), playerId)).toBe(
+          1
+        )
+        expect(
+          await redis.sismember(
+            redisKeys.playerNames(gameId),
+            player.normalized_name!
+          )
+        ).toBe(1)
       })
     })
 

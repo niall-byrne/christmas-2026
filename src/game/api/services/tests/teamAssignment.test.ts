@@ -29,7 +29,7 @@ describe("TeamAssignmentService", () => {
   describe("when the player is assigned to a team", () => {
     beforeEach(async () => {
       const service = new TeamAssignmentService(
-        { eval: vi.fn() },
+        { eval: vi.fn(), hget: vi.fn().mockResolvedValue(null) },
         {
           execute: publishExecute,
         }
@@ -65,7 +65,7 @@ describe("TeamAssignmentService", () => {
         "0",
       ])
       result = await new TeamAssignmentService(
-        { eval: vi.fn() },
+        { eval: vi.fn(), hget: vi.fn().mockResolvedValue(null) },
         {
           execute: publishExecute,
         }
@@ -86,7 +86,7 @@ describe("TeamAssignmentService", () => {
     beforeEach(async () => {
       vi.mocked(executeGameScript).mockResolvedValue(["Alice", "ready"])
       error = await new TeamAssignmentService(
-        { eval: vi.fn() },
+        { eval: vi.fn(), hget: vi.fn().mockResolvedValue(null) },
         {
           execute: publishExecute,
         }
