@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
+import { teamCreateScript } from "@/game/api/redis/scripts/teamCreate"
+import { redisKeys } from "@/game/api/redis/redisKeys"
 import { gameIds } from "@/game/api/services/ids"
 import { TeamCreateService } from "@/game/api/services/teamCreate"
 
@@ -55,8 +57,20 @@ describe("TeamCreateService", () => {
       })
       expect(executeGameScript).toHaveBeenCalledWith(
         expect.anything(),
-        expect.any(String),
-        expect.any(Array),
+        teamCreateScript,
+        [
+          redisKeys.game(TEST_FIXTURES.gameId),
+          redisKeys.teams(TEST_FIXTURES.gameId),
+          redisKeys.teamNames(TEST_FIXTURES.gameId),
+          redisKeys.teamColors(TEST_FIXTURES.gameId),
+          redisKeys.team(TEST_FIXTURES.gameId, TEST_FIXTURES.teamId),
+          redisKeys.players(TEST_FIXTURES.gameId),
+          redisKeys.gamePlayer(
+            TEST_FIXTURES.gameId,
+            TEST_FIXTURES.player.playerId
+          ),
+          redisKeys.teamPlayers(TEST_FIXTURES.gameId, TEST_FIXTURES.teamId),
+        ],
         [
           "winter team",
           "#aabbcc",
@@ -126,8 +140,20 @@ describe("TeamCreateService", () => {
     it("passes the JavaScript-normalized old team name to the script", () => {
       expect(executeGameScript).toHaveBeenCalledWith(
         expect.anything(),
-        expect.any(String),
-        expect.any(Array),
+        teamCreateScript,
+        [
+          redisKeys.game(TEST_FIXTURES.gameId),
+          redisKeys.teams(TEST_FIXTURES.gameId),
+          redisKeys.teamNames(TEST_FIXTURES.gameId),
+          redisKeys.teamColors(TEST_FIXTURES.gameId),
+          redisKeys.team(TEST_FIXTURES.gameId, TEST_FIXTURES.teamId),
+          redisKeys.players(TEST_FIXTURES.gameId),
+          redisKeys.gamePlayer(
+            TEST_FIXTURES.gameId,
+            TEST_FIXTURES.player.playerId
+          ),
+          redisKeys.teamPlayers(TEST_FIXTURES.gameId, TEST_FIXTURES.teamId),
+        ],
         [
           "winter team",
           "#aabbcc",

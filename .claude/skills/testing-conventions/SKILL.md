@@ -24,7 +24,13 @@ description: Project conventions for writing and running Vitest unit/component t
 - Stub browser globals like `EventSource` via `vi.stubGlobal` and wrap simulated SSE messages in React's `act()`.
 - Reset mocked instances, `globalThis` singletons, environment stubs (`vi.unstubAllEnvs()`), and spies (`vi.restoreAllMocks()`) plus Testing Library's `cleanup()` in `afterEach`.
 
-## 4. Universal Testing Standards (Zero-Slop Principle)
+## 4. Assert Behavior, Not Just Calls
+
+- Call counts prove invocation, not correctness. Assert the relevant result or side effect too.
+- For service dispatch, check the exact script/command, keys, and fixture-derived arguments; assert complete parsed payloads. Avoid permissive matchers for behavior-defining values.
+- Use call counts when count is the behavior. Verify barrel exports against source bindings and validate constrained E2E values against their schemas.
+
+## 5. Universal Testing Standards (Zero-Slop Principle)
 
 - **Centralized Fixtures:** Define a `TEST_FIXTURES` constant object at the top of root `describe` blocks for shared test inputs and expected values.
 - **One behavior per test:** Keep each `it`/`test` focused on one behavior and its result. Do not combine independent rejection cases into one test or use conjunctions to bundle separate behaviors in a test title. Split those cases into separate tests, grouped by the relevant scenario.
@@ -37,12 +43,12 @@ description: Project conventions for writing and running Vitest unit/component t
 - **Use `beforeEach` for shared Arrange and Act:** When tests share a scenario, use `beforeEach` to initialize the state and perform the action under test; keep each test focused on its assertions. If the action differs by test, perform it in that test. Use `afterEach` for resource cleanup. Avoid `try`/`finally` solely to dispose test resources, and do not add hooks for trivial one-off setup.
 - **Global Teardown:** Place global DOM, timer, singleton, and storage cleanups (`localStorage.clear()`, `document.documentElement.classList.remove(...)`, `globalThis.redisClient = undefined`, `vi.restoreAllMocks()`) in root-level `afterEach` hooks to prevent side-effect leakage across any test suite.
 
-## 5. Playwright Rules
+## 6. Playwright Rules
 
 - Keep `playwright.config.ts` `webServer.command` set to `npm run dev:next` so Playwright never triggers `npm run dev` container traps.
 - Use web-first auto-retrying assertions (`await expect(locator).toBeVisible()`) instead of `page.waitForTimeout()`.
 
-## 6. Workflow
+## 7. Workflow
 
 1. Inspect `git status` and `git diff` for new or modified code.
 2. Write or update Vitest tests in `<module>/tests/*.test.ts(x)` and Playwright tests under `src/e2e/`, covering valid behavior, edge cases, and error states following the Zero-Slop Principle.

@@ -5,6 +5,8 @@ import { ApiErrorCode } from "@/contracts/game/api/data"
 import { Authorization } from "@/game/api/auth"
 import { AuthorizationError } from "@/game/api/error/auth"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
+import { playerClaimScript } from "@/game/api/redis/scripts/playerClaim"
+import { redisKeys } from "@/game/api/redis/redisKeys"
 import { PlayerClaimService } from "@/game/api/services/playerClaim"
 import { gameIds } from "@/game/api/services/ids"
 
@@ -135,7 +137,18 @@ describe("PlayerClaimService", () => {
           teamId: null,
         },
       })
-      expect(executeGameScript).toHaveBeenCalledOnce()
+      expect(executeGameScript).toHaveBeenCalledWith(
+        expect.anything(),
+        playerClaimScript,
+        [
+          redisKeys.game(TEST_FIXTURES.gameId),
+          redisKeys.cards(TEST_FIXTURES.gameId),
+          redisKeys.playerNames(TEST_FIXTURES.gameId),
+          redisKeys.players(TEST_FIXTURES.gameId),
+          redisKeys.gamePlayer(TEST_FIXTURES.gameId, TEST_FIXTURES.playerId),
+        ],
+        ["alice", TEST_FIXTURES.playerId, TEST_FIXTURES.name]
+      )
       expect(publishExecute).toHaveBeenCalledOnce()
     })
   })

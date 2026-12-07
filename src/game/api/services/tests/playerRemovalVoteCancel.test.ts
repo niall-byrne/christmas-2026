@@ -2,7 +2,9 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
+import { playerRemovalVoteCancelScript } from "@/game/api/redis/scripts/playerRemovalVote"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
+import { redisKeys } from "@/game/api/redis/redisKeys"
 import { PlayerRemovalVoteCancelService } from "@/game/api/services/playerRemovalVoteCancel"
 
 vi.mock("@/game/api/redis/scripts/execute", () => ({
@@ -39,7 +41,22 @@ describe("PlayerRemovalVoteCancelService", () => {
         pending: false,
         approved: false,
       })
-      expect(executeGameScript).toHaveBeenCalledOnce()
+      expect(executeGameScript).toHaveBeenCalledWith(
+        expect.anything(),
+        playerRemovalVoteCancelScript,
+        [
+          redisKeys.game(TEST_FIXTURES.gameId),
+          redisKeys.removePlayerVote(
+            TEST_FIXTURES.gameId,
+            TEST_FIXTURES.targetPlayerId
+          ),
+          redisKeys.removePlayerVoteApprovals(
+            TEST_FIXTURES.gameId,
+            TEST_FIXTURES.targetPlayerId
+          ),
+        ],
+        [TEST_FIXTURES.caller.playerId, TEST_FIXTURES.targetPlayerId]
+      )
     })
   })
 

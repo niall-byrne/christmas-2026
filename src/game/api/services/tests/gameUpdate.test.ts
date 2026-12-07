@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { GameApiRedisClient } from "@/game/api/redis/client"
 import type { ApiEndpointLogger } from "@/contracts/game/api/logger"
+import { GAME_COMPLETE_TTL_SECONDS } from "@/contracts/game/api/data"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
+import { gameUpdateScript } from "@/game/api/redis/scripts/gameUpdate"
+import { redisKeys } from "@/game/api/redis/redisKeys"
 import { GameUpdateService } from "@/game/api/services/gameUpdate"
 
 vi.mock("@/game/api/redis/scripts/execute", () => ({
@@ -58,6 +61,18 @@ describe("GameUpdateService", () => {
     })
 
     it("publishes the refreshed state after the mutation", () => {
+      expect(executeGameScript).toHaveBeenCalledWith(
+        expect.anything(),
+        gameUpdateScript,
+        redisKeys.gameExpirationKeys(TEST_FIXTURES.gameId),
+        [
+          TEST_FIXTURES.body.name,
+          String(TEST_FIXTURES.body.level),
+          String(GAME_COMPLETE_TTL_SECONDS),
+          redisKeys.teamPrefix(TEST_FIXTURES.gameId),
+          redisKeys.teamPlayersSuffix,
+        ]
+      )
       expect(publishExecute).toHaveBeenCalledWith({
         gameId: TEST_FIXTURES.gameId,
         logger,

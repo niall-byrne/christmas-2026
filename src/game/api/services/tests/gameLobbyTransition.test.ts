@@ -4,6 +4,8 @@ import { Authorization } from "@/game/api/auth"
 import { GameLobbyTransitionService } from "@/game/api/services/gameLobbyTransition"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
+import { gameLobbyTransitionScript } from "@/game/api/redis/scripts/gameLobbyTransition"
+import { redisKeys } from "@/game/api/redis/redisKeys"
 
 vi.mock("@/game/api/redis/scripts/execute", () => ({
   executeGameScript: vi.fn(),
@@ -42,6 +44,7 @@ describe("GameLobbyTransitionService", () => {
 
   describe("when the player starts the lobby", () => {
     it("returns the authorized identity and updated game details", async () => {
+      const expectedRevision = 7
       vi.spyOn(Authorization, "authorizePlayerRequest").mockReturnValue({
         gameId: TEST_INPUT.gameId,
         playerId: "player123",
@@ -53,7 +56,7 @@ describe("GameLobbyTransitionService", () => {
         publishState
       ).execute({
         ...TEST_INPUT,
-        expectedRevision: 7,
+        expectedRevision,
       })
 
       expect(result).toEqual({
@@ -67,6 +70,20 @@ describe("GameLobbyTransitionService", () => {
           createdAt: "2026-12-01T00:00:00.000Z",
         },
       })
+      expect(executeGameScript).toHaveBeenCalledWith(
+        expect.anything(),
+        gameLobbyTransitionScript,
+        [
+          redisKeys.game(TEST_INPUT.gameId),
+          redisKeys.teams(TEST_INPUT.gameId),
+          redisKeys.players(TEST_INPUT.gameId),
+        ],
+        [
+          String(expectedRevision),
+          redisKeys.teamPrefix(TEST_INPUT.gameId),
+          redisKeys.teamPlayersSuffix,
+        ]
+      )
       expect(publishState.execute).toHaveBeenCalledWith({
         gameId: TEST_INPUT.gameId,
         logger: TEST_INPUT.logger,

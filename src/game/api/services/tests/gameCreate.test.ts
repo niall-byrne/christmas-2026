@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { GameApiRedisClient } from "@/game/api/redis/client"
 import { GAME_LOBBY_LEVEL } from "@/contracts/game/api/data"
 import { GameScriptContractError } from "@/game/api/redis/scripts/errors/gameScriptContract"
+import { gameCreateScript } from "@/game/api/redis/scripts/gameCreate"
+import { redisKeys } from "@/game/api/redis/redisKeys"
 import { GameCreateService } from "@/game/api/services/gameCreate"
 import { gameIds } from "@/game/api/services/ids"
 import { gamePasswords } from "@/game/api/services/password"
-import { cardEntrySerialize } from "@/game/api/services/card"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 
 describe("GameCreateService", () => {
@@ -68,19 +69,33 @@ describe("GameCreateService", () => {
     })
 
     it("stores the hashed password and serialized card lookup", () => {
-      const [script, keyCount, gameKey, cardsKey, gameHash, cardLookup] =
-        evalSpy.mock.calls[0]
-      expect(script).toContain("HSET")
-      expect(keyCount).toBe(2)
-      expect(gameKey).toContain(TEST_FIXTURES.gameId)
-      expect(cardsKey).toContain(TEST_FIXTURES.gameId)
-      expect(JSON.parse(gameHash)).toMatchObject({
+      expect(evalSpy).toHaveBeenCalledWith(
+        gameCreateScript,
+        2,
+        redisKeys.game(TEST_FIXTURES.gameId),
+        redisKeys.cards(TEST_FIXTURES.gameId),
+        expect.any(String),
+        expect.any(String)
+      )
+
+      const [, , , , gameHash, cardLookup] = evalSpy.mock.calls[0]
+      const parsedGameHash = JSON.parse(gameHash)
+      expect(parsedGameHash).toEqual({
         name: TEST_FIXTURES.body.name,
-        password_hash: TEST_FIXTURES.passwordHash,
         level: String(GAME_LOBBY_LEVEL),
+        revision: "1",
+        created_at: expect.any(String),
+        password_hash: TEST_FIXTURES.passwordHash,
+        bonus_card: TEST_FIXTURES.body.bonusCard,
       })
+      expect(new Date(parsedGameHash.created_at).toISOString()).toBe(
+        parsedGameHash.created_at
+      )
       expect(JSON.parse(cardLookup)).toEqual({
-        alice: cardEntrySerialize("Alice", "card-1"),
+        alice: JSON.stringify({
+          recipient: TEST_FIXTURES.body.cards[0].recipient,
+          identifier: TEST_FIXTURES.body.cards[0].identifier,
+        }),
       })
     })
   })

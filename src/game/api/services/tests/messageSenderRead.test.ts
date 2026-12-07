@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { redisKeys } from "@/game/api/redis/redisKeys"
+import { messageRateLimitScript } from "@/game/api/redis/scripts/messageRateLimit"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 import { MessageSenderReadService } from "@/game/api/services/messageSenderRead"
 
@@ -30,8 +32,15 @@ describe("MessageSenderReadService", () => {
     await expect(service.execute(TEST_FIXTURES)).resolves.toEqual(
       TEST_FIXTURES.sender
     )
-    expect(evalSpy).toHaveBeenCalledOnce()
-    expect(evalSpy.mock.calls[0][1]).toBe(5)
-    expect(evalSpy.mock.calls[0][7]).toBe(TEST_FIXTURES.playerId)
+    expect(evalSpy).toHaveBeenCalledWith(
+      messageRateLimitScript,
+      5,
+      redisKeys.game(TEST_FIXTURES.gameId),
+      redisKeys.players(TEST_FIXTURES.gameId),
+      redisKeys.gamePlayer(TEST_FIXTURES.gameId, TEST_FIXTURES.playerId),
+      redisKeys.messageRateLimit(TEST_FIXTURES.gameId, TEST_FIXTURES.playerId),
+      redisKeys.teamPrefix(TEST_FIXTURES.gameId),
+      TEST_FIXTURES.playerId
+    )
   })
 })

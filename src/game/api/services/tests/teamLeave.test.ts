@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
+import { redisKeys } from "@/game/api/redis/redisKeys"
+import { teamLeaveScript } from "@/game/api/redis/scripts/teamLeave"
 import { TeamLeaveService } from "@/game/api/services/teamLeave"
 
 vi.mock("@/game/api/redis/scripts/execute", () => ({
@@ -50,6 +52,23 @@ describe("TeamLeaveService", () => {
         teamId: null,
         ready: false,
       })
+      expect(executeGameScript).toHaveBeenCalledWith(
+        expect.anything(),
+        teamLeaveScript,
+        [
+          redisKeys.game(TEST_FIXTURES.gameId),
+          redisKeys.team(TEST_FIXTURES.gameId, TEST_FIXTURES.teamId),
+          redisKeys.teamPlayers(TEST_FIXTURES.gameId, TEST_FIXTURES.teamId),
+          redisKeys.gamePlayer(
+            TEST_FIXTURES.gameId,
+            TEST_FIXTURES.player.playerId
+          ),
+          redisKeys.teams(TEST_FIXTURES.gameId),
+          redisKeys.teamNames(TEST_FIXTURES.gameId),
+          redisKeys.teamColors(TEST_FIXTURES.gameId),
+        ],
+        [TEST_FIXTURES.player.playerId, TEST_FIXTURES.teamId, ""]
+      )
       expect(publishExecute).toHaveBeenCalledOnce()
     })
   })

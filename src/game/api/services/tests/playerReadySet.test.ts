@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
+import { playerReadySetScript } from "@/game/api/redis/scripts/playerReadySet"
+import { redisKeys } from "@/game/api/redis/redisKeys"
 import { PlayerReadySetService } from "@/game/api/services/playerReadySet"
 
 vi.mock("@/game/api/redis/scripts/execute", () => ({
@@ -46,8 +48,15 @@ describe("PlayerReadySetService", () => {
       })
       expect(executeGameScript).toHaveBeenCalledWith(
         expect.anything(),
-        expect.any(String),
-        expect.any(Array),
+        playerReadySetScript,
+        [
+          redisKeys.game(TEST_FIXTURES.gameId),
+          redisKeys.gamePlayer(
+            TEST_FIXTURES.gameId,
+            TEST_FIXTURES.player.playerId
+          ),
+          redisKeys.teams(TEST_FIXTURES.gameId),
+        ],
         [scriptValue]
       )
       expect(publishExecute).toHaveBeenCalledOnce()

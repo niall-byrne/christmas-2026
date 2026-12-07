@@ -2,7 +2,9 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
+import { playerRemovalVoteApproveScript } from "@/game/api/redis/scripts/playerRemovalVote"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
+import { redisKeys } from "@/game/api/redis/redisKeys"
 import { PlayerRemovalVoteApproveService } from "@/game/api/services/playerRemovalVoteApprove"
 
 vi.mock("@/game/api/redis/scripts/execute", () => ({
@@ -48,6 +50,28 @@ describe("PlayerRemovalVoteApproveService", () => {
         removed: true,
         approved: false,
       })
+      expect(executeGameScript).toHaveBeenCalledWith(
+        expect.anything(),
+        playerRemovalVoteApproveScript,
+        [
+          redisKeys.game(TEST_FIXTURES.gameId),
+          redisKeys.players(TEST_FIXTURES.gameId),
+          redisKeys.playerNames(TEST_FIXTURES.gameId),
+          redisKeys.gamePlayer(
+            TEST_FIXTURES.gameId,
+            TEST_FIXTURES.targetPlayerId
+          ),
+          redisKeys.removePlayerVote(
+            TEST_FIXTURES.gameId,
+            TEST_FIXTURES.targetPlayerId
+          ),
+          redisKeys.removePlayerVoteApprovals(
+            TEST_FIXTURES.gameId,
+            TEST_FIXTURES.targetPlayerId
+          ),
+        ],
+        [TEST_FIXTURES.caller.playerId, TEST_FIXTURES.targetPlayerId]
+      )
       expect(publishExecute).toHaveBeenCalledOnce()
     })
   })
@@ -79,6 +103,28 @@ describe("PlayerRemovalVoteApproveService", () => {
         removed: false,
         approved: true,
       })
+      expect(executeGameScript).toHaveBeenCalledWith(
+        expect.anything(),
+        playerRemovalVoteApproveScript,
+        [
+          redisKeys.game(TEST_FIXTURES.gameId),
+          redisKeys.players(TEST_FIXTURES.gameId),
+          redisKeys.playerNames(TEST_FIXTURES.gameId),
+          redisKeys.gamePlayer(
+            TEST_FIXTURES.gameId,
+            TEST_FIXTURES.targetPlayerId
+          ),
+          redisKeys.removePlayerVote(
+            TEST_FIXTURES.gameId,
+            TEST_FIXTURES.targetPlayerId
+          ),
+          redisKeys.removePlayerVoteApprovals(
+            TEST_FIXTURES.gameId,
+            TEST_FIXTURES.targetPlayerId
+          ),
+        ],
+        [TEST_FIXTURES.caller.playerId, TEST_FIXTURES.targetPlayerId]
+      )
       expect(publishExecute).not.toHaveBeenCalled()
     })
   })

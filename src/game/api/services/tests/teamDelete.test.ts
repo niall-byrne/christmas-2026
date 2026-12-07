@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
+import { teamDeleteScript } from "@/game/api/redis/scripts/teamDelete"
+import { redisKeys } from "@/game/api/redis/redisKeys"
 import { TeamDeleteService } from "@/game/api/services/teamDelete"
 
 vi.mock("@/game/api/redis/scripts/execute", () => ({
@@ -47,8 +49,16 @@ describe("TeamDeleteService", () => {
       })
       expect(executeGameScript).toHaveBeenCalledWith(
         expect.anything(),
-        expect.any(String),
-        expect.any(Array),
+        teamDeleteScript,
+        [
+          redisKeys.game(TEST_FIXTURES.gameId),
+          redisKeys.teams(TEST_FIXTURES.gameId),
+          redisKeys.teamNames(TEST_FIXTURES.gameId),
+          redisKeys.teamColors(TEST_FIXTURES.gameId),
+          redisKeys.team(TEST_FIXTURES.gameId, TEST_FIXTURES.teamId),
+          redisKeys.teamPlayers(TEST_FIXTURES.gameId, TEST_FIXTURES.teamId),
+          redisKeys.playerNames(TEST_FIXTURES.gameId),
+        ],
         ["winter team", "#aabbcc", TEST_FIXTURES.teamId]
       )
       expect(publishExecute).toHaveBeenCalledOnce()
@@ -73,8 +83,16 @@ describe("TeamDeleteService", () => {
     it("passes empty index values to the atomic deletion script", () => {
       expect(executeGameScript).toHaveBeenCalledWith(
         expect.anything(),
-        expect.any(String),
-        expect.any(Array),
+        teamDeleteScript,
+        [
+          redisKeys.game(TEST_FIXTURES.gameId),
+          redisKeys.teams(TEST_FIXTURES.gameId),
+          redisKeys.teamNames(TEST_FIXTURES.gameId),
+          redisKeys.teamColors(TEST_FIXTURES.gameId),
+          redisKeys.team(TEST_FIXTURES.gameId, TEST_FIXTURES.teamId),
+          redisKeys.teamPlayers(TEST_FIXTURES.gameId, TEST_FIXTURES.teamId),
+          redisKeys.playerNames(TEST_FIXTURES.gameId),
+        ],
         ["", "", TEST_FIXTURES.teamId]
       )
     })

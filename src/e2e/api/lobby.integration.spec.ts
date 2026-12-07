@@ -12,6 +12,7 @@ import {
 import { TEST_FIXTURES } from "@/e2e/resources/fixtures"
 import { teamCreate } from "@/e2e/resources/teams"
 import { redisKeys } from "@/game/api/redis/redisKeys"
+import { PlayerIdSchema } from "@/schemas/game/api"
 
 test.describe("Lobby integration", () => {
   const GAME_WITH_FOUR_PLAYERS = {
@@ -577,7 +578,8 @@ test.describe("Lobby integration", () => {
       gameId = fixture.gameId
       session = track(fixture.session)
       teamId = (await teamCreate(session, gameId)).teamId
-      expect((await playerClaim(session, gameId)).playerId).toBeTruthy()
+      const { playerId } = await playerClaim(session, gameId)
+      expect(PlayerIdSchema.safeParse(playerId).success).toBe(true)
       expect(
         (await session.post(teamPlayersPath(gameId, teamId))).status()
       ).toBe(200)
@@ -1933,7 +1935,9 @@ test.describe("Lobby integration", () => {
         expect(
           (await playerSessions[index]!.post(readyPath(gameId))).status()
         ).toBe(200)
-        expect(playerIds[playerName]).toBeTruthy()
+        expect(PlayerIdSchema.safeParse(playerIds[playerName]).success).toBe(
+          true
+        )
       }
 
       redis = createTrackedRedisClient()
