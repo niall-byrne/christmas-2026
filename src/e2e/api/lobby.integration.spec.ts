@@ -102,6 +102,17 @@ test.describe("Lobby integration", () => {
     )
   }
 
+  async function claimNamedPlayers(
+    playerSessions: APIRequestContext[],
+    gameId: string,
+    names: string[]
+  ) {
+    const players = await claimPlayers(playerSessions, gameId, names)
+    return Object.fromEntries(
+      names.map((name, index) => [name, players[index]!.playerId])
+    )
+  }
+
   async function createFourPlayerVoteScenario(
     playwright: Parameters<typeof gameSessionCreate>[0]
   ) {
@@ -286,97 +297,128 @@ test.describe("Lobby integration", () => {
       revisionBeforeAssignment = (await gameRead(roomSession, gameId)).revision
     })
 
-    test("rejects a third player without changing the lobby state", async () => {
-      const response = await thirdPlayerSession.post(
-        teamPlayersPath(gameId, firstTeamId)
-      )
+    test.describe("when a third player tries to join the full team", () => {
+      let responseStatus: number
+      let responseBody: unknown
+      let game: Awaited<ReturnType<typeof gameRead>>
 
-      expect(response.status()).toBe(409)
-      expect(await response.json()).toMatchObject({
-        error: ApiErrorCode.TEAM_FULL,
+      test.beforeEach(async () => {
+        const response = await thirdPlayerSession.post(
+          teamPlayersPath(gameId, firstTeamId)
+        )
+        responseStatus = response.status()
+        responseBody = await response.json()
+        game = await gameRead(roomSession, gameId)
       })
-      const game = await gameRead(roomSession, gameId)
-      expect(game.revision).toBe(revisionBeforeAssignment)
-      expect(
-        game.teams.find(
-          ({ teamId }: { teamId: string }) => teamId === firstTeamId
-        )?.players
-      ).toEqual(
-        expect.arrayContaining([
-          { playerId: firstPlayerId, name: "Alice", ready: false },
-          expect.objectContaining({ name: "Bob" }),
+
+      test("rejects the assignment with TEAM_FULL", () => {
+        expect(responseStatus).toBe(409)
+        expect(responseBody).toMatchObject({
+          error: ApiErrorCode.TEAM_FULL,
+        })
+      })
+
+      test("leaves all player assignments and the revision unchanged", () => {
+        expect(game.revision).toBe(revisionBeforeAssignment)
+        expect(
+          game.teams.find(
+            ({ teamId }: { teamId: string }) => teamId === firstTeamId
+          )?.players
+        ).toEqual(
+          expect.arrayContaining([
+            { playerId: firstPlayerId, name: "Alice", ready: false },
+            expect.objectContaining({ name: "Bob" }),
+          ])
+        )
+        expect(
+          game.teams.find(
+            ({ teamId }: { teamId: string }) => teamId === secondTeamId
+          )?.players
+        ).toEqual([])
+        expect(game.unassignedPlayers).toEqual([
+          expect.objectContaining({ name: "Cara" }),
         ])
-      )
-      expect(
-        game.teams.find(
-          ({ teamId }: { teamId: string }) => teamId === secondTeamId
-        )?.players
-      ).toEqual([])
-      expect(game.unassignedPlayers).toEqual([
-        expect.objectContaining({ name: "Cara" }),
-      ])
+      })
     })
 
-    test("keeps a solo source team unchanged when switching into a full team", async () => {
-      const sourceAssignment = await thirdPlayerSession.post(
-        teamPlayersPath(gameId, secondTeamId)
-      )
-      expect(sourceAssignment.status()).toBe(200)
-      const redis = createTrackedRedisClient()
-      const sourceTeam = await redis.hgetall(
-        redisKeys.team(gameId, secondTeamId)
-      )
-      const playerBefore = await redis.hgetall(
-        redisKeys.gamePlayer(gameId, thirdPlayerId)
-      )
-      const revisionBeforeSwitch = (await gameRead(roomSession, gameId))
-        .revision
+    test.describe("when a solo source player switches into a full team", () => {
+      let sourceTeam: Record<string, string>
+      let playerBefore: Record<string, string>
+      let revisionBeforeSwitch: number
+      let responseStatus: number
+      let responseBody: unknown
+      let state: Awaited<ReturnType<typeof gameRead>>
+      let redis: ReturnType<typeof createTrackedRedisClient>
 
-      const response = await thirdPlayerSession.post(
-        teamPlayersPath(gameId, firstTeamId)
-      )
+      test.beforeEach(async () => {
+        expect(
+          (
+            await thirdPlayerSession.post(teamPlayersPath(gameId, secondTeamId))
+          ).status()
+        ).toBe(200)
+        redis = createTrackedRedisClient()
+        sourceTeam = await redis.hgetall(redisKeys.team(gameId, secondTeamId))
+        playerBefore = await redis.hgetall(
+          redisKeys.gamePlayer(gameId, thirdPlayerId)
+        )
+        revisionBeforeSwitch = (await gameRead(roomSession, gameId)).revision
 
-      expect(response.status()).toBe(409)
-      expect(await response.json()).toMatchObject({
-        error: ApiErrorCode.TEAM_FULL,
+        const response = await thirdPlayerSession.post(
+          teamPlayersPath(gameId, firstTeamId)
+        )
+        responseStatus = response.status()
+        responseBody = await response.json()
+        state = await gameRead(roomSession, gameId)
       })
-      const state = await gameRead(roomSession, gameId)
-      expect(state.revision).toBe(revisionBeforeSwitch)
-      expect(
-        state.teams.find(
-          ({ teamId }: { teamId: string }) => teamId === secondTeamId
-        )?.players
-      ).toEqual([expect.objectContaining({ playerId: thirdPlayerId })])
-      expect(
-        state.teams.find(
-          ({ teamId }: { teamId: string }) => teamId === firstTeamId
-        )?.players
-      ).toHaveLength(2)
-      expect(
-        await redis.hgetall(redisKeys.gamePlayer(gameId, thirdPlayerId))
-      ).toEqual(playerBefore)
-      expect(
-        await redis.smembers(redisKeys.teamPlayers(gameId, secondTeamId))
-      ).toEqual([thirdPlayerId])
-      expect(
-        await redis.smembers(redisKeys.teamPlayers(gameId, firstTeamId))
-      ).toHaveLength(2)
-      expect(await redis.exists(redisKeys.team(gameId, secondTeamId))).toBe(1)
-      expect(await redis.sismember(redisKeys.teams(gameId), secondTeamId)).toBe(
-        1
-      )
-      expect(
-        await redis.sismember(
-          redisKeys.teamNames(gameId),
-          sourceTeam.normalized_name!
-        )
-      ).toBe(1)
-      expect(
-        await redis.sismember(
-          redisKeys.teamColors(gameId),
-          sourceTeam.color!.toLowerCase()
-        )
-      ).toBe(1)
+
+      test("rejects the switch because the destination team is full", () => {
+        expect(responseStatus).toBe(409)
+        expect(responseBody).toMatchObject({
+          error: ApiErrorCode.TEAM_FULL,
+        })
+      })
+
+      test("keeps both teams and the player's assignment unchanged", async () => {
+        expect(state.revision).toBe(revisionBeforeSwitch)
+        expect(
+          state.teams.find(
+            ({ teamId }: { teamId: string }) => teamId === secondTeamId
+          )?.players
+        ).toEqual([expect.objectContaining({ playerId: thirdPlayerId })])
+        expect(
+          state.teams.find(
+            ({ teamId }: { teamId: string }) => teamId === firstTeamId
+          )?.players
+        ).toHaveLength(2)
+        await expect(
+          redis.hgetall(redisKeys.gamePlayer(gameId, thirdPlayerId))
+        ).resolves.toEqual(playerBefore)
+      })
+
+      test("preserves the source team's Redis records and reservations", async () => {
+        expect(
+          await redis.smembers(redisKeys.teamPlayers(gameId, secondTeamId))
+        ).toEqual([thirdPlayerId])
+        expect(
+          await redis.smembers(redisKeys.teamPlayers(gameId, firstTeamId))
+        ).toHaveLength(2)
+        expect(await redis.exists(redisKeys.team(gameId, secondTeamId))).toBe(1)
+        expect(
+          await redis.sismember(redisKeys.teams(gameId), secondTeamId)
+        ).toBe(1)
+        expect(
+          await redis.sismember(
+            redisKeys.teamNames(gameId),
+            sourceTeam.normalized_name!
+          )
+        ).toBe(1)
+        expect(
+          await redis.sismember(
+            redisKeys.teamColors(gameId),
+            sourceTeam.color!.toLowerCase()
+          )
+        ).toBe(1)
+      })
     })
   })
 
@@ -518,53 +560,63 @@ test.describe("Lobby integration", () => {
       })
     })
 
-    test("preserves the old team when another member remains", async ({
-      playwright,
-    }) => {
-      const remainingPlayerSession = (
-        await createPlayerSessions(playwright, roomSession, 1)
-      )[0]!
-      const remainingPlayerId = (
-        await playerClaim(remainingPlayerSession, gameId, "Bob")
-      ).playerId
-      expect(
-        (
-          await remainingPlayerSession.post(
-            teamPlayersPath(gameId, firstTeamId)
+    test.describe("when another member remains on the old team", () => {
+      let remainingPlayerId: string
+      let revisionBeforeSwitch: number
+      let responseStatus: number
+      let state: Awaited<ReturnType<typeof gameRead>>
+
+      test.beforeEach(async ({ playwright }) => {
+        const remainingPlayerSession = (
+          await createPlayerSessions(playwright, roomSession, 1)
+        )[0]!
+        remainingPlayerId = (
+          await playerClaim(remainingPlayerSession, gameId, "Bob")
+        ).playerId
+        expect(
+          (
+            await remainingPlayerSession.post(
+              teamPlayersPath(gameId, firstTeamId)
+            )
+          ).status()
+        ).toBe(200)
+        revisionBeforeSwitch = (await gameRead(roomSession, gameId)).revision
+
+        const response = await playerSession!.post(
+          teamPlayersPath(gameId, secondTeamId)
+        )
+        responseStatus = response.status()
+        state = await gameRead(roomSession, gameId)
+      })
+
+      test("moves the player and preserves the remaining team member", () => {
+        expect(responseStatus).toBe(200)
+        expect(state.revision).toBe(revisionBeforeSwitch + 1)
+        expect(
+          state.teams.find(
+            ({ teamId }: { teamId: string }) => teamId === firstTeamId
+          )?.players
+        ).toEqual([expect.objectContaining({ playerId: remainingPlayerId })])
+      })
+
+      test("keeps the old team's reservations", async () => {
+        expect(await redis.exists(redisKeys.team(gameId, firstTeamId))).toBe(1)
+        expect(
+          await redis.sismember(redisKeys.teams(gameId), firstTeamId)
+        ).toBe(1)
+        expect(
+          await redis.sismember(
+            redisKeys.teamNames(gameId),
+            firstTeam.normalized_name!
           )
-        ).status()
-      ).toBe(200)
-      const revisionBeforeSwitch = (await gameRead(roomSession, gameId))
-        .revision
-
-      const response = await playerSession!.post(
-        teamPlayersPath(gameId, secondTeamId)
-      )
-
-      expect(response.status()).toBe(200)
-      const state = await gameRead(roomSession, gameId)
-      expect(state.revision).toBe(revisionBeforeSwitch + 1)
-      expect(
-        state.teams.find(
-          ({ teamId }: { teamId: string }) => teamId === firstTeamId
-        )?.players
-      ).toEqual([expect.objectContaining({ playerId: remainingPlayerId })])
-      expect(await redis.exists(redisKeys.team(gameId, firstTeamId))).toBe(1)
-      expect(await redis.sismember(redisKeys.teams(gameId), firstTeamId)).toBe(
-        1
-      )
-      expect(
-        await redis.sismember(
-          redisKeys.teamNames(gameId),
-          firstTeam.normalized_name!
-        )
-      ).toBe(1)
-      expect(
-        await redis.sismember(
-          redisKeys.teamColors(gameId),
-          firstTeam.color!.toLowerCase()
-        )
-      ).toBe(1)
+        ).toBe(1)
+        expect(
+          await redis.sismember(
+            redisKeys.teamColors(gameId),
+            firstTeam.color!.toLowerCase()
+          )
+        ).toBe(1)
+      })
     })
   })
 
@@ -751,50 +803,62 @@ test.describe("Lobby integration", () => {
       scenario = await createFourPlayerVoteScenario(playwright)
     })
 
-    test("counts the caller's repeated approval only once", async () => {
-      const { callerSession, roomSession, gameId, targetPlayerId } = scenario
-      const path = removeVotePath(gameId, targetPlayerId)
-      const callerIdentity = await callerSession
-        .get(`${playerPath(gameId)}/me`)
-        .then((response) => response.json())
-      await teamCreate(callerSession, gameId)
-      expect((await callerSession.post(readyPath(gameId))).status()).toBe(200)
-      const before = await gameRead(roomSession, gameId)
-      const redis = createTrackedRedisClient()
-      const subscriber = await createTrackedSubscriber(gameId)
+    test.describe("when the caller approves the same removal vote twice", () => {
+      let callerPlayerId: string
+      let before: Awaited<ReturnType<typeof gameRead>>
+      let after: Awaited<ReturnType<typeof gameRead>>
+      let firstApprovalBody: unknown
+      let repeatedApprovalBody: unknown
+      let redis: ReturnType<typeof createTrackedRedisClient>
+      let subscriber: Awaited<ReturnType<typeof createTrackedSubscriber>>
 
-      const firstApproval = await callerSession.post(path)
-      expect(firstApproval.status()).toBe(200)
-      expect(await firstApproval.json()).toMatchObject({
-        approvals: 1,
-        requiredApprovals: 3,
-        pending: true,
-        approved: true,
-      })
-      expect(await gameRead(roomSession, gameId)).toEqual(before)
-      expect(
-        await redis.hget(
-          redisKeys.gamePlayer(gameId, callerIdentity.playerId),
-          "ready"
+      test.beforeEach(async () => {
+        const { callerSession, roomSession, gameId, targetPlayerId } = scenario
+        const identityResponse = await callerSession.get(
+          `${playerPath(gameId)}/me`
         )
-      ).toBe("1")
+        expect(identityResponse.status()).toBe(200)
+        callerPlayerId = (await identityResponse.json()).playerId
+        await teamCreate(callerSession, gameId)
+        expect((await callerSession.post(readyPath(gameId))).status()).toBe(200)
+        before = await gameRead(roomSession, gameId)
+        redis = createTrackedRedisClient()
+        subscriber = await createTrackedSubscriber(gameId)
 
-      const repeatedApproval = await callerSession.post(path)
-      expect(repeatedApproval.status()).toBe(200)
-      expect(await repeatedApproval.json()).toMatchObject({
-        approvals: 1,
-        requiredApprovals: 3,
-        pending: true,
-        approved: true,
+        const path = removeVotePath(gameId, targetPlayerId)
+        const firstApproval = await callerSession.post(path)
+        expect(firstApproval.status()).toBe(200)
+        firstApprovalBody = await firstApproval.json()
+        const repeatedApproval = await callerSession.post(path)
+        expect(repeatedApproval.status()).toBe(200)
+        repeatedApprovalBody = await repeatedApproval.json()
+        after = await gameRead(roomSession, gameId)
       })
-      expect(await gameRead(roomSession, gameId)).toEqual(before)
-      expect(
-        await redis.hget(
-          redisKeys.gamePlayer(gameId, callerIdentity.playerId),
-          "ready"
-        )
-      ).toBe("1")
-      expect(await subscriber.hasMessageAfterPing()).toBe(false)
+
+      test("counts the caller's approval only once", () => {
+        const expected = {
+          approvals: 1,
+          requiredApprovals: 3,
+          pending: true,
+          approved: true,
+        }
+        expect(firstApprovalBody).toMatchObject(expected)
+        expect(repeatedApprovalBody).toMatchObject(expected)
+      })
+
+      test("preserves the game state and caller readiness", async () => {
+        expect(after).toEqual(before)
+        await expect(
+          redis.hget(
+            redisKeys.gamePlayer(scenario.gameId, callerPlayerId),
+            "ready"
+          )
+        ).resolves.toBe("1")
+      })
+
+      test("does not publish a game state change", async () => {
+        expect(await subscriber.hasMessageAfterPing()).toBe(false)
+      })
     })
 
     test("returns caller-specific approval status without a shared tally", async () => {
@@ -1015,30 +1079,46 @@ test.describe("Lobby integration", () => {
       expect((await anotherSession.post(path)).status()).toBe(200)
     })
 
-    test("removes only the caller's approval", async () => {
-      const { callerSession, fourthSession, gameId, targetPlayerId } = scenario
-      const path = removeVotePath(gameId, targetPlayerId)
-      const cancellation = await callerSession.delete(path)
-      expect(cancellation.status()).toBe(200)
-      expect(await cancellation.json()).toMatchObject({
-        pending: true,
-        approved: false,
+    test.describe("when the caller cancels their approval", () => {
+      let cancellationStatus: number
+      let cancellationBody: unknown
+      let statusBody: unknown
+      let nextApprovalBody: unknown
+
+      test.beforeEach(async () => {
+        const { callerSession, fourthSession, gameId, targetPlayerId } =
+          scenario
+        const path = removeVotePath(gameId, targetPlayerId)
+        const cancellation = await callerSession.delete(path)
+        cancellationStatus = cancellation.status()
+        cancellationBody = await cancellation.json()
+        const status = await callerSession.get(path)
+        expect(status.status()).toBe(200)
+        statusBody = await status.json()
+        const nextApproval = await fourthSession.post(path)
+        expect(nextApproval.status()).toBe(200)
+        nextApprovalBody = await nextApproval.json()
       })
 
-      const status = await callerSession.get(path)
-      expect(status.status()).toBe(200)
-      expect(await status.json()).toMatchObject({
-        targetPlayerId,
-        pending: true,
-        approved: false,
+      test("removes only the caller's approval", () => {
+        expect(cancellationStatus).toBe(200)
+        expect(cancellationBody).toMatchObject({
+          pending: true,
+          approved: false,
+        })
+        expect(statusBody).toEqual({
+          targetPlayerId: scenario.targetPlayerId,
+          pending: true,
+          approved: false,
+        })
       })
 
-      const nextApproval = await fourthSession.post(path)
-      expect(nextApproval.status()).toBe(200)
-      expect(await nextApproval.json()).toMatchObject({
-        approvals: 2,
-        requiredApprovals: 3,
-        pending: true,
+      test("allows another player to approve the still-pending vote", () => {
+        expect(nextApprovalBody).toMatchObject({
+          approvals: 2,
+          requiredApprovals: 3,
+          pending: true,
+        })
       })
     })
   })
@@ -1145,42 +1225,54 @@ test.describe("Lobby integration", () => {
       expect((await anotherSession.post(path)).status()).toBe(200)
     })
 
-    test("removes the departed player's approval from the pending vote", async () => {
-      const {
-        callerSession,
-        anotherSession,
-        fourthSession,
-        gameId,
-        targetPlayerId,
-        anotherPlayerId,
-      } = scenario
-      const redis = createTrackedRedisClient()
-      const path = removeVotePath(gameId, targetPlayerId)
+    test.describe("after an approving voter leaves the game", () => {
+      let approvalsAfterDeparture: string[]
+      let updatedApprovalBody: unknown
+      let finalApprovalBody: unknown
 
-      const departure = await callerSession.delete(playerPath(gameId))
-      expect(departure.status()).toBe(200)
-      expect(
-        await redis.smembers(
+      test.beforeEach(async () => {
+        const {
+          callerSession,
+          anotherSession,
+          fourthSession,
+          gameId,
+          targetPlayerId,
+        } = scenario
+        const redis = createTrackedRedisClient()
+        const path = removeVotePath(gameId, targetPlayerId)
+
+        const departure = await callerSession.delete(playerPath(gameId))
+        expect(departure.status()).toBe(200)
+        approvalsAfterDeparture = await redis.smembers(
           redisKeys.removePlayerVoteApprovals(gameId, targetPlayerId)
         )
-      ).toEqual([anotherPlayerId])
 
-      const updatedApproval = await anotherSession.post(path)
-      expect(updatedApproval.status()).toBe(200)
-      expect(await updatedApproval.json()).toMatchObject({
-        approvals: 1,
-        requiredApprovals: 2,
-        pending: true,
+        const updatedApproval = await anotherSession.post(path)
+        expect(updatedApproval.status()).toBe(200)
+        updatedApprovalBody = await updatedApproval.json()
+
+        const finalApproval = await fourthSession.post(path)
+        expect(finalApproval.status()).toBe(200)
+        finalApprovalBody = await finalApproval.json()
       })
 
-      const finalApproval = await fourthSession.post(path)
-      expect(finalApproval.status()).toBe(200)
-      expect(await finalApproval.json()).toMatchObject({
-        targetPlayerId,
-        approvals: 0,
-        requiredApprovals: 0,
-        pending: false,
-        removed: true,
+      test("removes the departed voter's approval", () => {
+        expect(approvalsAfterDeparture).toEqual([scenario.anotherPlayerId])
+      })
+
+      test("reevaluates the required approvals and completes the removal", () => {
+        expect(updatedApprovalBody).toMatchObject({
+          approvals: 1,
+          requiredApprovals: 2,
+          pending: true,
+        })
+        expect(finalApprovalBody).toMatchObject({
+          targetPlayerId: scenario.targetPlayerId,
+          approvals: 0,
+          requiredApprovals: 0,
+          pending: false,
+          removed: true,
+        })
       })
     })
   })
@@ -1205,38 +1297,49 @@ test.describe("Lobby integration", () => {
       await playerClaim(playerSessions[2]!, gameId, "Cara")
     })
 
-    test("requires the new player to approve before removal", async ({
-      playwright,
-    }) => {
-      const path = removeVotePath(gameId, targetPlayerId)
-      const firstApproval = await playerSessions[1]!.post(path)
-      expect(firstApproval.status()).toBe(200)
-      expect(await firstApproval.json()).toMatchObject({
-        approvals: 1,
-        requiredApprovals: 2,
+    test.describe("after another player joins the game", () => {
+      let secondApprovalBody: unknown
+      let finalApprovalBody: unknown
+
+      test.beforeEach(async ({ playwright }) => {
+        const path = removeVotePath(gameId, targetPlayerId)
+        const firstApproval = await playerSessions[1]!.post(path)
+        expect(firstApproval.status()).toBe(200)
+        expect(await firstApproval.json()).toMatchObject({
+          approvals: 1,
+          requiredApprovals: 2,
+        })
+
+        const newPlayerSession = track(
+          await createPlayerApiContext(playwright, roomSession)
+        )
+        await playerClaim(newPlayerSession, gameId, "Dan")
+
+        const secondApproval = await playerSessions[2]!.post(path)
+        expect(secondApproval.status()).toBe(200)
+        secondApprovalBody = await secondApproval.json()
+
+        const finalApproval = await newPlayerSession.post(path)
+        expect(finalApproval.status()).toBe(200)
+        finalApprovalBody = await finalApproval.json()
       })
 
-      const newPlayerSession = track(
-        await createPlayerApiContext(playwright, roomSession)
-      )
-      await playerClaim(newPlayerSession, gameId, "Dan")
-
-      const secondApproval = await playerSessions[2]!.post(path)
-      expect(secondApproval.status()).toBe(200)
-      expect(await secondApproval.json()).toMatchObject({
-        approvals: 2,
-        requiredApprovals: 3,
-        pending: true,
+      test("includes the new player in the required approval count", () => {
+        expect(secondApprovalBody).toMatchObject({
+          approvals: 2,
+          requiredApprovals: 3,
+          pending: true,
+        })
       })
 
-      const finalApproval = await newPlayerSession.post(path)
-      expect(finalApproval.status()).toBe(200)
-      expect(await finalApproval.json()).toMatchObject({
-        targetPlayerId,
-        approvals: 0,
-        requiredApprovals: 0,
-        pending: false,
-        removed: true,
+      test("requires the new player to approve before removal", () => {
+        expect(finalApprovalBody).toMatchObject({
+          targetPlayerId,
+          approvals: 0,
+          requiredApprovals: 0,
+          pending: false,
+          removed: true,
+        })
       })
     })
   })
@@ -1262,14 +1365,7 @@ test.describe("Lobby integration", () => {
       firstTeamId = (await teamCreate(roomSession, gameId)).teamId
       secondTeamId = (await teamCreate(roomSession, gameId)).teamId
       const names = ["Alice", "Bob", "Cara", "Dan"]
-      playerIds = Object.fromEntries(
-        await Promise.all(
-          playerSessions.map(async (session, index) => {
-            const player = await playerClaim(session, gameId, names[index]!)
-            return [names[index]!, player.playerId]
-          })
-        )
-      )
+      playerIds = await claimNamedPlayers(playerSessions, gameId, names)
 
       for (const [playerName, teamId] of [
         ["Alice", firstTeamId],
@@ -1309,225 +1405,286 @@ test.describe("Lobby integration", () => {
       revisionBeforeRemoval = (await gameRead(roomSession, gameId)).revision
     })
 
-    test("keeps ready state and publishes nothing while an approval is pending", async () => {
-      const before = await gameRead(roomSession, gameId)
-      const subscriber = await createTrackedSubscriber(gameId)
+    test.describe("when an approval is still pending", () => {
+      let before: GameReadResponse
+      let after: GameReadResponse
+      let responseStatus: number
+      let responseBody: unknown
+      let subscriber: Awaited<ReturnType<typeof createTrackedSubscriber>>
 
-      const response = await playerSessions[3]!.post(
-        removeVotePath(gameId, playerIds.Cara!)
-      )
-
-      expect(response.status()).toBe(200)
-      expect(await response.json()).toMatchObject({
-        approvals: 1,
-        requiredApprovals: 3,
-        pending: true,
-        removed: false,
+      test.beforeEach(async () => {
+        before = (await gameRead(roomSession, gameId)) as GameReadResponse
+        subscriber = await createTrackedSubscriber(gameId)
+        const response = await playerSessions[3]!.post(
+          removeVotePath(gameId, playerIds.Cara!)
+        )
+        responseStatus = response.status()
+        responseBody = await response.json()
+        after = (await gameRead(roomSession, gameId)) as GameReadResponse
       })
-      expect(await gameRead(roomSession, gameId)).toEqual(before)
-      for (const playerId of Object.values(playerIds)) {
-        expect(
-          await redis.hget(redisKeys.gamePlayer(gameId, playerId), "ready")
-        ).toBe("1")
-      }
-      expect(await subscriber.hasMessageAfterPing()).toBe(false)
+
+      test("reports the vote as pending", () => {
+        expect(responseStatus).toBe(200)
+        expect(responseBody).toMatchObject({
+          approvals: 1,
+          requiredApprovals: 3,
+          pending: true,
+          removed: false,
+        })
+      })
+
+      test("preserves the game state and readiness", async () => {
+        expect(after).toEqual(before)
+        for (const playerId of Object.values(playerIds)) {
+          expect(
+            await redis.hget(redisKeys.gamePlayer(gameId, playerId), "ready")
+          ).toBe("1")
+        }
+        expect(await subscriber.hasMessageAfterPing()).toBe(false)
+      })
     })
 
-    test("resets readiness when approval removes one player", async ({
-      playwright,
-    }) => {
-      const fixture = await gameSessionCreate(
-        playwright,
-        GAME_WITH_THREE_PLAYERS
-      )
-      const isolatedGameId = fixture.gameId
-      const isolatedRoomSession = track(fixture.session)
-      const isolatedPlayerSessions = await createPlayerSessions(
-        playwright,
-        isolatedRoomSession,
-        3
-      )
-      const firstTeamId = (
-        await teamCreate(isolatedRoomSession, isolatedGameId)
-      ).teamId
-      const names = ["Alice", "Bob", "Cara"]
-      const isolatedPlayerIds = Object.fromEntries(
-        await Promise.all(
-          isolatedPlayerSessions.map(async (session, index) => {
-            const player = await playerClaim(
-              session,
-              isolatedGameId,
-              names[index]!
-            )
-            return [names[index]!, player.playerId]
-          })
-        )
-      )
-      for (const [index, teamId] of [
-        [0, firstTeamId],
-        [1, firstTeamId],
-      ] as const) {
-        expect(
-          (
-            await isolatedPlayerSessions[index]!.post(
-              teamPlayersPath(isolatedGameId, teamId)
-            )
-          ).status()
-        ).toBe(200)
-        expect(
-          (
-            await isolatedPlayerSessions[index]!.post(readyPath(isolatedGameId))
-          ).status()
-        ).toBe(200)
-      }
-      const redis = createTrackedRedisClient()
-      await redis.hset(
-        redisKeys.gamePlayer(isolatedGameId, isolatedPlayerIds.Cara!),
-        "ready",
-        "1"
-      )
-      const targetPlayerId = isolatedPlayerIds.Alice!
-      const path = removeVotePath(isolatedGameId, targetPlayerId)
-      expect((await isolatedPlayerSessions[1]!.post(path)).status()).toBe(200)
-      const finalApproval = await isolatedPlayerSessions[2]!.post(path)
-      expect(finalApproval.status()).toBe(200)
-      expect(await finalApproval.json()).toMatchObject({
-        targetPlayerId,
-        pending: false,
-        removed: true,
-      })
+    test.describe("when a final approval removes one player", () => {
+      let isolatedGameId: string
+      let isolatedPlayerIds: Record<string, string>
+      let isolatedRedis: ReturnType<typeof createTrackedRedisClient>
+      let finalApprovalBody: unknown
+      let state: GameReadResponse
 
-      const state = (await gameRead(
-        isolatedRoomSession,
-        isolatedGameId
-      )) as GameReadResponse
-      expect(
-        state.teams
-          .flatMap((team: TeamState) => team.players)
-          .map(({ playerId }) => playerId)
-      ).not.toContain(targetPlayerId)
-      expect(state.unassignedPlayers).toEqual([
-        expect.objectContaining({
-          playerId: isolatedPlayerIds.Cara,
-          ready: false,
-        }),
-      ])
-      expect(
-        Object.values(isolatedPlayerIds).filter((playerId) =>
-          state.teams.some((team: TeamState) =>
-            team.players.some((player) => player.playerId === playerId)
-          )
+      test.beforeEach(async ({ playwright }) => {
+        const fixture = await gameSessionCreate(
+          playwright,
+          GAME_WITH_THREE_PLAYERS
         )
-      ).toHaveLength(1)
-      expect(state.teams).toEqual([
-        expect.objectContaining({
-          teamId: firstTeamId,
-          players: [
-            expect.objectContaining({
-              playerId: isolatedPlayerIds.Bob,
-              ready: false,
-            }),
-          ],
-        }),
-      ])
-      expect(
-        await redis.hget(
+        isolatedGameId = fixture.gameId
+        const isolatedRoomSession = track(fixture.session)
+        const isolatedPlayerSessions = await createPlayerSessions(
+          playwright,
+          isolatedRoomSession,
+          3
+        )
+        const firstTeamId = (
+          await teamCreate(isolatedRoomSession, isolatedGameId)
+        ).teamId
+        const names = ["Alice", "Bob", "Cara"]
+        isolatedPlayerIds = await claimNamedPlayers(
+          isolatedPlayerSessions,
+          isolatedGameId,
+          names
+        )
+        for (const index of [0, 1]) {
+          expect(
+            (
+              await isolatedPlayerSessions[index]!.post(
+                teamPlayersPath(isolatedGameId, firstTeamId)
+              )
+            ).status()
+          ).toBe(200)
+          expect(
+            (
+              await isolatedPlayerSessions[index]!.post(
+                readyPath(isolatedGameId)
+              )
+            ).status()
+          ).toBe(200)
+        }
+        isolatedRedis = createTrackedRedisClient()
+        await isolatedRedis.hset(
           redisKeys.gamePlayer(isolatedGameId, isolatedPlayerIds.Cara!),
-          "ready"
+          "ready",
+          "1"
         )
-      ).toBe("0")
-    })
-
-    test("resets readiness once when approval reevaluation removes multiple players", async () => {
-      const subscriber = await createTrackedSubscriber(gameId)
-
-      const response = await playerSessions[3]!.post(
-        removeVotePath(gameId, playerIds.Alice!)
-      )
-
-      expect(response.status()).toBe(200)
-      expect(await response.json()).toMatchObject({
-        targetPlayerId: playerIds.Alice,
-        approvals: 0,
-        requiredApprovals: 0,
-        pending: false,
-        removed: true,
+        const path = removeVotePath(isolatedGameId, isolatedPlayerIds.Alice!)
+        expect((await isolatedPlayerSessions[1]!.post(path)).status()).toBe(200)
+        const finalApproval = await isolatedPlayerSessions[2]!.post(path)
+        expect(finalApproval.status()).toBe(200)
+        finalApprovalBody = await finalApproval.json()
+        state = (await gameRead(
+          isolatedRoomSession,
+          isolatedGameId
+        )) as GameReadResponse
       })
-      const state = await gameRead(roomSession, gameId)
-      expect(state.revision).toBe(revisionBeforeRemoval + 1)
-      expect(state.teams).toEqual(
-        expect.arrayContaining([
+
+      test("reports the completed removal", () => {
+        expect(finalApprovalBody).toMatchObject({
+          targetPlayerId: isolatedPlayerIds.Alice,
+          pending: false,
+          removed: true,
+        })
+      })
+
+      test("keeps only the remaining assigned player and resets readiness", async () => {
+        expect(
+          state.teams
+            .flatMap((team: TeamState) => team.players)
+            .map(({ playerId }) => playerId)
+        ).not.toContain(isolatedPlayerIds.Alice)
+        expect(state.unassignedPlayers).toEqual([
           expect.objectContaining({
-            teamId: firstTeamId,
-            players: [
-              expect.objectContaining({
-                playerId: playerIds.Cara,
-                ready: false,
-              }),
-            ],
+            playerId: isolatedPlayerIds.Cara,
+            ready: false,
           }),
+        ])
+        expect(state.teams).toEqual([
           expect.objectContaining({
-            teamId: secondTeamId,
             players: [
               expect.objectContaining({
-                playerId: playerIds.Dan,
+                playerId: isolatedPlayerIds.Bob,
                 ready: false,
               }),
             ],
           }),
         ])
-      )
-      for (const playerName of ["Alice", "Bob"]) {
-        const playerId = playerIds[playerName]!
         expect(
-          await redis.hgetall(redisKeys.gamePlayer(gameId, playerId))
-        ).toEqual({})
-        expect(await redis.sismember(redisKeys.players(gameId), playerId)).toBe(
-          0
-        )
-      }
-      expect(
-        await redis.hget(redisKeys.gamePlayer(gameId, playerIds.Cara!), "ready")
-      ).toBe("0")
-      expect(
-        await redis.hget(redisKeys.gamePlayer(gameId, playerIds.Dan!), "ready")
-      ).toBe("0")
-      expect(await subscriber.nextMessage()).toEqual({
-        type: GameEventType.STATE_CHANGED,
-        data: state,
+          await isolatedRedis.hget(
+            redisKeys.gamePlayer(isolatedGameId, isolatedPlayerIds.Cara!),
+            "ready"
+          )
+        ).toBe("0")
       })
-      expect(await subscriber.hasMessageAfterPing()).toBe(false)
     })
 
-    test("rejects malformed readiness without partially approving removal", async () => {
-      const invalidPlayerKey = redisKeys.gamePlayer(gameId, playerIds.Dan!)
-      await redis.hset(invalidPlayerKey, "ready", "invalid")
-      const invalidPlayerBefore = await redis.hgetall(invalidPlayerKey)
-      const revisionBefore = await redis.hget(
-        redisKeys.game(gameId),
-        "revision"
-      )
-      const approvalsKey = redisKeys.removePlayerVoteApprovals(
-        gameId,
-        playerIds.Alice!
-      )
-      const approvalsBefore = await redis.smembers(approvalsKey)
-      const subscriber = await createTrackedSubscriber(gameId)
+    test.describe("when approval reevaluation removes multiple players", () => {
+      let responseStatus: number
+      let responseBody: unknown
+      let state: GameReadResponse
+      let subscriber: Awaited<ReturnType<typeof createTrackedSubscriber>>
 
-      const response = await playerSessions[3]!.post(
-        removeVotePath(gameId, playerIds.Alice!)
-      )
-
-      expect(response.status()).toBe(500)
-      expect(await response.json()).toMatchObject({
-        error: ApiErrorCode.INTERNAL_SERVER_ERROR,
+      test.beforeEach(async () => {
+        subscriber = await createTrackedSubscriber(gameId)
+        const response = await playerSessions[3]!.post(
+          removeVotePath(gameId, playerIds.Alice!)
+        )
+        responseStatus = response.status()
+        responseBody = await response.json()
+        state = (await gameRead(roomSession, gameId)) as GameReadResponse
       })
-      expect(await redis.hgetall(invalidPlayerKey)).toEqual(invalidPlayerBefore)
-      expect(await redis.hget(redisKeys.game(gameId), "revision")).toBe(
-        revisionBefore
-      )
-      expect(await redis.smembers(approvalsKey)).toEqual(approvalsBefore)
-      expect(await subscriber.hasMessageAfterPing()).toBe(false)
+
+      test("reports the completed removal", () => {
+        expect(responseStatus).toBe(200)
+        expect(responseBody).toMatchObject({
+          targetPlayerId: playerIds.Alice,
+          approvals: 0,
+          requiredApprovals: 0,
+          pending: false,
+          removed: true,
+        })
+      })
+
+      test("increments the revision and keeps the remaining team members", () => {
+        expect(state.revision).toBe(revisionBeforeRemoval + 1)
+        expect(state.teams).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              teamId: firstTeamId,
+              players: [
+                expect.objectContaining({
+                  playerId: playerIds.Cara,
+                  ready: false,
+                }),
+              ],
+            }),
+            expect.objectContaining({
+              teamId: secondTeamId,
+              players: [
+                expect.objectContaining({
+                  playerId: playerIds.Dan,
+                  ready: false,
+                }),
+              ],
+            }),
+          ])
+        )
+      })
+
+      test("removes both players from Redis", async () => {
+        for (const playerName of ["Alice", "Bob"]) {
+          const playerId = playerIds[playerName]!
+          expect(
+            await redis.hgetall(redisKeys.gamePlayer(gameId, playerId))
+          ).toEqual({})
+          expect(
+            await redis.sismember(redisKeys.players(gameId), playerId)
+          ).toBe(0)
+        }
+      })
+
+      test("resets readiness for both remaining players", async () => {
+        expect(
+          await redis.hget(
+            redisKeys.gamePlayer(gameId, playerIds.Cara!),
+            "ready"
+          )
+        ).toBe("0")
+        expect(
+          await redis.hget(
+            redisKeys.gamePlayer(gameId, playerIds.Dan!),
+            "ready"
+          )
+        ).toBe("0")
+      })
+
+      test("publishes one game state change", async () => {
+        expect(await subscriber.nextMessage()).toEqual({
+          type: GameEventType.STATE_CHANGED,
+          data: state,
+        })
+        expect(await subscriber.hasMessageAfterPing()).toBe(false)
+      })
+    })
+
+    test.describe("when a remaining player's readiness is malformed", () => {
+      let invalidPlayerBefore: Record<string, string>
+      let revisionBefore: string | null
+      let approvalsBefore: string[]
+      let responseStatus: number
+      let responseBody: unknown
+      let subscriber: Awaited<ReturnType<typeof createTrackedSubscriber>>
+
+      test.beforeEach(async () => {
+        const invalidPlayerKey = redisKeys.gamePlayer(gameId, playerIds.Dan!)
+        await redis.hset(invalidPlayerKey, "ready", "invalid")
+        invalidPlayerBefore = await redis.hgetall(invalidPlayerKey)
+        revisionBefore = await redis.hget(redisKeys.game(gameId), "revision")
+        const approvalsKey = redisKeys.removePlayerVoteApprovals(
+          gameId,
+          playerIds.Alice!
+        )
+        approvalsBefore = await redis.smembers(approvalsKey)
+        subscriber = await createTrackedSubscriber(gameId)
+
+        const response = await playerSessions[3]!.post(
+          removeVotePath(gameId, playerIds.Alice!)
+        )
+        responseStatus = response.status()
+        responseBody = await response.json()
+      })
+
+      test("rejects the request with an internal error", () => {
+        expect(responseStatus).toBe(500)
+        expect(responseBody).toMatchObject({
+          error: ApiErrorCode.INTERNAL_SERVER_ERROR,
+        })
+      })
+
+      test("does not partially change player or vote state", async () => {
+        const invalidPlayerKey = redisKeys.gamePlayer(gameId, playerIds.Dan!)
+        const approvalsKey = redisKeys.removePlayerVoteApprovals(
+          gameId,
+          playerIds.Alice!
+        )
+        expect(await redis.hgetall(invalidPlayerKey)).toEqual(
+          invalidPlayerBefore
+        )
+        expect(await redis.hget(redisKeys.game(gameId), "revision")).toBe(
+          revisionBefore
+        )
+        expect(await redis.smembers(approvalsKey)).toEqual(approvalsBefore)
+      })
+
+      test("does not publish a game state change", async () => {
+        expect(await subscriber.hasMessageAfterPing()).toBe(false)
+      })
     })
   })
 
@@ -1552,37 +1709,57 @@ test.describe("Lobby integration", () => {
       await playerClaim(approverSession!, gameId, "Bob")
     })
 
-    test("removes the target immediately and releases their name", async ({
-      playwright,
-    }) => {
-      const response = await approverSession!.post(
-        removeVotePath(gameId, targetPlayerId)
-      )
+    test.describe("when the other player approves the removal", () => {
+      let responseStatus: number
+      let responseBody: unknown
+      let staleTargetStatus: number
+      let staleTargetBody: unknown
+      let nameReclaimStatus: number
+      let state: Awaited<ReturnType<typeof gameRead>>
 
-      expect(response.status()).toBe(200)
-      expect(await response.json()).toMatchObject({
-        targetPlayerId,
-        approvals: 0,
-        requiredApprovals: 0,
-        pending: false,
-        removed: true,
-      })
-      expect(await gameRead(roomSession, gameId)).toMatchObject({
-        unassignedPlayers: [{ name: "Bob" }],
-      })
-      const staleTargetRequest = await targetSession!.post(readyPath(gameId))
-      expect(staleTargetRequest.status()).toBe(401)
-      expect(await staleTargetRequest.json()).toMatchObject({
-        error: ApiErrorCode.UNAUTHORIZED,
+      test.beforeEach(async ({ playwright }) => {
+        const response = await approverSession!.post(
+          removeVotePath(gameId, targetPlayerId)
+        )
+        responseStatus = response.status()
+        responseBody = await response.json()
+        state = await gameRead(roomSession, gameId)
+
+        const staleTargetRequest = await targetSession!.post(readyPath(gameId))
+        staleTargetStatus = staleTargetRequest.status()
+        staleTargetBody = await staleTargetRequest.json()
+
+        const replacementSession = track(
+          await createPlayerApiContext(playwright, roomSession)
+        )
+        const reclaimedName = await replacementSession.post(
+          playerPath(gameId),
+          { data: { name: "Alice" } }
+        )
+        nameReclaimStatus = reclaimedName.status()
       })
 
-      const replacementSession = track(
-        await createPlayerApiContext(playwright, roomSession)
-      )
-      const reclaimedName = await replacementSession.post(playerPath(gameId), {
-        data: { name: "Alice" },
+      test("removes the target as soon as the only approval is submitted", () => {
+        expect(responseStatus).toBe(200)
+        expect(responseBody).toMatchObject({
+          targetPlayerId,
+          approvals: 0,
+          requiredApprovals: 0,
+          pending: false,
+          removed: true,
+        })
+        expect(state.unassignedPlayers).toEqual([
+          expect.objectContaining({ name: "Bob" }),
+        ])
       })
-      expect(reclaimedName.status()).toBe(201)
+
+      test("invalidates the removed player's identity and releases their name", () => {
+        expect(staleTargetStatus).toBe(401)
+        expect(staleTargetBody).toMatchObject({
+          error: ApiErrorCode.UNAUTHORIZED,
+        })
+        expect(nameReclaimStatus).toBe(201)
+      })
     })
 
     test("returns player not found for status after target removal", async () => {
@@ -1734,31 +1911,62 @@ test.describe("Lobby integration", () => {
       })
     })
 
-    test("rejects self-removal after the game starts", async () => {
-      const stateBeforeRemoval = await gameRead(roomSession, gameId)
-      const playerKey = redisKeys.gamePlayer(gameId, playerIds[0]!)
-      const redis = createTrackedRedisClient()
-      const playerBeforeRemoval = await redis.hgetall(playerKey)
-      const subscriber = await createTrackedSubscriber(gameId)
+    test.describe("when a player attempts self-removal after the game starts", () => {
+      let removalStatus: number
+      let removalBody: unknown
+      let removalHeaders: Record<string, string>
+      let identityStatus: number
+      let identityBody: unknown
+      let stateBeforeRemoval: Awaited<ReturnType<typeof gameRead>>
+      let stateAfterRemoval: Awaited<ReturnType<typeof gameRead>>
+      let playerBeforeRemoval: Record<string, string>
+      let playerAfterRemoval: Record<string, string>
+      let redis: ReturnType<typeof createTrackedRedisClient>
+      let subscriber: Awaited<ReturnType<typeof createTrackedSubscriber>>
 
-      const response = await playerSession.delete(playerPath(gameId))
+      test.beforeEach(async () => {
+        stateBeforeRemoval = await gameRead(roomSession, gameId)
+        const playerKey = redisKeys.gamePlayer(gameId, playerIds[0]!)
+        redis = createTrackedRedisClient()
+        playerBeforeRemoval = await redis.hgetall(playerKey)
+        subscriber = await createTrackedSubscriber(gameId)
 
-      expect(response.status()).toBe(409)
-      expect(await response.json()).toMatchObject({
-        error: ApiErrorCode.GAME_NOT_IN_LOBBY,
+        const response = await playerSession.delete(playerPath(gameId))
+        removalStatus = response.status()
+        removalBody = await response.json()
+        removalHeaders = response.headers()
+        stateAfterRemoval = await gameRead(roomSession, gameId)
+        playerAfterRemoval = await redis.hgetall(playerKey)
+
+        const identityRemainsValid = await playerSession.delete(
+          readyPath(gameId)
+        )
+        identityStatus = identityRemainsValid.status()
+        identityBody = await identityRemainsValid.json()
       })
-      expect(response.headers()["set-cookie"]).toBeUndefined()
-      expect(await gameRead(roomSession, gameId)).toEqual(stateBeforeRemoval)
-      expect(await redis.hgetall(playerKey)).toEqual(playerBeforeRemoval)
-      expect(
-        await redis.sismember(redisKeys.players(gameId), playerIds[0]!)
-      ).toBe(1)
-      expect(await subscriber.hasMessageAfterPing()).toBe(false)
 
-      const identityRemainsValid = await playerSession.delete(readyPath(gameId))
-      expect(identityRemainsValid.status()).toBe(409)
-      expect(await identityRemainsValid.json()).toMatchObject({
-        error: ApiErrorCode.GAME_NOT_IN_LOBBY,
+      test("rejects self-removal outside the lobby", () => {
+        expect(removalStatus).toBe(409)
+        expect(removalBody).toMatchObject({
+          error: ApiErrorCode.GAME_NOT_IN_LOBBY,
+        })
+        expect(removalHeaders["set-cookie"]).toBeUndefined()
+      })
+
+      test("preserves the game and player records", async () => {
+        expect(stateAfterRemoval).toEqual(stateBeforeRemoval)
+        expect(playerAfterRemoval).toEqual(playerBeforeRemoval)
+        expect(
+          await redis.sismember(redisKeys.players(gameId), playerIds[0]!)
+        ).toBe(1)
+      })
+
+      test("keeps the player identity valid and publishes no change", async () => {
+        expect(identityStatus).toBe(409)
+        expect(identityBody).toMatchObject({
+          error: ApiErrorCode.GAME_NOT_IN_LOBBY,
+        })
+        expect(await subscriber.hasMessageAfterPing()).toBe(false)
       })
     })
   })
@@ -1917,14 +2125,7 @@ test.describe("Lobby integration", () => {
       teamId = (await teamCreate(roomSession, gameId)).teamId
       playerSessions = await createPlayerSessions(playwright, roomSession, 3)
       const names = ["Alice", "Bob", "Cara"]
-      playerIds = Object.fromEntries(
-        await Promise.all(
-          playerSessions.map(async (session, index) => {
-            const player = await playerClaim(session, gameId, names[index]!)
-            return [names[index]!, player.playerId]
-          })
-        )
-      )
+      playerIds = await claimNamedPlayers(playerSessions, gameId, names)
 
       for (const [index, playerName] of ["Alice", "Bob"].entries()) {
         expect(
@@ -1949,129 +2150,178 @@ test.describe("Lobby integration", () => {
       revisionBeforeRemoval = (await gameRead(roomSession, gameId)).revision
     })
 
-    test("resets readiness of remaining team members and unassigned players", async () => {
-      const subscriber = await createTrackedSubscriber(gameId)
-      const alicePlayerId = playerIds.Alice!
-      const normalizedName = await redis.hget(
-        redisKeys.gamePlayer(gameId, alicePlayerId),
-        "normalized_name"
-      )
+    test.describe("when an assigned player self-removes", () => {
+      let responseStatus: number
+      let responseHeaders: Record<string, string>
+      let state: GameReadResponse
+      let normalizedName: string | null
+      let subscriber: Awaited<ReturnType<typeof createTrackedSubscriber>>
 
-      const response = await playerSessions[0]!.delete(playerPath(gameId))
-
-      expect(response.status()).toBe(200)
-      expect(response.headers()["set-cookie"]).toContain("Max-Age=0")
-      const state = await gameRead(roomSession, gameId)
-      expect(state.revision).toBe(revisionBeforeRemoval + 1)
-      expect(state.teams).toMatchObject([
-        {
-          teamId,
-          players: [{ playerId: playerIds.Bob, ready: false }],
-        },
-      ])
-      expect(state.unassignedPlayers).toEqual([
-        { playerId: playerIds.Cara, name: "Cara", ready: false },
-      ])
-      expect(
-        await redis.hgetall(redisKeys.gamePlayer(gameId, alicePlayerId))
-      ).toEqual({})
-      expect(
-        await redis.sismember(redisKeys.players(gameId), alicePlayerId)
-      ).toBe(0)
-      expect(
-        await redis.sismember(redisKeys.playerNames(gameId), normalizedName!)
-      ).toBe(0)
-      expect(
-        await redis.hget(redisKeys.gamePlayer(gameId, playerIds.Bob!), "ready")
-      ).toBe("0")
-      expect(
-        await redis.hget(redisKeys.gamePlayer(gameId, playerIds.Cara!), "ready")
-      ).toBe("0")
-      expect(await subscriber.nextMessage()).toEqual({
-        type: GameEventType.STATE_CHANGED,
-        data: state,
+      test.beforeEach(async () => {
+        const alicePlayerId = playerIds.Alice!
+        normalizedName = await redis.hget(
+          redisKeys.gamePlayer(gameId, alicePlayerId),
+          "normalized_name"
+        )
+        subscriber = await createTrackedSubscriber(gameId)
+        const response = await playerSessions[0]!.delete(playerPath(gameId))
+        responseStatus = response.status()
+        responseHeaders = response.headers()
+        state = (await gameRead(roomSession, gameId)) as GameReadResponse
       })
-      expect(await subscriber.hasMessageAfterPing()).toBe(false)
-    })
 
-    test("resets readiness after self-removal cascades a pending vote", async () => {
-      const bobPlayerId = playerIds.Bob!
-      const pendingVote = await playerSessions[2]!.post(
-        removeVotePath(gameId, bobPlayerId)
-      )
-      expect(pendingVote.status()).toBe(200)
-      expect(await pendingVote.json()).toMatchObject({
-        approvals: 1,
-        requiredApprovals: 2,
-        pending: true,
-        removed: false,
-      })
-      const revisionBeforeSelfRemoval = (await gameRead(roomSession, gameId))
-        .revision
-      const subscriber = await createTrackedSubscriber(gameId)
-
-      const response = await playerSessions[0]!.delete(playerPath(gameId))
-
-      expect(response.status()).toBe(200)
-      const state = await gameRead(roomSession, gameId)
-      expect(state.revision).toBe(revisionBeforeSelfRemoval + 1)
-      expect(state.teams).toMatchObject([{ teamId, players: [] }])
-      expect(state.unassignedPlayers).toEqual([
-        { playerId: playerIds.Cara, name: "Cara", ready: false },
-      ])
-      for (const removedPlayerId of [playerIds.Alice!, bobPlayerId]) {
+      test("removes the player and invalidates their identity", async () => {
+        const alicePlayerId = playerIds.Alice!
+        expect(responseStatus).toBe(200)
+        expect(responseHeaders["set-cookie"]).toContain("Max-Age=0")
         expect(
-          await redis.hgetall(redisKeys.gamePlayer(gameId, removedPlayerId))
+          await redis.hgetall(redisKeys.gamePlayer(gameId, alicePlayerId))
         ).toEqual({})
         expect(
-          await redis.sismember(redisKeys.players(gameId), removedPlayerId)
+          await redis.sismember(redisKeys.players(gameId), alicePlayerId)
         ).toBe(0)
-      }
-      expect(
-        await redis.hget(redisKeys.gamePlayer(gameId, playerIds.Cara!), "ready")
-      ).toBe("0")
-      expect(await subscriber.nextMessage()).toEqual({
-        type: GameEventType.STATE_CHANGED,
-        data: state,
+        expect(
+          await redis.sismember(redisKeys.playerNames(gameId), normalizedName!)
+        ).toBe(0)
       })
-      expect(await subscriber.hasMessageAfterPing()).toBe(false)
+
+      test("resets readiness for players who remain in the lobby", async () => {
+        expect(state.revision).toBe(revisionBeforeRemoval + 1)
+        expect(state.teams).toMatchObject([
+          {
+            teamId,
+            players: [{ playerId: playerIds.Bob, ready: false }],
+          },
+        ])
+        expect(state.unassignedPlayers).toEqual([
+          { playerId: playerIds.Cara, name: "Cara", ready: false },
+        ])
+        expect(
+          await redis.hget(
+            redisKeys.gamePlayer(gameId, playerIds.Bob!),
+            "ready"
+          )
+        ).toBe("0")
+        expect(
+          await redis.hget(
+            redisKeys.gamePlayer(gameId, playerIds.Cara!),
+            "ready"
+          )
+        ).toBe("0")
+      })
+
+      test("publishes one game state change", async () => {
+        expect(await subscriber.nextMessage()).toEqual({
+          type: GameEventType.STATE_CHANGED,
+          data: state,
+        })
+        expect(await subscriber.hasMessageAfterPing()).toBe(false)
+      })
     })
 
-    test("does not partially remove a player when a remaining readiness value is invalid", async () => {
-      const invalidPlayerId = playerIds.Cara!
-      const invalidPlayerKey = redisKeys.gamePlayer(gameId, invalidPlayerId)
-      await redis.hset(invalidPlayerKey, "ready", "invalid")
-      const invalidPlayerBefore = await redis.hgetall(invalidPlayerKey)
-      const alicePlayerId = playerIds.Alice!
-      const alicePlayerBefore = await redis.hgetall(
-        redisKeys.gamePlayer(gameId, alicePlayerId)
-      )
-      const revisionBefore = await redis.hget(
-        redisKeys.game(gameId),
-        "revision"
-      )
-      const subscriber = await createTrackedSubscriber(gameId)
+    test.describe("when self-removal cancels a pending vote", () => {
+      let revisionBeforeSelfRemoval: number
+      let state: GameReadResponse
+      let subscriber: Awaited<ReturnType<typeof createTrackedSubscriber>>
 
-      const response = await playerSessions[0]!.delete(playerPath(gameId))
-
-      expect(response.status()).toBe(500)
-      expect(await response.json()).toMatchObject({
-        error: ApiErrorCode.INTERNAL_SERVER_ERROR,
+      test.beforeEach(async () => {
+        const pendingVote = await playerSessions[2]!.post(
+          removeVotePath(gameId, playerIds.Bob!)
+        )
+        expect(pendingVote.status()).toBe(200)
+        expect(await pendingVote.json()).toMatchObject({
+          approvals: 1,
+          requiredApprovals: 2,
+          pending: true,
+          removed: false,
+        })
+        revisionBeforeSelfRemoval = (
+          (await gameRead(roomSession, gameId)) as GameReadResponse
+        ).revision
+        subscriber = await createTrackedSubscriber(gameId)
+        await playerSessions[0]!.delete(playerPath(gameId))
+        state = (await gameRead(roomSession, gameId)) as GameReadResponse
       })
-      expect(await redis.hgetall(invalidPlayerKey)).toEqual(invalidPlayerBefore)
-      expect(
-        await redis.hgetall(redisKeys.gamePlayer(gameId, alicePlayerId))
-      ).toEqual(alicePlayerBefore)
-      expect(
-        await redis.sismember(redisKeys.players(gameId), alicePlayerId)
-      ).toBe(1)
-      expect(
-        await redis.smembers(redisKeys.teamPlayers(gameId, teamId))
-      ).toEqual(expect.arrayContaining([alicePlayerId, playerIds.Bob!]))
-      expect(await redis.hget(redisKeys.game(gameId), "revision")).toBe(
-        revisionBefore
-      )
-      expect(await subscriber.hasMessageAfterPing()).toBe(false)
+
+      test("removes the departing player and the vote target", async () => {
+        expect(state.revision).toBe(revisionBeforeSelfRemoval + 1)
+        expect(state.teams).toMatchObject([{ teamId, players: [] }])
+        expect(state.unassignedPlayers).toEqual([
+          { playerId: playerIds.Cara, name: "Cara", ready: false },
+        ])
+        for (const removedPlayerId of [playerIds.Alice!, playerIds.Bob!]) {
+          expect(
+            await redis.hgetall(redisKeys.gamePlayer(gameId, removedPlayerId))
+          ).toEqual({})
+          expect(
+            await redis.sismember(redisKeys.players(gameId), removedPlayerId)
+          ).toBe(0)
+        }
+      })
+
+      test("resets readiness and publishes the updated game state", async () => {
+        expect(
+          await redis.hget(
+            redisKeys.gamePlayer(gameId, playerIds.Cara!),
+            "ready"
+          )
+        ).toBe("0")
+        expect(await subscriber.nextMessage()).toEqual({
+          type: GameEventType.STATE_CHANGED,
+          data: state,
+        })
+        expect(await subscriber.hasMessageAfterPing()).toBe(false)
+      })
+    })
+
+    test.describe("when a remaining player's readiness is invalid", () => {
+      let invalidPlayerBefore: Record<string, string>
+      let alicePlayerBefore: Record<string, string>
+      let revisionBefore: string | null
+      let responseStatus: number
+      let responseBody: unknown
+      let subscriber: Awaited<ReturnType<typeof createTrackedSubscriber>>
+
+      test.beforeEach(async () => {
+        const invalidPlayerId = playerIds.Cara!
+        const invalidPlayerKey = redisKeys.gamePlayer(gameId, invalidPlayerId)
+        await redis.hset(invalidPlayerKey, "ready", "invalid")
+        invalidPlayerBefore = await redis.hgetall(invalidPlayerKey)
+        alicePlayerBefore = await redis.hgetall(
+          redisKeys.gamePlayer(gameId, playerIds.Alice!)
+        )
+        revisionBefore = await redis.hget(redisKeys.game(gameId), "revision")
+        subscriber = await createTrackedSubscriber(gameId)
+        const response = await playerSessions[0]!.delete(playerPath(gameId))
+        responseStatus = response.status()
+        responseBody = await response.json()
+      })
+
+      test("rejects the request without changing player records", async () => {
+        expect(responseStatus).toBe(500)
+        expect(responseBody).toMatchObject({
+          error: ApiErrorCode.INTERNAL_SERVER_ERROR,
+        })
+        expect(
+          await redis.hgetall(redisKeys.gamePlayer(gameId, playerIds.Cara!))
+        ).toEqual(invalidPlayerBefore)
+        expect(
+          await redis.hgetall(redisKeys.gamePlayer(gameId, playerIds.Alice!))
+        ).toEqual(alicePlayerBefore)
+        expect(
+          await redis.sismember(redisKeys.players(gameId), playerIds.Alice!)
+        ).toBe(1)
+        expect(
+          await redis.smembers(redisKeys.teamPlayers(gameId, teamId))
+        ).toEqual(expect.arrayContaining([playerIds.Alice!, playerIds.Bob!]))
+      })
+
+      test("preserves the game revision and publishes no event", async () => {
+        expect(await redis.hget(redisKeys.game(gameId), "revision")).toBe(
+          revisionBefore
+        )
+        expect(await subscriber.hasMessageAfterPing()).toBe(false)
+      })
     })
   })
 

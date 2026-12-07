@@ -109,29 +109,47 @@ async function removeTemporaryCreatorFromFixture(
     const playerKey = redisKeys.gamePlayer(gameId, playerId)
     const normalizedName = await redis.hget(playerKey, "normalized_name")
     expect(normalizedName).toBeTruthy()
-    const keys = [
-      teamId ? redisKeys.teamPlayers(gameId, teamId) : "",
-      redisKeys.players(gameId),
-      redisKeys.playerNames(gameId),
+    await removeTemporaryCreatorFromRedis(
+      redis,
+      gameId,
+      teamId,
       playerKey,
-    ]
-    const result = await redis.eval(
-      `
-        if KEYS[1] ~= "" then
-          redis.call("SREM", KEYS[1], ARGV[1])
-        end
-        redis.call("SREM", KEYS[2], ARGV[1])
-        redis.call("SREM", KEYS[3], ARGV[2])
-        redis.call("DEL", KEYS[4])
-        return 1
-      `,
-      4,
-      ...keys,
       playerId,
-      normalizedName ?? ""
+      normalizedName!
     )
-    expect(result).toBe(1)
   } finally {
     await redis.quit()
   }
+}
+
+async function removeTemporaryCreatorFromRedis(
+  redis: ReturnType<typeof createTestRedisClient>,
+  gameId: string,
+  teamId: string | undefined,
+  playerKey: string,
+  playerId: string,
+  normalizedName: string
+) {
+  const keys = [
+    teamId ? redisKeys.teamPlayers(gameId, teamId) : "",
+    redisKeys.players(gameId),
+    redisKeys.playerNames(gameId),
+    playerKey,
+  ]
+  const result = await redis.eval(
+    `
+      if KEYS[1] ~= "" then
+        redis.call("SREM", KEYS[1], ARGV[1])
+      end
+      redis.call("SREM", KEYS[2], ARGV[1])
+      redis.call("SREM", KEYS[3], ARGV[2])
+      redis.call("DEL", KEYS[4])
+      return 1
+    `,
+    4,
+    ...keys,
+    playerId,
+    normalizedName
+  )
+  expect(result).toBe(1)
 }

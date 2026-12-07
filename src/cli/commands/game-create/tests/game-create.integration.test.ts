@@ -290,8 +290,11 @@ describe("game-create integration", () => {
       exitCode = await command.run([])
     })
 
-    it("prompts for each required game field", () => {
+    it("returns exit code 0", () => {
       expect(exitCode).toBe(0)
+    })
+
+    it("prompts for the game name, password, and bonus card", () => {
       expect(inputMock).toHaveBeenCalledWith(
         expect.objectContaining({
           message: "Enter the game's name:",
@@ -308,6 +311,9 @@ describe("game-create integration", () => {
           message: "The prize will be a bonus card, what identifies it:",
         })
       )
+    })
+
+    it("prompts for each card recipient and identifier", () => {
       expect(inputMock).toHaveBeenCalledWith(
         expect.objectContaining({
           message: "What is the recipient's name:",
@@ -318,10 +324,16 @@ describe("game-create integration", () => {
           message: "What identifies this card:",
         })
       )
+    })
+
+    it("asks whether to add another card", () => {
       expect(confirmMock).toHaveBeenCalledWith({
         message: "Add another card?",
         default: false,
       })
+    })
+
+    it("prints progress for the game and each card", () => {
       expect(consoleLogSpy).toHaveBeenNthCalledWith(
         1,
         "Let's setup a new game..."
@@ -351,7 +363,6 @@ describe("game-create integration", () => {
     })
 
     it("posts the prompted game data to the configured HOST", () => {
-      expect(exitCode).toBe(0)
       expect(fetchMock).toHaveBeenCalledWith(
         new URL(`${TEST_FIXTURES.host}/api/v1/games`),
         expect.objectContaining({

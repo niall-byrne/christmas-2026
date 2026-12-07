@@ -363,36 +363,40 @@ test.describe("Game message endpoint", () => {
       ]
     })
 
-    test("broadcasts each message with its canonical player identity", () => {
+    test("accepts messages from both players", () => {
       expect(responseStatuses).toEqual([202, 202])
-      expect(receivedEvents).toEqual([
-        expect.objectContaining({
-          type: GameEventType.MESSAGE_SENT,
-          data: expect.objectContaining({
-            sender: {
-              id: playerId,
-              name: SHARED_TEST_FIXTURES.player.name,
-              teamId: null,
-              teamName: null,
-              teamColor: null,
-            },
-            text: `${TEST_FIXTURES.message} one`,
-          }),
-        }),
-        expect.objectContaining({
-          type: GameEventType.MESSAGE_SENT,
-          data: expect.objectContaining({
-            sender: {
-              id: secondPlayerId,
-              name: "Bob",
-              teamId: null,
-              teamName: null,
-              teamColor: null,
-            },
-            text: `${TEST_FIXTURES.message} two`,
-          }),
-        }),
-      ])
+    })
+
+    test("publishes the first message with its canonical player identity", () => {
+      expect(receivedEvents[0]).toMatchObject({
+        type: GameEventType.MESSAGE_SENT,
+        data: {
+          sender: {
+            id: playerId,
+            name: SHARED_TEST_FIXTURES.player.name,
+            teamId: null,
+            teamName: null,
+            teamColor: null,
+          },
+          text: `${TEST_FIXTURES.message} one`,
+        },
+      })
+    })
+
+    test("publishes the second message with its canonical player identity", () => {
+      expect(receivedEvents[1]).toMatchObject({
+        type: GameEventType.MESSAGE_SENT,
+        data: {
+          sender: {
+            id: secondPlayerId,
+            name: "Bob",
+            teamId: null,
+            teamName: null,
+            teamColor: null,
+          },
+          text: `${TEST_FIXTURES.message} two`,
+        },
+      })
     })
   })
 

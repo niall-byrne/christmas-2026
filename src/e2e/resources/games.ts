@@ -17,6 +17,19 @@ export async function gameCreate(
   return response.json() as Promise<{ gameId: string }>
 }
 
+export async function gameSessionCreate(
+  playwright: PlaywrightTestHost,
+  game = TEST_FIXTURES.game
+) {
+  const session = await createApiContext(playwright)
+  const { gameId } = await gameCreate(session, game)
+  const joinResponse = await session.post(`/api/v1/games/${gameId}/join`, {
+    data: { password: TEST_FIXTURES.game.password },
+  })
+  expect(joinResponse.status()).toBe(200)
+  return { gameId, session }
+}
+
 export async function gameRead(context: APIRequestContext, gameId: string) {
   const response = await context.get(`/api/v1/games/${gameId}`)
   expect(response.status()).toBe(200)
@@ -33,17 +46,4 @@ export async function captureGameMutation(
     responseBody: await response.json(),
     gameState: await gameRead(context, gameId),
   }
-}
-
-export async function gameSessionCreate(
-  playwright: PlaywrightTestHost,
-  game = TEST_FIXTURES.game
-) {
-  const session = await createApiContext(playwright)
-  const { gameId } = await gameCreate(session, game)
-  const joinResponse = await session.post(`/api/v1/games/${gameId}/join`, {
-    data: { password: TEST_FIXTURES.game.password },
-  })
-  expect(joinResponse.status()).toBe(200)
-  return { gameId, session }
 }

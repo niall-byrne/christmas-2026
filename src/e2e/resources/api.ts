@@ -9,15 +9,6 @@ export interface PlaywrightTestHost {
   }
 }
 
-export function requireGameSession(
-  context: APIRequestContext | undefined
-): APIRequestContext {
-  if (!context) {
-    throw new Error("Game session was not initialized")
-  }
-  return context
-}
-
 export async function createApiContext(
   playwright: PlaywrightTestHost
 ): Promise<APIRequestContext> {
@@ -40,11 +31,13 @@ export async function createPlayerApiContext(
   })
 }
 
-export async function captureResponse(response: APIResponse) {
-  return {
-    status: response.status(),
-    body: await response.json(),
+export function requireGameSession(
+  context: APIRequestContext | undefined
+): APIRequestContext {
+  if (!context) {
+    throw new Error("Game session was not initialized")
   }
+  return context
 }
 
 export async function sendRequest(
@@ -63,5 +56,12 @@ export async function sendRequest(
       return context.patch(path, options)
     case "delete":
       return context.delete(path, options)
+  }
+}
+
+export async function captureResponse(response: APIResponse) {
+  return {
+    status: response.status(),
+    body: await response.json(),
   }
 }

@@ -87,25 +87,27 @@ test.describe("Game messaging user workflow", () => {
       })
     })
 
-    test("positions the toast stack for mobile and desktop viewports", async ({
+    test("positions the toast stack near the left edge on mobile", async ({
       page,
     }) => {
       const stack = page.getByRole("complementary", { name: "Game messages" })
       await page.setViewportSize({ width: 375, height: 812 })
-      const mobileBounds = await stack.boundingBox()
-      expect(mobileBounds).not.toBeNull()
-      expect(mobileBounds?.x).toBeGreaterThanOrEqual(0)
-      expect(mobileBounds?.x).toBeLessThan(20)
+      const bounds = await stack.boundingBox()
+      expect(bounds).not.toBeNull()
+      expect(bounds?.x).toBeGreaterThanOrEqual(0)
+      expect(bounds?.x).toBeLessThan(20)
+    })
 
+    test("positions the toast stack near the right edge on desktop", async ({
+      page,
+    }) => {
+      const stack = page.getByRole("complementary", { name: "Game messages" })
       await page.setViewportSize({ width: 1024, height: 768 })
-      const desktopBounds = await stack.boundingBox()
-      expect(desktopBounds).not.toBeNull()
-      expect(
-        1024 - (desktopBounds?.x ?? 0) - (desktopBounds?.width ?? 0)
-      ).toBeGreaterThanOrEqual(0)
-      expect(
-        1024 - (desktopBounds?.x ?? 0) - (desktopBounds?.width ?? 0)
-      ).toBeLessThan(40)
+      const bounds = await stack.boundingBox()
+      expect(bounds).not.toBeNull()
+      const rightOffset = 1024 - (bounds?.x ?? 0) - (bounds?.width ?? 0)
+      expect(rightOffset).toBeGreaterThanOrEqual(0)
+      expect(rightOffset).toBeLessThan(40)
     })
 
     test("applies and persists large-text mode", async ({ page }) => {
