@@ -45,6 +45,17 @@ export const playerRemoveSelfScript = `
     return plan
   end
 
+  local resetReadiness = resolveVotes and #plan.removals > 0
+  if resetReadiness then
+    for _, remainingPlayerId in ipairs(plan.playerIds) do
+      local ready =
+        redis.call("HGET", plan.players[remainingPlayerId].key, "ready")
+      if ready ~= "0" and ready ~= "1" then
+        return invalidGameState()
+      end
+    end
+  end
+
   local playerName = plan.players[playerId].name
   applyPlayerRemovals(
     gameKey,
@@ -53,6 +64,13 @@ export const playerRemoveSelfScript = `
     plan,
     resolveVotes
   )
+  if resetReadiness then
+    for _, remainingPlayerId in ipairs(plan.playerIds) do
+      if plan.active[remainingPlayerId] then
+        redis.call("HSET", plan.players[remainingPlayerId].key, "ready", "0")
+      end
+    end
+  end
   redis.call("HINCRBY", gameKey, "revision", 1)
   return { "${GAME_SCRIPT_RESULT.SUCCESS}", playerName }
 `
