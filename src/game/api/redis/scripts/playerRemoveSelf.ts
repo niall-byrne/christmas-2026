@@ -16,6 +16,9 @@ export const playerRemoveSelfScript = `
   if redis.call("EXISTS", gameKey) == 0 then
     return { "${ApiErrorCode.GAME_NOT_FOUND}" }
   end
+  if redis.call("HGET", gameKey, "level") ~= "0" then
+    return { "${ApiErrorCode.GAME_NOT_IN_LOBBY}" }
+  end
   if redis.call("EXISTS", playerKey) == 0 then
     return { "${ApiErrorCode.PLAYER_NOT_FOUND}" }
   end
@@ -26,9 +29,7 @@ export const playerRemoveSelfScript = `
     or not revisionCanIncrement(gameKey) then
     return invalidGameState()
   end
-
   local playerId = ARGV[1]
-  local resolveVotes = redis.call("HGET", gameKey, "level") == "0"
   local plan = playerRemovalPlan(
     gameKey,
     gamePlayersKey,
@@ -36,7 +37,7 @@ export const playerRemoveSelfScript = `
     playerId,
     nil,
     nil,
-    resolveVotes
+    true
   )
   if plan.error then
     return { plan.error }
@@ -45,7 +46,7 @@ export const playerRemoveSelfScript = `
     return plan
   end
 
-  local resetReadiness = resolveVotes and #plan.removals > 0
+  local resetReadiness = #plan.removals > 0
   if resetReadiness then
     for _, remainingPlayerId in ipairs(plan.playerIds) do
       local ready =
@@ -62,7 +63,7 @@ export const playerRemoveSelfScript = `
     gamePlayersKey,
     playerNamesKey,
     plan,
-    resolveVotes
+    true
   )
   if resetReadiness then
     for _, remainingPlayerId in ipairs(plan.playerIds) do

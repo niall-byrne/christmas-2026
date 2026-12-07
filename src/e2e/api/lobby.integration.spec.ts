@@ -1732,33 +1732,31 @@ test.describe("Lobby integration", () => {
       })
     })
 
-    test("allows self-removal and revokes player identity after the game starts", async () => {
+    test("rejects self-removal after the game starts", async () => {
+      const stateBeforeRemoval = await gameRead(roomSession, gameId)
+      const playerKey = redisKeys.gamePlayer(gameId, playerIds[0]!)
+      const redis = createTrackedRedisClient()
+      const playerBeforeRemoval = await redis.hgetall(playerKey)
+      const subscriber = await createTrackedSubscriber(gameId)
+
       const response = await playerSession.delete(playerPath(gameId))
 
-      expect(response.status()).toBe(200)
-      expect(response.headers()["set-cookie"]).toContain(
-        `game_player_${gameId}=`
-      )
-      expect(response.headers()["set-cookie"]).toContain("Max-Age=0")
-      expect(await gameRead(roomSession, gameId)).toMatchObject({
-        level: 1,
-        unassignedPlayers: [],
-        teams: expect.any(Array),
+      expect(response.status()).toBe(409)
+      expect(await response.json()).toMatchObject({
+        error: ApiErrorCode.GAME_NOT_IN_LOBBY,
       })
-      const redis = createTrackedRedisClient()
-      for (const remainingPlayerId of playerIds.slice(1)) {
-        expect(
-          await redis.hget(
-            redisKeys.gamePlayer(gameId, remainingPlayerId),
-            "ready"
-          )
-        ).toBe("1")
-      }
+      expect(response.headers()["set-cookie"]).toBeUndefined()
+      expect(await gameRead(roomSession, gameId)).toEqual(stateBeforeRemoval)
+      expect(await redis.hgetall(playerKey)).toEqual(playerBeforeRemoval)
+      expect(
+        await redis.sismember(redisKeys.players(gameId), playerIds[0]!)
+      ).toBe(1)
+      expect(await subscriber.hasMessageAfterPing()).toBe(false)
 
-      const staleIdentityRequest = await playerSession.post(readyPath(gameId))
-      expect(staleIdentityRequest.status()).toBe(401)
-      expect(await staleIdentityRequest.json()).toMatchObject({
-        error: ApiErrorCode.UNAUTHORIZED,
+      const identityRemainsValid = await playerSession.delete(readyPath(gameId))
+      expect(identityRemainsValid.status()).toBe(409)
+      expect(await identityRemainsValid.json()).toMatchObject({
+        error: ApiErrorCode.GAME_NOT_IN_LOBBY,
       })
     })
   })
