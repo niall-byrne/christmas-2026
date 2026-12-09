@@ -5,12 +5,12 @@ import { createApiContext, createPlayerApiContext } from "@/e2e/resources/api"
 import { gameSessionCreate, gameRead } from "@/e2e/resources/games"
 import { playerClaim } from "@/e2e/resources/players"
 import { teamCreate } from "@/e2e/resources/teams"
-import { createTestRedisClient } from "@/e2e/resources/redis"
-import { redisKeys } from "@/game/api/redis/redisKeys"
 import { TEST_FIXTURES } from "@/e2e/resources/fixtures"
+import { createLobbyTestHelpers } from "@/e2e/resources/lobbyTestHelpers"
 
 test.describe("Lobby-to-game transition", () => {
   const sessions: APIRequestContext[] = []
+  const lobby = createLobbyTestHelpers()
 
   function track(session: APIRequestContext) {
     sessions.push(session)
@@ -71,7 +71,10 @@ test.describe("Lobby-to-game transition", () => {
   }
 
   test.afterEach(async () => {
-    await Promise.all(sessions.splice(0).map((session) => session.dispose()))
+    await Promise.all([
+      ...sessions.splice(0).map((session) => session.dispose()),
+      lobby.dispose(),
+    ])
   })
 
   test.describe("with complete consensus", () => {
@@ -182,7 +185,7 @@ test.describe("Lobby-to-game transition", () => {
       expect(await response.json()).toMatchObject({
         error: ApiErrorCode.GAME_REVISION_CONFLICT,
       })
-      expect(await gameRead(roomSession, gameId)).toMatchObject({
+      expect(await lobby.createStateInspector().gameProgress(gameId)).toEqual({
         level: 0,
         revision: before.revision,
       })
@@ -321,58 +324,43 @@ test.describe("Lobby-to-game transition", () => {
     })
 
     test("reports corrupt team Redis state as internal server error", async () => {
-      const redis = createTestRedisClient()
-      try {
-        const before = await gameRead(roomSession, gameId)
-        await redis.del(redisKeys.teams(gameId))
-        await redis.set(redisKeys.teams(gameId), "not-a-set")
-        const response = await aliceSession.patch(gamePath(gameId), {
-          data: { level: 1, expectedRevision: before.revision },
-        })
+      const before = await gameRead(roomSession, gameId)
+      await lobby.createStateInspector().corruptTeamRegistry(gameId)
+      const response = await aliceSession.patch(gamePath(gameId), {
+        data: { level: 1, expectedRevision: before.revision },
+      })
 
-        expect(response.status()).toBe(500)
-        expect(await response.json()).toMatchObject({
-          error: ApiErrorCode.INTERNAL_SERVER_ERROR,
-        })
-        const gameHash = await redis.hgetall(redisKeys.game(gameId))
-        expect(gameHash).toMatchObject({
-          level: "0",
-          revision: String(before.revision),
-        })
-      } finally {
-        await redis.quit()
-      }
+      expect(response.status()).toBe(500)
+      expect(await response.json()).toMatchObject({
+        error: ApiErrorCode.INTERNAL_SERVER_ERROR,
+      })
+      expect(await lobby.createStateInspector().gameProgress(gameId)).toEqual({
+        level: 0,
+        revision: before.revision,
+      })
     })
 
     test("reports more than two players in a team as invalid state", async () => {
-      const redis = createTestRedisClient()
-      try {
-        const before = await gameRead(roomSession, gameId)
-        const teamIds = await redis.smembers(redisKeys.teams(gameId))
-        const teamId = teamIds[0]
-        if (!teamId) throw new Error("Expected one team")
+      const before = await gameRead(roomSession, gameId)
+      const team = before.teams[0]
+      if (!team) throw new Error("Expected one team")
 
-        await redis.sadd(
-          redisKeys.teamPlayers(gameId, teamId),
-          "123456789012345678901234"
-        )
+      await lobby
+        .createStateInspector()
+        .addTeamMember(gameId, team.teamId, "123456789012345678901234")
 
-        const response = await aliceSession.patch(gamePath(gameId), {
-          data: { level: 1, expectedRevision: before.revision },
-        })
+      const response = await aliceSession.patch(gamePath(gameId), {
+        data: { level: 1, expectedRevision: before.revision },
+      })
 
-        expect(response.status()).toBe(500)
-        expect(await response.json()).toMatchObject({
-          error: ApiErrorCode.INTERNAL_SERVER_ERROR,
-        })
-        const gameHash = await redis.hgetall(redisKeys.game(gameId))
-        expect(gameHash).toMatchObject({
-          level: "0",
-          revision: String(before.revision),
-        })
-      } finally {
-        await redis.quit()
-      }
+      expect(response.status()).toBe(500)
+      expect(await response.json()).toMatchObject({
+        error: ApiErrorCode.INTERNAL_SERVER_ERROR,
+      })
+      expect(await lobby.createStateInspector().gameProgress(gameId)).toEqual({
+        level: 0,
+        revision: before.revision,
+      })
     })
   })
 
@@ -643,36 +631,22 @@ test.describe("Lobby-to-game transition", () => {
     })
 
     test("returns game not found for an expired game identity lookup", async () => {
-      const redis = createTestRedisClient()
-      try {
-        await redis.del(redisKeys.game(gameId))
-        const response = await playerSession.get(
-          `${gamePath(gameId)}/players/me`
-        )
-        expect(response.status()).toBe(404)
-        expect(await response.json()).toMatchObject({
-          error: ApiErrorCode.GAME_NOT_FOUND,
-        })
-      } finally {
-        await redis.quit()
-      }
+      await lobby.createStateInspector().removeGameRecord(gameId)
+      const response = await playerSession.get(`${gamePath(gameId)}/players/me`)
+      expect(response.status()).toBe(404)
+      expect(await response.json()).toMatchObject({
+        error: ApiErrorCode.GAME_NOT_FOUND,
+      })
     })
 
     test("returns internal server error for a claimed player with missing name", async () => {
-      const redis = createTestRedisClient()
-      try {
-        await redis.hdel(redisKeys.gamePlayer(gameId, playerId), "name")
+      await lobby.createStateInspector().removePlayerName(gameId, playerId)
 
-        const response = await playerSession.get(
-          `${gamePath(gameId)}/players/me`
-        )
-        expect(response.status()).toBe(500)
-        expect(await response.json()).toMatchObject({
-          error: ApiErrorCode.INTERNAL_SERVER_ERROR,
-        })
-      } finally {
-        await redis.quit()
-      }
+      const response = await playerSession.get(`${gamePath(gameId)}/players/me`)
+      expect(response.status()).toBe(500)
+      expect(await response.json()).toMatchObject({
+        error: ApiErrorCode.INTERNAL_SERVER_ERROR,
+      })
     })
 
     test("expires an identity for a removed player", async () => {
