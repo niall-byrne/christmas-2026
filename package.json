@@ -15,7 +15,8 @@
     "test:e2e": "if [ -z \"$(docker ps -q -f 'name=^/redis$' -f 'status=running')\" ]; then trap 'docker compose down' EXIT INT TERM; docker compose up -d --wait redis; fi && playwright test",
     "test:watch": "vitest",
     "test": "vitest run",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "prepare": "husky"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -46,6 +47,7 @@
     "@vitejs/plugin-react-swc": "^4.3.3",
     "eslint": "^9",
     "eslint-config-next": "^16.4.6",
+    "husky": "^9.1.7",
     "jsdom": "^29.1.1",
     "prettier": "^3.10.0",
     "prettier-plugin-tailwindcss": "^0.8.1",
