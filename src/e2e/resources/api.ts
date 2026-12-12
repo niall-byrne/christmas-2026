@@ -1,5 +1,7 @@
 import { type APIRequestContext, type APIResponse } from "@playwright/test"
 
+export const E2E_BASE_URL = `http://localhost:${process.env.PLAYWRIGHT_PORT ?? "3000"}`
+
 export interface PlaywrightTestHost {
   request: {
     newContext(options: {
@@ -12,7 +14,7 @@ export interface PlaywrightTestHost {
 export async function createApiContext(
   playwright: PlaywrightTestHost
 ): Promise<APIRequestContext> {
-  return playwright.request.newContext({ baseURL: "http://127.0.0.1:3000" })
+  return playwright.request.newContext({ baseURL: E2E_BASE_URL })
 }
 
 export async function createPlayerApiContext(
@@ -21,7 +23,7 @@ export async function createPlayerApiContext(
 ): Promise<APIRequestContext> {
   const storageState = await session.storageState()
   return playwright.request.newContext({
-    baseURL: "http://127.0.0.1:3000",
+    baseURL: E2E_BASE_URL,
     storageState: {
       ...storageState,
       cookies: storageState.cookies.filter(

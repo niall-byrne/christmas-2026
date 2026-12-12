@@ -1,7 +1,8 @@
 import { defineConfig } from "@playwright/test"
+import { E2E_BASE_URL } from "@/e2e/resources/api"
 import { E2E_REDIS_URL } from "@/e2e/resources/redis"
 
-const port = 3000
+const port = Number(process.env.PLAYWRIGHT_PORT ?? 3000)
 
 export default defineConfig({
   testDir: "./src/e2e",
@@ -9,15 +10,15 @@ export default defineConfig({
   workers: 1,
   reporter: "list",
   use: {
-    baseURL: `http://localhost:${port}`,
+    baseURL: E2E_BASE_URL,
     launchOptions: {
       executablePath:
         "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     },
   },
   webServer: {
-    command: "npm run dev:next",
-    url: `http://localhost:${port}`,
+    command: `node scripts/prepare-e2e-tsconfig.mjs && npm run dev:next -- --port ${port}`,
+    url: E2E_BASE_URL,
     reuseExistingServer: false,
     timeout: 120_000,
     env: {
@@ -25,6 +26,8 @@ export default defineConfig({
       REDIS_URL: E2E_REDIS_URL,
       GAME_AUTH_RATE_LIMIT_MAX_REQUESTS: "10",
       GAME_AUTH_RATE_LIMIT_WINDOW_SECONDS: "900",
+      NEXT_DIST_DIR: process.env.NEXT_DIST_DIR ?? `.next-e2e-${port}`,
+      NEXT_TSCONFIG_PATH: "tsconfig.e2e.generated.json",
     },
   },
 })

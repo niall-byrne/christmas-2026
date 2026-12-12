@@ -98,6 +98,22 @@ describe("useGameState", () => {
     gameClientState.clearSnapshot(TEST_FIXTURES.gameId)
   })
 
+  describe("when subscription is disabled", () => {
+    it("does not open the event stream until enabled", () => {
+      const hook = renderHook(
+        ({ enabled }: { enabled: boolean }) =>
+          useGameState(TEST_FIXTURES.gameId, enabled),
+        { initialProps: { enabled: false } }
+      )
+
+      expect(MockEventSource.instances).toHaveLength(0)
+
+      hook.rerender({ enabled: true })
+
+      expect(MockEventSource.instances).toHaveLength(1)
+    })
+  })
+
   afterEach(() => {
     cleanup()
     gameClientState.clearSnapshot(TEST_FIXTURES.gameId)

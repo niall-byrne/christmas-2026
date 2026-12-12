@@ -17,7 +17,9 @@
 
 # next.js
 /.next/
+/.next-e2e*/
 /out/
+/tsconfig.e2e.generated.json
 
 # production
 /build

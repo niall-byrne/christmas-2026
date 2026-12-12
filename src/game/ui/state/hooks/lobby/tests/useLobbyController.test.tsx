@@ -1,0 +1,391 @@
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import {
+  GAME_LOBBY_LEVEL,
+  type GameReadResponse,
+} from "@/contracts/game/api/data/game"
+import type { PlayerRemovalVoteStatusResponse } from "@/contracts/game/api/data/player"
+import { useLobbyController } from "@/game/ui/state/hooks/lobby/useLobbyController"
+import { gameClientState } from "@/game/ui/state/clientState"
+import { lobbyTeamColors } from "@/game/ui/strings/lobby"
+
+const useGameStateMock = vi.hoisted(() => vi.fn())
+vi.mock("@/game/ui/state/hooks/useGameState", () => ({
+  useGameState: useGameStateMock,
+}))
+
+type HookResult = {
+  result: { current: ReturnType<typeof useLobbyController> }
+}
+
+describe("useLobbyController", () => {
+  const TEST_FIXTURES = {
+    gameId: "a1b2c3d4e5f6g7h8i9j0k1l2",
+    createdAt: "2026-12-12T00:00:00.000Z",
+    playerId: "m1n2b3v4c5x6z7l8k9j0h1g2",
+    playerName: "Alex",
+    teamId: "z9y8x7w6v5u4t3s2r1q0p9o8",
+    teamName: "North",
+    nameToClaim: "Sam",
+    errorMessage: "Team is full.",
+    voteTargetId: "a9b8c7d6e5f4g3h2i1j0k9l8",
+  } as const
+
+  function snapshot(options?: {
+    includeLocalPlayer?: boolean
+    includeUnassignedPlayer?: boolean
+    revision?: number
+    ready?: boolean
+  }): GameReadResponse {
+    const players = options?.includeLocalPlayer
+      ? [
+          {
+            playerId: TEST_FIXTURES.playerId,
+            name: TEST_FIXTURES.playerName,
+            ready: options.ready ?? false,
+          },
+        ]
+      : []
+    return {
+      gameId: TEST_FIXTURES.gameId,
+      name: "Lobby",
+      level: GAME_LOBBY_LEVEL,
+      revision: options?.revision ?? 3,
+      createdAt: TEST_FIXTURES.createdAt,
+      recipients: ["Alex", "Sam"],
+      teams: [
+        {
+          teamId: TEST_FIXTURES.teamId,
+          name: TEST_FIXTURES.teamName,
+          color: lobbyTeamColors[0].value,
+          score: 0,
+          players,
+        },
+      ],
+      unassignedPlayers: options?.includeUnassignedPlayer
+        ? [
+            {
+              playerId: TEST_FIXTURES.playerId,
+              name: TEST_FIXTURES.nameToClaim,
+              ready: false,
+            },
+          ]
+        : [],
+    }
+  }
+
+  function identityResponse(
+    teamId: string | null = TEST_FIXTURES.teamId
+  ): Response {
+    return Response.json({
+      playerId: TEST_FIXTURES.playerId,
+      name: TEST_FIXTURES.playerName,
+      teamId,
+    })
+  }
+
+  function configureAuthorizedSnapshot(
+    currentSnapshot = snapshot(),
+    identity: Response = new Response(null, { status: 401 })
+  ) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith("/players/me")) return identity.clone()
+        return Response.json(currentSnapshot)
+      })
+    )
+  }
+
+  afterEach(() => {
+    cleanup()
+    gameClientState.clearSnapshot(TEST_FIXTURES.gameId)
+    localStorage.clear()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  describe("when room snapshot access is unauthorized", () => {
+    let hook: HookResult
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(null, { status: 401 }))
+      )
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "password")
+          throw new Error("Room password state has not loaded")
+      })
+    })
+
+    it("shows the room password state without subscribing before authorization", () => {
+      expect(hook.result.current.view).toBe("password")
+      expect(useGameStateMock).toHaveBeenLastCalledWith(
+        TEST_FIXTURES.gameId,
+        false
+      )
+    })
+  })
+
+  describe("when the game snapshot is unavailable", () => {
+    let hook: HookResult
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(null, { status: 404 }))
+      )
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "unavailable")
+          throw new Error("Unavailable game state has not loaded")
+      })
+    })
+
+    it("shows the unavailable-game state", () => {
+      expect(hook.result.current.view).toBe("unavailable")
+    })
+  })
+
+  describe("when the room snapshot loads and identity is unauthorized", () => {
+    let hook: HookResult
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      configureAuthorizedSnapshot()
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "claim")
+          throw new Error("Name claim state has not loaded")
+      })
+    })
+
+    it("offers only names not already claimed in the game", () => {
+      expect(hook.result.current.availableNames).toEqual(["Alex", "Sam"])
+    })
+  })
+
+  describe("when the authenticated player is present in the snapshot", () => {
+    let hook: HookResult
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      configureAuthorizedSnapshot(
+        snapshot({ includeLocalPlayer: true }),
+        identityResponse()
+      )
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "ready")
+          throw new Error("Ready state has not loaded")
+      })
+    })
+
+    it("restores the authenticated identity as lobby metadata", () => {
+      expect(hook.result.current.identity).toEqual({
+        playerId: TEST_FIXTURES.playerId,
+        name: TEST_FIXTURES.playerName,
+        teamId: TEST_FIXTURES.teamId,
+      })
+      expect(
+        localStorage.getItem(`lobby.identity.${TEST_FIXTURES.gameId}`)
+      ).toBe(
+        JSON.stringify({
+          playerId: TEST_FIXTURES.playerId,
+          name: TEST_FIXTURES.playerName,
+          teamId: TEST_FIXTURES.teamId,
+        })
+      )
+    })
+  })
+
+  describe("when the authenticated player is absent from the snapshot", () => {
+    let hook: HookResult
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      localStorage.setItem(
+        `lobby.identity.${TEST_FIXTURES.gameId}`,
+        JSON.stringify({
+          playerId: TEST_FIXTURES.playerId,
+          name: TEST_FIXTURES.playerName,
+          teamId: TEST_FIXTURES.teamId,
+        })
+      )
+      configureAuthorizedSnapshot(snapshot(), identityResponse())
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "claim")
+          throw new Error("Name claim state has not loaded")
+      })
+    })
+
+    it("clears stale browser identity metadata", () => {
+      expect(hook.result.current.identity).toBeNull()
+      expect(
+        localStorage.getItem(`lobby.identity.${TEST_FIXTURES.gameId}`)
+      ).toBeNull()
+    })
+  })
+
+  describe("when a claim-name request succeeds", () => {
+    let hook: HookResult
+    let claimResult: boolean
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      configureAuthorizedSnapshot()
+      const request = vi.mocked(fetch)
+      let claimed = false
+      request.mockImplementation(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input)
+          if (url.endsWith("/players/me"))
+            return new Response(null, { status: 401 })
+          if (url.endsWith("/players") && init?.method === "POST") {
+            claimed = true
+            return Response.json({
+              playerId: TEST_FIXTURES.playerId,
+              name: TEST_FIXTURES.nameToClaim,
+              teamId: null,
+            })
+          }
+          return Response.json(
+            snapshot({
+              includeUnassignedPlayer: claimed,
+              revision: claimed ? 4 : 3,
+            })
+          )
+        }
+      )
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "claim")
+          throw new Error("Name claim state has not loaded")
+      })
+      await act(async () => {
+        claimResult = await hook.result.current.claimName(
+          TEST_FIXTURES.nameToClaim
+        )
+      })
+    })
+
+    it("claims the configured name and stores the returned identity", () => {
+      expect(claimResult).toBe(true)
+      expect(hook.result.current.identity).toEqual({
+        playerId: TEST_FIXTURES.playerId,
+        name: TEST_FIXTURES.nameToClaim,
+        teamId: null,
+      })
+      expect(hook.result.current.view).toBe("ready")
+    })
+  })
+
+  describe("when a team mutation fails", () => {
+    let hook: HookResult
+    let mutationResult: unknown
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      configureAuthorizedSnapshot()
+      const request = vi.mocked(fetch)
+      request.mockImplementation(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input)
+          if (url.endsWith("/players/me"))
+            return new Response(null, { status: 401 })
+          if (
+            url.endsWith(`/teams/${TEST_FIXTURES.teamId}/players`) &&
+            init?.method === "POST"
+          ) {
+            return Response.json(
+              { message: TEST_FIXTURES.errorMessage, error: "TEAM_FULL" },
+              { status: 409 }
+            )
+          }
+          return Response.json(snapshot())
+        }
+      )
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "claim")
+          throw new Error("Name claim state has not loaded")
+      })
+      await act(async () => {
+        mutationResult = await hook.result.current.joinTeam(
+          TEST_FIXTURES.teamId
+        )
+      })
+    })
+
+    it("keeps the mutation error available to the nearby control", () => {
+      expect(mutationResult).toBeNull()
+      expect(hook.result.current.mutationError).toBe(TEST_FIXTURES.errorMessage)
+    })
+  })
+
+  describe("when removal status is requested for one target", () => {
+    let hook: HookResult
+    let status: PlayerRemovalVoteStatusResponse | null
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      configureAuthorizedSnapshot()
+      const request = vi.mocked(fetch)
+      request.mockImplementation(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith("/players/me"))
+          return new Response(null, { status: 401 })
+        if (
+          url.includes(`/players/${TEST_FIXTURES.voteTargetId}/remove-vote`)
+        ) {
+          return Response.json({
+            targetPlayerId: TEST_FIXTURES.voteTargetId,
+            pending: true,
+            approved: false,
+          })
+        }
+        return Response.json(snapshot())
+      })
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "claim")
+          throw new Error("Name claim state has not loaded")
+      })
+      await act(async () => {
+        status = await hook.result.current.getVoteStatus(
+          TEST_FIXTURES.voteTargetId
+        )
+      })
+    })
+
+    it("returns only pending and caller-specific approval status", () => {
+      expect(status).toEqual({
+        targetPlayerId: TEST_FIXTURES.voteTargetId,
+        pending: true,
+        approved: false,
+      })
+    })
+  })
+})
