@@ -37,5 +37,12 @@ export const gameReadSnapshotScript = `
     end
   end
 
-  return { "${GAME_SCRIPT_RESULT.SUCCESS}", gameHash, cardsHash, teams, unassigned }
+  return {
+    "${GAME_SCRIPT_RESULT.SUCCESS}",
+    gameHash,
+    cardsHash,
+    teams,
+    unassigned,
+    gamePlayerIds
+  }
 `

@@ -105,17 +105,19 @@ test.describe("Lobby-to-game transition", () => {
     test("starts at level 1 and increments revision once", async () => {
       const before = await gameRead(roomSession, gameId)
       const response = await aliceSession.patch(gamePath(gameId), {
-        data: { level: 1, expectedRevision: before.revision },
+        data: { level: 1, expectedRevision: before.game.revision },
       })
 
       expect(response.status()).toBe(200)
       expect(await gameRead(roomSession, gameId)).toMatchObject({
-        level: 1,
-        revision: before.revision + 1,
+        game: {
+          currentLevel: 1,
+          revision: before.game.revision + 1,
+        },
       })
 
       const stale = await aliceSession.patch(gamePath(gameId), {
-        data: { level: 1, expectedRevision: before.revision },
+        data: { level: 1, expectedRevision: before.game.revision },
       })
       expect(stale.status()).toBe(409)
       expect(await stale.json()).toMatchObject({
@@ -123,7 +125,7 @@ test.describe("Lobby-to-game transition", () => {
       })
 
       const restarted = await aliceSession.patch(gamePath(gameId), {
-        data: { level: 1, expectedRevision: before.revision + 1 },
+        data: { level: 1, expectedRevision: before.game.revision + 1 },
       })
       expect(restarted.status()).toBe(409)
       expect(await restarted.json()).toMatchObject({
@@ -158,7 +160,7 @@ test.describe("Lobby-to-game transition", () => {
             status: response.status(),
             body: await response.json(),
             state: await gameRead(roomSession, gameId),
-            revisionBefore: before.revision,
+            revisionBefore: before.game.revision,
           }
         })
 
@@ -167,9 +169,11 @@ test.describe("Lobby-to-game transition", () => {
           expect(scenario.body).toMatchObject({
             error: ApiErrorCode.INVALID_EXPECTED_REVISION,
           })
-          expect(scenario.state).toMatchObject({ level: 0 })
           expect(scenario.state).toMatchObject({
-            revision: scenario.revisionBefore,
+            game: { currentLevel: 0 },
+          })
+          expect(scenario.state).toMatchObject({
+            game: { revision: scenario.revisionBefore },
           })
         })
       })
@@ -178,7 +182,7 @@ test.describe("Lobby-to-game transition", () => {
     test("rejects a stale expected revision", async () => {
       const before = await gameRead(roomSession, gameId)
       const response = await aliceSession.patch(gamePath(gameId), {
-        data: { level: 1, expectedRevision: before.revision - 1 },
+        data: { level: 1, expectedRevision: before.game.revision - 1 },
       })
 
       expect(response.status()).toBe(409)
@@ -187,7 +191,7 @@ test.describe("Lobby-to-game transition", () => {
       })
       expect(await lobby.createStateInspector().gameProgress(gameId)).toEqual({
         level: 0,
-        revision: before.revision,
+        revision: before.game.revision,
       })
     })
 
@@ -206,7 +210,7 @@ test.describe("Lobby-to-game transition", () => {
       await bobSession.delete(readyPath(gameId))
       const before = await gameRead(roomSession, gameId)
       const response = await aliceSession.patch(gamePath(gameId), {
-        data: { level: 1, expectedRevision: before.revision },
+        data: { level: 1, expectedRevision: before.game.revision },
       })
 
       expect(response.status()).toBe(409)
@@ -220,16 +224,18 @@ test.describe("Lobby-to-game transition", () => {
       const response = await aliceSession.patch(gamePath(gameId), {
         data: {
           level: 1,
-          expectedRevision: before.revision,
+          expectedRevision: before.game.revision,
           name: "Should not change",
         },
       })
 
       expect(response.status()).toBe(400)
       expect(await gameRead(roomSession, gameId)).toMatchObject({
-        level: 0,
-        name: before.name,
-        revision: before.revision,
+        game: {
+          name: before.game.name,
+          revision: before.game.revision,
+          currentLevel: 0,
+        },
       })
     })
 
@@ -237,7 +243,7 @@ test.describe("Lobby-to-game transition", () => {
       await bobSession.delete(teamPlayersPath(gameId, teamId))
       const before = await gameRead(roomSession, gameId)
       const response = await aliceSession.patch(gamePath(gameId), {
-        data: { level: 1, expectedRevision: before.revision },
+        data: { level: 1, expectedRevision: before.game.revision },
       })
 
       expect(response.status()).toBe(409)
@@ -250,7 +256,7 @@ test.describe("Lobby-to-game transition", () => {
       const anonymous = track(await createApiContext(playwright))
       const before = await gameRead(roomSession, gameId)
       const response = await anonymous.patch(gamePath(gameId), {
-        data: { level: 1, expectedRevision: before.revision },
+        data: { level: 1, expectedRevision: before.game.revision },
       })
 
       expect(response.status()).toBe(401)
@@ -262,7 +268,7 @@ test.describe("Lobby-to-game transition", () => {
     test("requires a valid player identity", async () => {
       const before = await gameRead(roomSession, gameId)
       const response = await roomSession.patch(gamePath(gameId), {
-        data: { level: 1, expectedRevision: before.revision },
+        data: { level: 1, expectedRevision: before.game.revision },
       })
 
       expect(response.status()).toBe(401)
@@ -299,7 +305,7 @@ test.describe("Lobby-to-game transition", () => {
     test("allows exactly one concurrent start request", async () => {
       const before = await gameRead(roomSession, gameId)
       const bodies = {
-        data: { level: 1, expectedRevision: before.revision },
+        data: { level: 1, expectedRevision: before.game.revision },
       }
       const responses = await Promise.all([
         aliceSession.patch(gamePath(gameId), bodies),
@@ -318,8 +324,10 @@ test.describe("Lobby-to-game transition", () => {
         })
       }
       expect(await gameRead(roomSession, gameId)).toMatchObject({
-        level: 1,
-        revision: before.revision + 1,
+        game: {
+          currentLevel: 1,
+          revision: before.game.revision + 1,
+        },
       })
     })
 
@@ -327,7 +335,7 @@ test.describe("Lobby-to-game transition", () => {
       const before = await gameRead(roomSession, gameId)
       await lobby.createStateInspector().corruptTeamRegistry(gameId)
       const response = await aliceSession.patch(gamePath(gameId), {
-        data: { level: 1, expectedRevision: before.revision },
+        data: { level: 1, expectedRevision: before.game.revision },
       })
 
       expect(response.status()).toBe(500)
@@ -336,7 +344,7 @@ test.describe("Lobby-to-game transition", () => {
       })
       expect(await lobby.createStateInspector().gameProgress(gameId)).toEqual({
         level: 0,
-        revision: before.revision,
+        revision: before.game.revision,
       })
     })
 
@@ -350,7 +358,7 @@ test.describe("Lobby-to-game transition", () => {
         .addTeamMember(gameId, team.teamId, "123456789012345678901234")
 
       const response = await aliceSession.patch(gamePath(gameId), {
-        data: { level: 1, expectedRevision: before.revision },
+        data: { level: 1, expectedRevision: before.game.revision },
       })
 
       expect(response.status()).toBe(500)
@@ -359,7 +367,7 @@ test.describe("Lobby-to-game transition", () => {
       })
       expect(await lobby.createStateInspector().gameProgress(gameId)).toEqual({
         level: 0,
-        revision: before.revision,
+        revision: before.game.revision,
       })
     })
   })
@@ -381,7 +389,7 @@ test.describe("Lobby-to-game transition", () => {
       await playerClaim(playerSession, gameId, "Alice")
       const before = await gameRead(roomSession, gameId)
       const response = await playerSession.patch(gamePath(gameId), {
-        data: { level: 1, expectedRevision: before.revision },
+        data: { level: 1, expectedRevision: before.game.revision },
       })
 
       expect(response.status()).toBe(409)
@@ -401,7 +409,7 @@ test.describe("Lobby-to-game transition", () => {
 
       const before = await gameRead(roomSession, gameId)
       const response = await playerSession.patch(gamePath(gameId), {
-        data: { level: 1, expectedRevision: before.revision },
+        data: { level: 1, expectedRevision: before.game.revision },
       })
 
       expect(response.status()).toBe(409)
@@ -421,7 +429,7 @@ test.describe("Lobby-to-game transition", () => {
 
       const before = await gameRead(roomSession, gameId)
       const response = await playerSession.patch(gamePath(gameId), {
-        data: { level: 1, expectedRevision: before.revision },
+        data: { level: 1, expectedRevision: before.game.revision },
       })
 
       expect(response.status()).toBe(409)
@@ -495,13 +503,15 @@ test.describe("Lobby-to-game transition", () => {
       const before = await gameRead(maxRoom, fixture.gameId)
       const response = await playerSessions[0]!.patch(
         gamePath(fixture.gameId),
-        { data: { level: 1, expectedRevision: before.revision } }
+        { data: { level: 1, expectedRevision: before.game.revision } }
       )
 
       expect(response.status()).toBe(200)
       expect(await gameRead(maxRoom, fixture.gameId)).toMatchObject({
-        level: 1,
-        revision: before.revision + 1,
+        game: {
+          currentLevel: 1,
+          revision: before.game.revision + 1,
+        },
       })
     })
 
@@ -554,7 +564,7 @@ test.describe("Lobby-to-game transition", () => {
         gameId = scenario.gameId
         room = scenario.room
         playerSessions = scenario.playerSessions
-        beforeRevision = (await gameRead(room, gameId)).revision
+        beforeRevision = (await gameRead(room, gameId)).game.revision
 
         responses = await Promise.all([
           playerSessions[5]!.post(`${gamePath(gameId)}/teams`, {
@@ -577,7 +587,7 @@ test.describe("Lobby-to-game transition", () => {
           error: ApiErrorCode.TEAMS_LIMIT_REACHED,
         })
         expect(after.teams).toHaveLength(6)
-        expect(after.revision).toBe(beforeRevision + 1)
+        expect(after.game.revision).toBe(beforeRevision + 1)
       })
     })
   })

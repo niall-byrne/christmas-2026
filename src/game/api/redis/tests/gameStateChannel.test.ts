@@ -23,14 +23,18 @@ describe("gameStateChannel", () => {
       channel.schema.safeParse({
         type: GameEventType.STATE_CHANGED,
         data: {
-          gameId: TEST_FIXTURES.gameId,
-          name: "Holiday Game",
-          level: 0,
-          revision: 1,
-          createdAt: TEST_FIXTURES.createdAt,
-          recipients: [],
+          game: {
+            gameId: TEST_FIXTURES.gameId,
+            name: "Holiday Game",
+            currentLevel: 0,
+            revision: 1,
+            createdAt: TEST_FIXTURES.createdAt,
+            recipients: [],
+          },
           teams: [],
-          unassignedPlayers: [],
+          players: [],
+          lobby: { readinessByPlayerId: {} },
+          levels: {},
         },
       }).success
     ).toBe(true)

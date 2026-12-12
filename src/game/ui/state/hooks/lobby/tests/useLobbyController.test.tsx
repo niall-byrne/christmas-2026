@@ -43,40 +43,51 @@ describe("useLobbyController", () => {
     revision?: number
     ready?: boolean
   }): GameReadResponse {
-    const players = options?.includeLocalPlayer
+    const players: GameReadResponse["players"] = options?.includeLocalPlayer
       ? [
           {
             playerId: TEST_FIXTURES.playerId,
             name: TEST_FIXTURES.playerName,
-            ready: options.ready ?? false,
+            teamId: TEST_FIXTURES.teamId,
           },
         ]
       : []
+    if (options?.includeUnassignedPlayer) {
+      players.push({
+        playerId: TEST_FIXTURES.playerId,
+        name: TEST_FIXTURES.nameToClaim,
+        teamId: null,
+      })
+    }
     return {
-      gameId: TEST_FIXTURES.gameId,
-      name: "Lobby",
-      level: GAME_LOBBY_LEVEL,
-      revision: options?.revision ?? 3,
-      createdAt: TEST_FIXTURES.createdAt,
-      recipients: ["Alex", "Sam"],
+      game: {
+        gameId: TEST_FIXTURES.gameId,
+        name: "Lobby",
+        currentLevel: GAME_LOBBY_LEVEL,
+        revision: options?.revision ?? 3,
+        createdAt: TEST_FIXTURES.createdAt,
+        recipients: ["Alex", "Sam"],
+      },
+      players,
+      lobby: {
+        readinessByPlayerId: Object.fromEntries(
+          players.map((player) => [
+            player.playerId,
+            player.playerId === TEST_FIXTURES.playerId
+              ? (options?.ready ?? false)
+              : false,
+          ])
+        ),
+      },
+      levels: {},
       teams: [
         {
           teamId: TEST_FIXTURES.teamId,
           name: TEST_FIXTURES.teamName,
           color: lobbyTeamColors[0].value,
           score: 0,
-          players,
         },
       ],
-      unassignedPlayers: options?.includeUnassignedPlayer
-        ? [
-            {
-              playerId: TEST_FIXTURES.playerId,
-              name: TEST_FIXTURES.nameToClaim,
-              ready: false,
-            },
-          ]
-        : [],
     }
   }
 
@@ -86,37 +97,31 @@ describe("useLobbyController", () => {
     unassigned?: boolean
   }): GameReadResponse {
     const base = snapshot({ includeLocalPlayer: true, ready: true })
-    const team = base.teams[0]
-    if (!team) throw new Error("Consensus fixture team is missing")
     return {
       ...base,
-      revision: options?.revision ?? base.revision,
-      teams: [
+      game: {
+        gameId: base.game.gameId,
+        name: base.game.name,
+        revision: options?.revision ?? base.game.revision,
+        createdAt: base.game.createdAt,
+        recipients: base.game.recipients,
+        currentLevel: GAME_LOBBY_LEVEL,
+      },
+      players: [
+        ...base.players,
         {
-          ...team,
-          players: [
-            {
-              playerId: TEST_FIXTURES.playerId,
-              name: TEST_FIXTURES.playerName,
-              ready: options?.ready ?? true,
-            },
-            {
-              playerId: TEST_FIXTURES.secondPlayerId,
-              name: "Jordan",
-              ready: true,
-            },
-          ],
+          playerId: TEST_FIXTURES.secondPlayerId,
+          name: "Jordan",
+          teamId: options?.unassigned ? null : TEST_FIXTURES.teamId,
         },
       ],
-      unassignedPlayers: options?.unassigned
-        ? [
-            {
-              playerId: TEST_FIXTURES.secondPlayerId,
-              name: "Jordan",
-              ready: false,
-            },
-          ]
-        : [],
+      lobby: {
+        readinessByPlayerId: {
+          ...base.lobby.readinessByPlayerId,
+          [TEST_FIXTURES.playerId]: options?.ready ?? true,
+          [TEST_FIXTURES.secondPlayerId]: !options?.unassigned,
+        },
+      },
     }
   }
 
@@ -465,15 +470,16 @@ describe("useLobbyController", () => {
   describe("when checking lobby consensus", () => {
     it("requires complete teams, no unassigned players, all players ready, and lobby level", () => {
       const complete = consensusSnapshot()
-      const team = complete.teams[0]
-      if (!team) throw new Error("Consensus fixture team is missing")
-      const player = team.players[0]
+      const player = complete.players[0]
       if (!player) throw new Error("Consensus fixture player is missing")
       const incomplete = {
         ...complete,
-        teams: [{ ...team, players: [player] }],
+        players: [player],
       }
-      const inProgress = { ...complete, level: 1 as const }
+      const inProgress = {
+        ...complete,
+        game: { ...complete.game, currentLevel: 1 as const },
+      }
 
       expect(hasLobbyConsensus(complete)).toBe(true)
       expect(hasLobbyConsensus(incomplete)).toBe(false)

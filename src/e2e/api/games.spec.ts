@@ -79,11 +79,13 @@ test.describe("Game endpoints", () => {
 
           await test.step("Redis game state", () => {
             expect(scenario.gameState).toMatchObject({
-              gameId: scenario.gameId,
-              name: TEST_FIXTURES.game.name,
-              level: 0,
-              revision: 1,
-              recipients: ["Alice", "Bob"],
+              game: {
+                gameId: scenario.gameId,
+                name: TEST_FIXTURES.game.name,
+                currentLevel: 0,
+                revision: 1,
+                recipients: ["Alice", "Bob"],
+              },
             })
           })
         })
@@ -371,8 +373,10 @@ test.describe("Game endpoints", () => {
       test("returns the game snapshot", () => {
         expect(scenario.responseStatus).toBe(200)
         expect(scenario.responseBody).toMatchObject({
-          gameId: expect.any(String),
-          name: TEST_FIXTURES.game.name,
+          game: {
+            gameId: expect.any(String),
+            name: TEST_FIXTURES.game.name,
+          },
           teams: [],
         })
       })
@@ -521,8 +525,10 @@ test.describe("Game endpoints", () => {
 
         await test.step("Redis game state", () => {
           expect(scenario.gameState).toMatchObject({
-            gameId: scenario.gameId,
-            name: "Updated Playwright game",
+            game: {
+              gameId: scenario.gameId,
+              name: "Updated Playwright game",
+            },
           })
         })
       })
@@ -534,7 +540,7 @@ test.describe("Game endpoints", () => {
         const before = await gameRead(activeSession, scenario.gameId)
         const response = await playerSession!.patch(
           `/api/v1/games/${scenario.gameId}`,
-          { data: { level: 1, expectedRevision: before.revision } }
+          { data: { level: 1, expectedRevision: before.game.revision } }
         )
         expect(response.status()).toBe(200)
         expect(await response.json()).toMatchObject({
@@ -543,9 +549,11 @@ test.describe("Game endpoints", () => {
           level: 1,
         })
         expect(await gameRead(activeSession, scenario.gameId)).toMatchObject({
-          gameId: scenario.gameId,
-          name: "Updated Playwright game",
-          level: 1,
+          game: {
+            gameId: scenario.gameId,
+            name: "Updated Playwright game",
+            currentLevel: 1,
+          },
         })
       })
 
@@ -559,7 +567,7 @@ test.describe("Game endpoints", () => {
           await setupConsensus(playwright)
           const activeSession = requireGameSession(session)
           eventSubscription = await subscribeToGameStateEvents(scenario.gameId)
-          beforeRevision = (await gameRead(activeSession, scenario.gameId))
+          beforeRevision = (await gameRead(activeSession, scenario.gameId)).game
             .revision
           const response = await playerSession!.patch(
             `/api/v1/games/${scenario.gameId}`,
@@ -576,7 +584,7 @@ test.describe("Game endpoints", () => {
             type: GameEventType.STATE_CHANGED,
             data: state,
           })
-          expect(state.revision).toBe(beforeRevision + 1)
+          expect(state.game.revision).toBe(beforeRevision + 1)
         })
       })
 
@@ -592,7 +600,7 @@ test.describe("Game endpoints", () => {
           eventSubscription = await subscribeToGameStateEvents(scenario.gameId)
           const response = await activeSession.patch(
             `/api/v1/games/${scenario.gameId}`,
-            { data: { name: before.name } }
+            { data: { name: before.game.name } }
           )
           responseStatus = response.status()
           after = await gameRead(activeSession, scenario.gameId)

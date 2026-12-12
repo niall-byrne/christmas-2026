@@ -8,14 +8,18 @@ describe("gameStateChangedEventSchema", () => {
     event: {
       type: GameEventType.STATE_CHANGED,
       data: {
-        gameId: "a1b2c3d4e5f6g7h8i9j0k1l2",
-        name: "Holiday Game",
-        level: 0,
-        revision: 1,
-        createdAt: "2026-11-14T00:00:00.000Z",
-        recipients: [],
+        game: {
+          gameId: "a1b2c3d4e5f6g7h8i9j0k1l2",
+          name: "Holiday Game",
+          currentLevel: 0,
+          revision: 1,
+          createdAt: "2026-11-14T00:00:00.000Z",
+          recipients: [],
+        },
         teams: [],
-        unassignedPlayers: [],
+        players: [],
+        lobby: { readinessByPlayerId: {} },
+        levels: {},
       },
     },
   } as const

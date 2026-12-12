@@ -1,6 +1,6 @@
 import type { CardState } from "@/contracts/game/api/data/card"
 import type { TeamState } from "@/contracts/game/api/data/team"
-import type { PlayerUnassignedState } from "@/contracts/game/api/data/player"
+import type { GamePlayerState } from "@/contracts/game/api/data/player"
 
 type LessThan<
   N extends number,
@@ -38,26 +38,46 @@ export interface GameJoinResponse {
   gameId: string
 }
 
-// GET /api/v1/games/[gameId]
-interface BaseGameResponse {
+interface GameSnapshotMetadata {
   gameId: string
   name: string
   revision: number
   createdAt: string
+  currentLevel: GameLevel
   recipients: string[]
+}
+
+interface GameCompletionState {
+  bonusCard: string
+  cards: CardState[]
+}
+
+interface GameLobbyState {
+  readinessByPlayerId: Record<string, boolean>
+}
+
+interface GameReadResponseBase {
   teams: TeamState[]
-  unassignedPlayers: PlayerUnassignedState[]
+  players: GamePlayerState[]
+  lobby: GameLobbyState
+  levels: Record<string, unknown>
+}
+
+interface ActiveGameReadResponse extends GameReadResponseBase {
+  game: Omit<GameSnapshotMetadata, "currentLevel"> & {
+    currentLevel: ActiveGameLevel
+  }
+}
+
+interface CompletedGameReadResponse extends GameReadResponseBase {
+  game: Omit<GameSnapshotMetadata, "currentLevel"> & {
+    currentLevel: CompletedGameLevel
+    completion: GameCompletionState
+  }
 }
 
 export type GameReadResponse =
-  | (BaseGameResponse & {
-      level: ActiveGameLevel
-    })
-  | (BaseGameResponse & {
-      level: CompletedGameLevel
-      bonusCard: string
-      cards: CardState[]
-    })
+  ActiveGameReadResponse | CompletedGameReadResponse
 
 // PATCH /api/v1/games/[gameId]
 export interface GameUpdateRequest {

@@ -23,14 +23,18 @@ describe("game client state system messages", () => {
     level: ActiveGameLevel = GAME_LOBBY_LEVEL
   ): GameReadResponse {
     return {
-      gameId: TEST_FIXTURES.gameId,
-      name: "Game",
-      level,
-      revision,
-      createdAt: TEST_FIXTURES.createdAt,
-      recipients: [],
+      game: {
+        gameId: TEST_FIXTURES.gameId,
+        name: "Game",
+        currentLevel: level,
+        revision,
+        createdAt: TEST_FIXTURES.createdAt,
+        recipients: [],
+      },
       teams: [],
-      unassignedPlayers: [],
+      players: [],
+      lobby: { readinessByPlayerId: {} },
+      levels: {},
     }
   }
 

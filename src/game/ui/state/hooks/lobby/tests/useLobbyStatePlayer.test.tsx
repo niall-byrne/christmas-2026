@@ -19,26 +19,33 @@ describe("useLobbyStatePlayer", () => {
 
   function snapshot(playerIds: string[]): GameReadResponse {
     return {
-      gameId: TEST_FIXTURES.gameId,
-      name: "Lobby",
-      level: GAME_LOBBY_LEVEL,
-      revision: 1,
-      createdAt: TEST_FIXTURES.createdAt,
-      recipients: [],
+      game: {
+        gameId: TEST_FIXTURES.gameId,
+        name: "Lobby",
+        currentLevel: GAME_LOBBY_LEVEL,
+        revision: 1,
+        createdAt: TEST_FIXTURES.createdAt,
+        recipients: [],
+      },
+      players: playerIds.map((playerId) => ({
+        playerId,
+        name: "Alex",
+        teamId: TEST_FIXTURES.teamId,
+      })),
+      lobby: {
+        readinessByPlayerId: Object.fromEntries(
+          playerIds.map((playerId) => [playerId, false])
+        ),
+      },
+      levels: {},
       teams: [
         {
           teamId: TEST_FIXTURES.teamId,
           name: "North",
           color: lobbyTeamColors[0].value,
           score: 0,
-          players: playerIds.map((playerId) => ({
-            playerId,
-            name: "Alex",
-            ready: false,
-          })),
         },
       ],
-      unassignedPlayers: [],
     }
   }
 

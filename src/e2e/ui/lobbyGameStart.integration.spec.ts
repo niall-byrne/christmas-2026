@@ -53,11 +53,11 @@ async function prepareConsensusLobby(
     fixture.roomSession,
     fixture.gameId
   )) as GameReadResponse
-  expect(snapshot.unassignedPlayers).toHaveLength(0)
+  expect(snapshot.players.every((player) => player.teamId !== null)).toBe(true)
   expect(
-    snapshot.teams
-      .flatMap((team) => team.players)
-      .every((player) => player.ready)
+    snapshot.players.every(
+      (player) => snapshot.lobby.readinessByPlayerId[player.playerId]
+    )
   ).toBe(true)
 
   if (interruptEventStream) {
@@ -78,9 +78,16 @@ async function prepareConsensusLobby(
     fixture.roomSession,
     fixture.gameId
   )) as GameReadResponse
-  expect(completedSnapshot.unassignedPlayers).toHaveLength(0)
   expect(
-    completedSnapshot.teams.every((team) => team.players.length === 2)
+    completedSnapshot.players.every((player) => player.teamId !== null)
+  ).toBe(true)
+  expect(
+    completedSnapshot.teams.every(
+      (team) =>
+        completedSnapshot.players.filter(
+          (player) => player.teamId === team.teamId
+        ).length === 2
+    )
   ).toBe(true)
 
   return { fixture, playerSessions, ui }

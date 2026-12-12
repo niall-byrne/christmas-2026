@@ -16,6 +16,20 @@ describe("GameStateEvents", () => {
   const TEST_FIXTURES = {
     gameId: "a1b2c3d4e5f6g7h8i9j0k1l2",
   } as const
+  const createSnapshot = (gameId: string = TEST_FIXTURES.gameId) => ({
+    game: {
+      gameId,
+      revision: 1,
+      name: "Game",
+      currentLevel: 0,
+      createdAt: "2026-11-14T00:00:00.000Z",
+      recipients: [],
+    },
+    teams: [],
+    players: [],
+    lobby: { readinessByPlayerId: {} },
+    levels: {},
+  })
 
   function message(data: string): MessageEvent {
     return { data } as MessageEvent
@@ -46,16 +60,7 @@ describe("GameStateEvents", () => {
   })
 
   describe("when a valid event arrives for the subscribed game", () => {
-    const snapshot = {
-      gameId: TEST_FIXTURES.gameId,
-      revision: 1,
-      name: "Game",
-      level: 0,
-      createdAt: "2026-11-14T00:00:00.000Z",
-      recipients: [],
-      teams: [],
-      unassignedPlayers: [],
-    }
+    const snapshot = createSnapshot()
 
     beforeEach(() => {
       gameStateEvents.handle(
@@ -187,16 +192,7 @@ describe("GameStateEvents", () => {
         message(
           JSON.stringify({
             type: GameEventType.STATE_CHANGED,
-            data: {
-              gameId: "b1b2c3d4e5f6g7h8i9j0k1l2",
-              revision: 1,
-              name: "Game",
-              level: 0,
-              createdAt: "2026-11-14T00:00:00.000Z",
-              recipients: [],
-              teams: [],
-              unassignedPlayers: [],
-            },
+            data: createSnapshot("b1b2c3d4e5f6g7h8i9j0k1l2"),
           })
         )
       )

@@ -1,16 +1,16 @@
 "use client"
 
-import type { PlayerState } from "@/contracts/game/api/data/player"
 import { GamePlayerButton } from "@/game/ui/components/common/GamePlayerButton"
 import { GamePlayerReadinessBadge } from "@/game/ui/components/common/GamePlayerReadinessBadge"
 import { lobbyCopy } from "@/game/ui/strings/lobby"
+import type { LobbyDisplayPlayer } from "@/game/ui/state/lobbyPlayers"
 
 export function LobbyPlayerSlot({
   player,
   localPlayerId,
   onOpen,
 }: {
-  player: PlayerState | undefined
+  player: LobbyDisplayPlayer | undefined
   localPlayerId: string | undefined
   onOpen: () => void
 }) {

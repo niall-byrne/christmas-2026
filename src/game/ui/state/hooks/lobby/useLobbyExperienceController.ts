@@ -7,6 +7,7 @@ import { useLobbyStateGame } from "@/game/ui/state/hooks/lobby/useLobbyStateGame
 import { useLobbyStatePlayer } from "@/game/ui/state/hooks/lobby/useLobbyStatePlayer"
 import { useLobbyStateRemovalVote } from "@/game/ui/state/hooks/lobby/useLobbyStateRemovalVote"
 import { useLobbyStateTeam } from "@/game/ui/state/hooks/lobby/useLobbyStateTeam"
+import { getLobbyDisplayPlayers } from "@/game/ui/state/lobbyPlayers"
 
 export function useLobbyExperienceController(
   gameId: string,
@@ -24,38 +25,33 @@ export function useLobbyExperienceController(
     targetPlayerId: playerState.selectedPlayerId,
     callerPlayerId: identity?.playerId ?? null,
     fetchStatus: controller.getVoteStatus,
-    revision: snapshot?.revision ?? null,
+    revision: snapshot?.game.revision ?? null,
   })
 
+  const displayPlayers = snapshot ? getLobbyDisplayPlayers(snapshot) : []
   const selectedTeam =
     snapshot?.teams.find((team) => team.teamId === teamState.selectedTeamId) ??
     null
   const selectedPlayer = snapshot
     ? ([
-        ...snapshot.teams.flatMap((team) =>
-          team.players.map((player) => ({ player, team }))
-        ),
-        ...snapshot.unassignedPlayers.map((player) => ({
+        ...displayPlayers.map((player) => ({
           player,
-          team: null,
+          team: player.teamId
+            ? (snapshot.teams.find((team) => team.teamId === player.teamId) ??
+              null)
+            : null,
         })),
       ].find(
         (entry) => entry.player.playerId === playerState.selectedPlayerId
       ) ?? null)
     : null
-  const localTeam = identity
-    ? (snapshot?.teams.find((team) =>
-        team.players.some((player) => player.playerId === identity.playerId)
-      ) ?? null)
-    : null
   const localPlayer =
-    localTeam?.players.find(
-      (player) => player.playerId === identity?.playerId
-    ) ??
-    snapshot?.unassignedPlayers.find(
-      (player) => player.playerId === identity?.playerId
-    ) ??
+    displayPlayers.find((player) => player.playerId === identity?.playerId) ??
     null
+  const localTeam = localPlayer?.teamId
+    ? (snapshot?.teams.find((team) => team.teamId === localPlayer.teamId) ??
+      null)
+    : null
 
   async function approveSelectedRemoval(playerId: string) {
     await action.run(async () => {
@@ -136,6 +132,7 @@ export function useLobbyExperienceController(
     action,
     identity,
     snapshot,
+    displayPlayers,
     removalVote,
     selectedTeam,
     selectedPlayer,

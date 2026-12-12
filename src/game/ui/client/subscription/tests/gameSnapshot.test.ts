@@ -15,6 +15,20 @@ describe("GameSnapshot", () => {
     gameId: "a1b2c3d4e5f6g7h8i9j0k1l2",
     url: "/api/v1/games/a1b2c3d4e5f6g7h8i9j0k1l2",
   } as const
+  const createSnapshot = (gameId: string = TEST_FIXTURES.gameId) => ({
+    game: {
+      gameId,
+      name: "Game",
+      revision: 1,
+      createdAt: "2026-11-14T00:00:00.000Z",
+      currentLevel: 0,
+      recipients: [],
+    },
+    teams: [],
+    players: [],
+    lobby: { readinessByPlayerId: {} },
+    levels: {},
+  })
 
   let applySnapshot: Mock<(snapshot: unknown) => void>
   let onUnauthorized: Mock<() => void>
@@ -32,7 +46,7 @@ describe("GameSnapshot", () => {
   })
 
   describe("when no fetcher is provided", () => {
-    const snapshot = { gameId: TEST_FIXTURES.gameId, revision: 1 }
+    const snapshot = createSnapshot()
 
     beforeEach(async () => {
       vi.stubGlobal(
@@ -59,7 +73,7 @@ describe("GameSnapshot", () => {
   })
 
   describe("when a valid response arrives", () => {
-    const snapshot = { gameId: TEST_FIXTURES.gameId, revision: 1 }
+    const snapshot = createSnapshot()
     let fetcher: Mock<typeof fetch>
 
     beforeEach(async () => {
@@ -93,7 +107,7 @@ describe("GameSnapshot", () => {
         onUnauthorized,
         onNotFound,
         fetcher: vi.fn(async () =>
-          Response.json({ gameId: "another-game", revision: 1 })
+          Response.json(createSnapshot("b1b2c3d4e5f6g7h8i9j0k1l2"))
         ),
       })
       await gameSnapshot.fetch()
@@ -193,9 +207,7 @@ describe("GameSnapshot", () => {
       })
 
       const request = gameSnapshot.fetch()
-      resolveResponse?.(
-        Response.json({ gameId: TEST_FIXTURES.gameId, revision: 1 })
-      )
+      resolveResponse?.(Response.json(createSnapshot()))
       await request
     })
 

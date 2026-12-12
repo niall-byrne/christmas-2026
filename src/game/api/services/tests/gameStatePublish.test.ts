@@ -29,16 +29,19 @@ describe("GameStatePublishService", () => {
       string | number
     >,
     snapshot: {
-      gameId: "test-game-id",
-      name: "Test game",
-      level: GAME_COMPLETE_LEVEL,
-      revision: 1,
-      createdAt: "2026-11-14T00:00:00.000Z",
-      recipients: [],
+      game: {
+        gameId: "test-game-id",
+        name: "Test game",
+        currentLevel: GAME_COMPLETE_LEVEL,
+        revision: 1,
+        createdAt: "2026-11-14T00:00:00.000Z",
+        recipients: [],
+        completion: { bonusCard: "Bonus", cards: [] },
+      },
       teams: [],
-      unassignedPlayers: [],
-      bonusCard: "Bonus",
-      cards: [],
+      players: [],
+      lobby: { readinessByPlayerId: {} },
+      levels: {},
     } satisfies GameReadResponse,
   }
 

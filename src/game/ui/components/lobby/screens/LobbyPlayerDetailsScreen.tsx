@@ -1,10 +1,7 @@
 "use client"
 
-import type {
-  PlayerState,
-  PlayerUnassignedState,
-} from "@/contracts/game/api/data/player"
 import type { TeamState } from "@/contracts/game/api/data/team"
+import type { LobbyDisplayPlayer } from "@/game/ui/state/lobbyPlayers"
 import { GamePlayerReadinessBadge } from "@/game/ui/components/common/GamePlayerReadinessBadge"
 import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
 import { LobbyRemovalVoteDialog } from "@/game/ui/components/lobby/dialogs/LobbyRemovalVoteDialog"
@@ -12,7 +9,7 @@ import { Button } from "@/ui/components/primitives/button"
 import { lobbyCopy } from "@/game/ui/strings/lobby"
 
 export type LobbyPlayerDetailsScreenProps = {
-  player: PlayerState | PlayerUnassignedState
+  player: LobbyDisplayPlayer
   team: TeamState | null
   isLocal: boolean
   voteStatus: { pending: boolean; approved: boolean } | null

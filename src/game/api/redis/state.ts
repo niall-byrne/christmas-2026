@@ -5,6 +5,7 @@ import {
 } from "@/contracts/game/api/data/game"
 import type { CardState } from "@/contracts/game/api/data/card"
 import type { TeamState } from "@/contracts/game/api/data/team"
+import type { GamePlayerState } from "@/contracts/game/api/data/player"
 import {
   InvalidGameStateReason,
   InvalidGameStateError,
@@ -51,7 +52,7 @@ export class GameState {
     if (result[0] === GAME_SCRIPT_RESULT.NOT_FOUND) {
       return null
     }
-    if (result[0] !== GAME_SCRIPT_RESULT.SUCCESS || result.length !== 5) {
+    if (result[0] !== GAME_SCRIPT_RESULT.SUCCESS || result.length !== 6) {
       throw new InvalidGameStateError(
         InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
       )
@@ -61,25 +62,41 @@ export class GameState {
     const cardsHash = this.parseHash(result[2])
     const teams = this.parseSnapshotTeams(result[3])
     const unassignedPlayers = this.parseSnapshotUnassignedPlayers(result[4])
+    const registeredPlayerIds = this.parseSnapshotPlayerIds(result[5])
     const cards = this.getCards(cardsHash)
     const level = Number(rootHash.level ?? 0)
-    const state: Record<string, unknown> = {
+    const players = this.getPlayers(teams, unassignedPlayers)
+    this.validatePlayerMembership(players.players, registeredPlayerIds)
+    const game = {
       gameId: this.gameId,
       name: rootHash.name ?? "",
-      level,
       revision: Number(rootHash.revision ?? 0),
       createdAt: rootHash.created_at ?? new Date().toISOString(),
+      currentLevel: level,
       recipients: cards.map(({ recipient }) => recipient),
+    }
+    const snapshot = {
+      game,
       teams: this.getTeams(teams),
-      unassignedPlayers: this.getUnassignedPlayers(unassignedPlayers),
+      players: players.players,
+      lobby: { readinessByPlayerId: players.readinessByPlayerId },
+      levels: {},
     }
 
     if (level >= GAME_COMPLETE_LEVEL) {
-      state.bonusCard = rootHash.bonus_card ?? ""
-      state.cards = cards
+      return this.validate({
+        ...snapshot,
+        game: {
+          ...game,
+          completion: {
+            bonusCard: rootHash.bonus_card ?? "",
+            cards,
+          },
+        },
+      })
     }
 
-    return this.validate(state)
+    return this.validate(snapshot)
   }
 
   protected parseHash(value: unknown): GameHash {
@@ -172,16 +189,17 @@ export class GameState {
     })
   }
 
-  protected getUnassignedPlayers(
-    players: SnapshotUnassignedPlayer[]
-  ): { playerId: string; name: string; ready: false }[] {
-    return players
-      .sort((left, right) => left.playerId.localeCompare(right.playerId))
-      .map(({ playerId, playerHash }) => ({
-        playerId,
-        name: playerHash.name ?? "",
-        ready: false as const,
-      }))
+  protected parseSnapshotPlayerIds(value: unknown): string[] {
+    if (
+      !Array.isArray(value) ||
+      !value.every((playerId) => typeof playerId === "string")
+    ) {
+      throw new InvalidGameStateError(
+        InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+      )
+    }
+
+    return value
   }
 
   protected getCards(cardsHash: GameHash): CardState[] {
@@ -222,19 +240,71 @@ export class GameState {
   protected getTeams(teams: SnapshotTeam[]): TeamState[] {
     return teams
       .sort((left, right) => left.teamId.localeCompare(right.teamId))
-      .map(({ teamId, teamHash, players }) => ({
+      .map(({ teamId, teamHash }) => ({
         teamId,
         name: teamHash.name ?? "",
         color: (teamHash.color ?? "#000000").toLowerCase(),
         score: Number(teamHash.score ?? 0),
-        players: players
-          .sort((left, right) => left.playerId.localeCompare(right.playerId))
-          .map(({ playerId, playerHash }) => ({
-            playerId,
-            name: playerHash.name ?? "",
-            ready: String(playerHash.ready ?? "0") === "1",
-          })),
       }))
+  }
+
+  protected getPlayers(
+    teams: SnapshotTeam[],
+    unassignedPlayers: SnapshotUnassignedPlayer[]
+  ): {
+    players: GamePlayerState[]
+    readinessByPlayerId: Record<string, boolean>
+  } {
+    const players: GamePlayerState[] = []
+    const readinessByPlayerId: Record<string, boolean> = {}
+
+    for (const team of teams) {
+      for (const { playerId, playerHash } of team.players) {
+        if (playerHash.team_id !== team.teamId) {
+          throw new InvalidGameStateError(
+            InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+          )
+        }
+        players.push({
+          playerId,
+          name: playerHash.name ?? "",
+          teamId: team.teamId,
+        })
+        readinessByPlayerId[playerId] = String(playerHash.ready ?? "0") === "1"
+      }
+    }
+
+    for (const { playerId, playerHash } of unassignedPlayers) {
+      players.push({
+        playerId,
+        name: playerHash.name ?? "",
+        teamId: null,
+      })
+      readinessByPlayerId[playerId] = false
+    }
+
+    players.sort((left, right) => left.playerId.localeCompare(right.playerId))
+    return { players, readinessByPlayerId }
+  }
+
+  protected validatePlayerMembership(
+    players: GamePlayerState[],
+    registeredPlayerIds: string[]
+  ) {
+    const projectedPlayerIds = new Set(players.map(({ playerId }) => playerId))
+    const registryPlayerIds = new Set(registeredPlayerIds)
+    if (
+      projectedPlayerIds.size !== players.length ||
+      registryPlayerIds.size !== registeredPlayerIds.length ||
+      projectedPlayerIds.size !== registryPlayerIds.size ||
+      [...registryPlayerIds].some(
+        (playerId) => !projectedPlayerIds.has(playerId)
+      )
+    ) {
+      throw new InvalidGameStateError(
+        InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+      )
+    }
   }
 
   protected validate(state: Record<string, unknown>): GameReadResponse {

@@ -82,15 +82,20 @@ export class GameSnapshot {
       result.kind === SnapshotFetchResultKind.Snapshot &&
       typeof result.snapshot === "object" &&
       result.snapshot !== null &&
-      "gameId" in result.snapshot &&
-      result.snapshot.gameId === this.gameId
+      "game" in result.snapshot &&
+      typeof result.snapshot.game === "object" &&
+      result.snapshot.game !== null &&
+      "gameId" in result.snapshot.game &&
+      result.snapshot.game.gameId === this.gameId
     ) {
       this.options.applySnapshot(result.snapshot)
       this.logger.info("Applied game snapshot", {
         component: "GameSnapshot",
         gameId: this.gameId,
         revision:
-          "revision" in result.snapshot ? result.snapshot.revision : undefined,
+          "revision" in result.snapshot.game
+            ? result.snapshot.game.revision
+            : undefined,
       })
       return
     }

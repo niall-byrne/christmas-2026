@@ -20,17 +20,16 @@ export const PlayerClaimBodySchema: z.ZodType<PlayerClaimRequest> = z.object({
   name: PlayerNameSchema,
 })
 
-export const PlayerStateSchema = z.object({
-  playerId: PlayerIdSchema,
-  name: PlayerNameSchema,
-  ready: z.boolean(),
-})
+export const PlayerStateSchema = z
+  .object({
+    playerId: PlayerIdSchema,
+    name: PlayerNameSchema,
+  })
+  .strict()
 
-export const PlayerUnassignedStateSchema = z.object({
-  playerId: PlayerIdSchema,
-  name: PlayerNameSchema,
-  ready: z.literal(false),
-})
+export const GamePlayerStateSchema = PlayerStateSchema.extend({
+  teamId: TeamIdSchema.nullable(),
+}).strict()
 
 export const PlayerParamsSchema: z.ZodType<PlayerRouteParams> = z.object({
   gameId: GameIdSchema,

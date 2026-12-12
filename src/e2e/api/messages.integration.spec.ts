@@ -84,7 +84,7 @@ test.describe("Game message endpoint", () => {
     let subscriber: Awaited<ReturnType<typeof subscribeToGameStateEvents>>
 
     test.beforeEach(async () => {
-      revisionBefore = (await gameRead(roomSession, gameId)).revision
+      revisionBefore = (await gameRead(roomSession, gameId)).game.revision
       subscriber = await createTrackedSubscriber(gameId)
       const response = await playerSession.post(messagePath(), {
         data: { text: `  ${TEST_FIXTURES.message}  ` },
@@ -92,7 +92,7 @@ test.describe("Game message endpoint", () => {
       responseStatus = response.status()
       responseBody = await response.json()
       event = await subscriber.nextMessage()
-      revisionAfter = (await gameRead(roomSession, gameId)).revision
+      revisionAfter = (await gameRead(roomSession, gameId)).game.revision
     })
 
     test("returns an accepted response with an event identifier", () => {

@@ -43,12 +43,9 @@ async function createTeam(
 
 function findUnclaimedPlayerName(snapshot: GameReadResponse) {
   const claimedNames = new Set([
-    ...snapshot.teams.flatMap((team) =>
-      team.players.map((player) => player.name.toLowerCase())
-    ),
-    ...snapshot.unassignedPlayers.map((player) => player.name.toLowerCase()),
+    ...snapshot.players.map((player) => player.name.toLowerCase()),
   ])
-  return snapshot.recipients.find(
+  return snapshot.game.recipients.find(
     (name) => !claimedNames.has(name.toLowerCase())
   )
 }

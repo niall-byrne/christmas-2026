@@ -1,11 +1,8 @@
-import type { PlayerState } from "@/contracts/game/api/data/player"
-
 export interface TeamState {
   teamId: string
   name: string
   color: string
   score: number
-  players: PlayerState[]
 }
 
 // POST /api/v1/games/[gameId]/teams

@@ -74,14 +74,18 @@ describe("useGameState", () => {
     name = `Game ${revision}`
   ): GameReadResponse {
     return {
-      gameId: TEST_FIXTURES.gameId,
-      name,
-      level: GAME_LOBBY_LEVEL,
-      revision,
-      createdAt: TEST_FIXTURES.createdAt,
-      recipients: [],
+      game: {
+        gameId: TEST_FIXTURES.gameId,
+        name,
+        currentLevel: GAME_LOBBY_LEVEL,
+        revision,
+        createdAt: TEST_FIXTURES.createdAt,
+        recipients: [],
+      },
       teams: [],
-      unassignedPlayers: [],
+      players: [],
+      lobby: { readinessByPlayerId: {} },
+      levels: {},
     }
   }
 

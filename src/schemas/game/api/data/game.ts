@@ -18,7 +18,7 @@ import {
 import { GameIdSchema } from "@/schemas/game/api/data/common"
 import {
   PlayerNameSchema,
-  PlayerUnassignedStateSchema,
+  GamePlayerStateSchema,
 } from "@/schemas/game/api/data/player"
 import { TeamStateSchema } from "@/schemas/game/api/data/team"
 
@@ -150,23 +150,100 @@ export const GameHashSchema = z.object({
   bonus_card: z.string().min(1).max(80),
 })
 
-const BaseGameResponseSchema = z.object({
+const GameMetadataSchema = z.object({
   gameId: GameIdSchema,
   name: GameNameSchema,
   revision: z.number().int().min(1),
   createdAt: z.string(),
+  currentLevel: GameLevelSchema,
   recipients: z.array(PlayerNameSchema),
-  teams: z.array(TeamStateSchema),
-  unassignedPlayers: z.array(PlayerUnassignedStateSchema),
 })
 
-export const GameReadResponseSchema: z.ZodType<GameReadResponse> = z.union([
-  BaseGameResponseSchema.extend({
-    level: ActiveGameLevelSchema,
-  }),
-  BaseGameResponseSchema.extend({
-    level: z.literal(GAME_COMPLETE_LEVEL),
-    bonusCard: BonusCardSchema,
-    cards: z.array(CardStateSchema),
-  }),
-])
+const SnapshotBaseSchema = z.object({
+  teams: z.array(TeamStateSchema),
+  players: z.array(GamePlayerStateSchema),
+  lobby: z
+    .object({
+      readinessByPlayerId: z.record(z.string(), z.boolean()),
+    })
+    .strict(),
+  levels: z.record(z.string(), z.unknown()),
+})
+
+const ActiveGameSnapshotSchema = SnapshotBaseSchema.extend({
+  game: GameMetadataSchema.extend({
+    currentLevel: ActiveGameLevelSchema,
+  }).strict(),
+}).strict()
+
+const CompletedGameSnapshotSchema = SnapshotBaseSchema.extend({
+  game: GameMetadataSchema.extend({
+    currentLevel: z.literal(GAME_COMPLETE_LEVEL),
+    completion: z
+      .object({
+        bonusCard: BonusCardSchema,
+        cards: z.array(CardStateSchema),
+      })
+      .strict(),
+  }).strict(),
+}).strict()
+
+export const GameReadResponseSchema: z.ZodType<GameReadResponse> = z
+  .union([ActiveGameSnapshotSchema, CompletedGameSnapshotSchema])
+  .superRefine((snapshot, context) => {
+    const teamIds = new Set<string>()
+    for (const team of snapshot.teams) {
+      if (teamIds.has(team.teamId)) {
+        context.addIssue({
+          code: "custom",
+          message: "duplicate team id",
+          path: ["teams"],
+        })
+      }
+      teamIds.add(team.teamId)
+    }
+
+    const playerIds = new Set<string>()
+    for (const player of snapshot.players) {
+      if (playerIds.has(player.playerId)) {
+        context.addIssue({
+          code: "custom",
+          message: "duplicate player id",
+          path: ["players"],
+        })
+      }
+      playerIds.add(player.playerId)
+      if (player.teamId !== null && !teamIds.has(player.teamId)) {
+        context.addIssue({
+          code: "custom",
+          message: "player references a missing team",
+          path: ["players"],
+        })
+      }
+    }
+
+    const readinessIds = Object.keys(snapshot.lobby.readinessByPlayerId)
+    if (
+      readinessIds.length !== playerIds.size ||
+      readinessIds.some((playerId) => !playerIds.has(playerId))
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "lobby readiness must contain exactly one entry per player",
+        path: ["lobby", "readinessByPlayerId"],
+      })
+    }
+
+    for (const player of snapshot.players) {
+      if (
+        player.teamId === null &&
+        snapshot.lobby.readinessByPlayerId[player.playerId] !== false
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "unassigned players must not be ready",
+          path: ["lobby", "readinessByPlayerId", player.playerId],
+        })
+      }
+    }
+  })

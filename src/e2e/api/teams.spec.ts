@@ -1,6 +1,6 @@
 import { expect, test } from "@/e2e/resources/test"
 import type { APIRequestContext } from "@playwright/test"
-import { ApiErrorCode } from "@/contracts/game/api/data"
+import { ApiErrorCode, type GameReadResponse } from "@/contracts/game/api/data"
 import {
   captureResponse,
   createApiContext,
@@ -24,6 +24,10 @@ import { redisKeys } from "@/game/api/redis/redisKeys"
 import { GameEventType } from "@/contracts/game/api/data"
 
 const MISSING_ENTITY_ID = "000000000000000000000000"
+
+function playersOnTeam(snapshot: GameReadResponse, teamId: string) {
+  return snapshot.players.filter((player) => player.teamId === teamId)
+}
 
 test.describe("Team endpoints", () => {
   test.describe("POST /api/v1/games/:gameId/teams", () => {
@@ -241,7 +245,7 @@ test.describe("Team endpoints", () => {
           color: string
           score: number
         }
-        gameState: unknown
+        gameState: GameReadResponse
       }
 
       test.beforeEach(async ({ playwright }) => {
@@ -424,20 +428,20 @@ test.describe("Team endpoints", () => {
 
         await test.step("Redis game state", () => {
           expect(scenario.gameState).toMatchObject({
-            gameId: scenario.gameId,
+            game: { gameId: scenario.gameId },
             teams: [
               expect.objectContaining({
                 teamId: scenario.responseBody.teamId,
                 name: TEST_FIXTURES.team.name,
                 color: TEST_FIXTURES.team.color.toLowerCase(),
                 score: 0,
-                players: [
-                  {
-                    playerId: expect.any(String),
-                    name: TEST_FIXTURES.player.name,
-                    ready: false,
-                  },
-                ],
+              }),
+            ],
+            players: [
+              expect.objectContaining({
+                playerId: expect.any(String),
+                name: TEST_FIXTURES.player.name,
+                teamId: scenario.responseBody.teamId,
               }),
             ],
           })
@@ -457,7 +461,7 @@ test.describe("Team endpoints", () => {
           expect(ready.status()).toBe(200)
           revisionBeforeSwitch = (
             await gameRead(activeSession, scenario.gameId)
-          ).revision
+          ).game.revision
 
           const response = await activeSession.post(
             `/api/v1/games/${scenario.gameId}/teams`,
@@ -476,19 +480,20 @@ test.describe("Team endpoints", () => {
               `/api/v1/games/${scenario.gameId}/players/me`
             )
             const { playerId } = await identityResponse.json()
-            expect(state.revision).toBe(revisionBeforeSwitch + 1)
+            expect(state.game.revision).toBe(revisionBeforeSwitch + 1)
             expect(state.teams).toHaveLength(1)
             expect(state.teams[0]).toMatchObject({
               teamId: createdTeamId,
               name: "New team",
-              players: [
-                {
-                  playerId,
-                  name: TEST_FIXTURES.player.name,
-                  ready: false,
-                },
-              ],
             })
+            expect(playersOnTeam(state, createdTeamId)).toEqual([
+              {
+                playerId,
+                name: TEST_FIXTURES.player.name,
+                teamId: createdTeamId,
+              },
+            ])
+            expect(state.lobby.readinessByPlayerId[playerId]).toBe(false)
             expect(
               await redis.sismember(
                 redisKeys.teamPlayers(scenario.gameId, createdTeamId),
@@ -546,7 +551,7 @@ test.describe("Team endpoints", () => {
           expect(assignment.status()).toBe(200)
           revisionBeforeSwitch = (
             await gameRead(activeSession, scenario.gameId)
-          ).revision
+          ).game.revision
 
           const response = await activeSession.post(
             `/api/v1/games/${scenario.gameId}/teams`,
@@ -558,22 +563,16 @@ test.describe("Team endpoints", () => {
         })
 
         test("keeps the old team and assigns its remaining player to it", async () => {
-          expect(state.revision).toBe(revisionBeforeSwitch + 1)
+          expect(state.game.revision).toBe(revisionBeforeSwitch + 1)
           expect(state.teams).toHaveLength(2)
-          expect(state.teams).toEqual(
+          expect(playersOnTeam(state, scenario.responseBody.teamId)).toEqual(
+            expect.arrayContaining([expect.objectContaining({ name: "Bob" })])
+          )
+          expect(playersOnTeam(state, createdTeamId)).toEqual(
             expect.arrayContaining([
               expect.objectContaining({
-                teamId: scenario.responseBody.teamId,
-                players: [expect.objectContaining({ name: "Bob" })],
-              }),
-              expect.objectContaining({
+                name: TEST_FIXTURES.player.name,
                 teamId: createdTeamId,
-                players: [
-                  expect.objectContaining({
-                    name: TEST_FIXTURES.player.name,
-                    ready: false,
-                  }),
-                ],
               }),
             ])
           )
@@ -617,15 +616,13 @@ test.describe("Team endpoints", () => {
         test("switches the creator and releases the canonical legacy name", async () => {
           expect(responseStatus).toBe(201)
           expect(state.teams).toHaveLength(1)
-          expect(state.teams[0]).toMatchObject({
-            teamId: createdTeamId,
-            players: [
-              expect.objectContaining({
-                name: TEST_FIXTURES.player.name,
-                ready: false,
-              }),
-            ],
-          })
+          expect(state.teams[0]).toMatchObject({ teamId: createdTeamId })
+          expect(playersOnTeam(state, createdTeamId)).toEqual([
+            expect.objectContaining({
+              name: TEST_FIXTURES.player.name,
+              teamId: createdTeamId,
+            }),
+          ])
           expect(
             await redis.sismember(
               redisKeys.teamNames(scenario.gameId),
@@ -643,7 +640,7 @@ test.describe("Team endpoints", () => {
 
         test.beforeEach(async () => {
           const activeSession = requireGameSession(session)
-          beforeRevision = (await gameRead(activeSession, scenario.gameId))
+          beforeRevision = (await gameRead(activeSession, scenario.gameId)).game
             .revision
           eventSubscription = await subscribeToGameStateEvents(scenario.gameId)
           const response = await activeSession.post(
@@ -662,7 +659,7 @@ test.describe("Team endpoints", () => {
             data: state,
           })
           expect(await eventSubscription?.hasMessageAfterPing()).toBe(false)
-          expect(state.revision).toBe(beforeRevision + 1)
+          expect(state.game.revision).toBe(beforeRevision + 1)
         })
       })
 
@@ -902,7 +899,7 @@ test.describe("Team endpoints", () => {
 
         await test.step("Redis game state", () => {
           expect(scenario.gameState).toMatchObject({
-            gameId: scenario.gameId,
+            game: { gameId: scenario.gameId },
             teams: [
               expect.objectContaining({ teamId: scenario.teamId, score: 7 }),
             ],
@@ -918,7 +915,7 @@ test.describe("Team endpoints", () => {
 
         test.beforeEach(async () => {
           const activeSession = requireGameSession(session)
-          beforeRevision = (await gameRead(activeSession, scenario.gameId))
+          beforeRevision = (await gameRead(activeSession, scenario.gameId)).game
             .revision
           eventSubscription = await subscribeToGameStateEvents(scenario.gameId)
           const response = await activeSession.patch(
@@ -936,7 +933,7 @@ test.describe("Team endpoints", () => {
             type: GameEventType.STATE_CHANGED,
             data: state,
           })
-          expect(state.revision).toBe(beforeRevision + 1)
+          expect(state.game.revision).toBe(beforeRevision + 1)
         })
       })
 
@@ -1000,7 +997,7 @@ test.describe("Team endpoints", () => {
           before.teams[0].score +
             deltas.reduce((total, delta) => total + delta, 0)
         )
-        expect(after.revision).toBe(before.revision + deltas.length)
+        expect(after.game.revision).toBe(before.game.revision + deltas.length)
       })
 
       test("returns game not found when the game does not exist", async () => {
@@ -1091,13 +1088,13 @@ test.describe("Team endpoints", () => {
         teamId: scenario.teamId,
         message: "Team deleted",
       })
-      expect(state.revision).toBe(scenario.before.revision + 1)
+      expect(state.game.revision).toBe(scenario.before.game.revision + 1)
       expect(state.teams).toEqual([])
-      expect(state.unassignedPlayers).toEqual([
+      expect(state.players.filter((player) => player.teamId === null)).toEqual([
         {
           playerId: scenario.playerId,
           name: TEST_FIXTURES.player.name,
-          ready: false,
+          teamId: null,
         },
       ])
       expect(event).toEqual({

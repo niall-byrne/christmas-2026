@@ -1,6 +1,7 @@
 "use client"
 
 import type { TeamState } from "@/contracts/game/api/data/team"
+import type { LobbyDisplayPlayer } from "@/game/ui/state/lobbyPlayers"
 import { Button } from "@/ui/components/primitives/button"
 import { GamePlayerButton } from "@/game/ui/components/common/GamePlayerButton"
 import { GamePlayerReadinessBadge } from "@/game/ui/components/common/GamePlayerReadinessBadge"
@@ -8,18 +9,20 @@ import { lobbyCopy, lobbyTeamColorName } from "@/game/ui/strings/lobby"
 
 export function LobbyTeamRoster({
   team,
+  players,
   identity,
   onBack,
   onPlayer,
   onLeave,
 }: {
   team: TeamState
+  players: LobbyDisplayPlayer[]
   identity: { playerId: string } | null
   onBack: () => void
   onPlayer: (id: string) => void
   onLeave: () => void
 }) {
-  const isMember = team.players.some(
+  const isMember = players.some(
     (player) => player.playerId === identity?.playerId
   )
   return (
@@ -45,7 +48,7 @@ export function LobbyTeamRoster({
       </p>
       <div className="mt-4 grid gap-3">
         {[0, 1].map((index) => {
-          const player = team.players[index]
+          const player = players[index]
           return player ? (
             <GamePlayerButton
               key={player.playerId}

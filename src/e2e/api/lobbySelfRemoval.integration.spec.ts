@@ -64,7 +64,8 @@ test.describe("Lobby self-removal", () => {
 
       persistence = lobby.createStateInspector()
       await persistence.setPlayerReadiness(gameId, playerIds.Cara!, "ready")
-      revisionBeforeRemoval = (await gameRead(roomSession, gameId)).revision
+      revisionBeforeRemoval = (await gameRead(roomSession, gameId)).game
+        .revision
     })
 
     test.describe("when an assigned player self-removes", () => {
@@ -110,16 +111,24 @@ test.describe("Lobby self-removal", () => {
       })
 
       test("resets readiness for players who remain in the lobby", async () => {
-        expect(state.revision).toBe(revisionBeforeRemoval + 1)
-        expect(state.teams).toMatchObject([
-          {
-            teamId,
-            players: [{ playerId: playerIds.Bob, ready: false }],
-          },
-        ])
-        expect(state.unassignedPlayers).toEqual([
-          { playerId: playerIds.Cara, name: "Cara", ready: false },
-        ])
+        expect(state.game.revision).toBe(revisionBeforeRemoval + 1)
+        expect(state.teams).toMatchObject([{ teamId }])
+        expect(state.players).toEqual(
+          expect.arrayContaining([
+            {
+              playerId: playerIds.Bob,
+              name: "Bob",
+              teamId,
+            },
+            {
+              playerId: playerIds.Cara,
+              name: "Cara",
+              teamId: null,
+            },
+          ])
+        )
+        expect(state.lobby.readinessByPlayerId[playerIds.Bob!]).toBe(false)
+        expect(state.lobby.readinessByPlayerId[playerIds.Cara!]).toBe(false)
         expect(
           (await persistence.player(gameId, playerIds.Bob!)).readiness
         ).toBe("not-ready")
@@ -155,7 +164,7 @@ test.describe("Lobby self-removal", () => {
         })
         revisionBeforeSelfRemoval = (
           (await gameRead(roomSession, gameId)) as GameReadResponse
-        ).revision
+        ).game.revision
         subscriber = await lobby.createTrackedSubscriber(gameId)
 
         await playerSessions[0]!.delete(gameApiPaths.player(gameId))
@@ -163,10 +172,14 @@ test.describe("Lobby self-removal", () => {
       })
 
       test("removes the departing player and the vote target", async () => {
-        expect(state.revision).toBe(revisionBeforeSelfRemoval + 1)
-        expect(state.teams).toMatchObject([{ teamId, players: [] }])
-        expect(state.unassignedPlayers).toEqual([
-          { playerId: playerIds.Cara, name: "Cara", ready: false },
+        expect(state.game.revision).toBe(revisionBeforeSelfRemoval + 1)
+        expect(state.teams).toMatchObject([{ teamId }])
+        expect(state.players).toEqual([
+          {
+            playerId: playerIds.Cara,
+            name: "Cara",
+            teamId: null,
+          },
         ])
         for (const removedPlayerId of [playerIds.Alice!, playerIds.Bob!]) {
           expect(
@@ -203,7 +216,7 @@ test.describe("Lobby self-removal", () => {
         await persistence.setPlayerReadiness(gameId, invalidPlayerId, "invalid")
         invalidPlayerBefore = await persistence.player(gameId, invalidPlayerId)
         alicePlayerBefore = await persistence.player(gameId, playerIds.Alice!)
-        revisionBefore = (await gameRead(roomSession, gameId)).revision
+        revisionBefore = (await gameRead(roomSession, gameId)).game.revision
         subscriber = await lobby.createTrackedSubscriber(gameId)
 
         const response = await playerSessions[0]!.delete(
@@ -230,7 +243,7 @@ test.describe("Lobby self-removal", () => {
       })
 
       test("preserves the game revision and publishes no event", async () => {
-        expect((await gameRead(roomSession, gameId)).revision).toBe(
+        expect((await gameRead(roomSession, gameId)).game.revision).toBe(
           revisionBefore
         )
         expect(await subscriber.hasMessageAfterPing()).toBe(false)

@@ -48,13 +48,19 @@ async function isGameRevisionConflict(response: Response): Promise<boolean> {
 }
 
 export function hasLobbyConsensus(snapshot: GameReadResponse): boolean {
-  if (snapshot.level !== 0) return false
+  if (snapshot.game.currentLevel !== 0) return false
   if (snapshot.teams.length === 0) return false
-  if (snapshot.unassignedPlayers.length !== 0) return false
-  if (!snapshot.teams.every((team) => team.players.length === 2)) return false
-  return snapshot.teams
-    .flatMap((team) => team.players)
-    .every((player) => player.ready)
+  if (snapshot.players.some((player) => player.teamId === null)) return false
+  if (
+    !snapshot.teams.every(
+      (team) =>
+        snapshot.players.filter((player) => player.teamId === team.teamId)
+          .length === 2
+    )
+  ) {
+    return false
+  }
+  return Object.values(snapshot.lobby.readinessByPlayerId).every(Boolean)
 }
 
 export function useLobbyController(
@@ -91,7 +97,7 @@ export function useLobbyController(
 
   useEffect(() => {
     if (subscriptionSnapshot)
-      latestRevision.current = subscriptionSnapshot.revision
+      latestRevision.current = subscriptionSnapshot.game.revision
   }, [subscriptionSnapshot])
 
   const storeIdentity = useCallback(
@@ -136,7 +142,7 @@ export function useLobbyController(
       const refreshed = gameClientState.getSnapshot(gameId)
       if (refreshed) {
         setFetchedSnapshot(refreshed)
-        latestRevision.current = refreshed.revision
+        latestRevision.current = refreshed.game.revision
         setRoomAuthorized(true)
       }
       return refreshed
@@ -163,13 +169,9 @@ export function useLobbyController(
           return
         }
         const value = (await response.json()) as LobbyIdentity
-        const exists =
-          currentSnapshot.teams.some((team) =>
-            team.players.some((player) => player.playerId === value.playerId)
-          ) ||
-          currentSnapshot.unassignedPlayers.some(
-            (player) => player.playerId === value.playerId
-          )
+        const exists = currentSnapshot.players.some(
+          (player) => player.playerId === value.playerId
+        )
         if (!exists) {
           clearIdentity()
           setView("claim")
@@ -186,22 +188,16 @@ export function useLobbyController(
 
   useEffect(() => {
     if (!identity || !snapshot) return
-    const stillExists =
-      snapshot.teams.some((team) =>
-        team.players.some((player) => player.playerId === identity.playerId)
-      ) ||
-      snapshot.unassignedPlayers.some(
-        (player) => player.playerId === identity.playerId
-      )
+    const player = snapshot.players.find(
+      ({ playerId }) => playerId === identity.playerId
+    )
+    const stillExists = Boolean(player)
     queueMicrotask(() => {
       if (!stillExists) {
         clearIdentity()
         setView("claim")
       } else {
-        const localTeamId =
-          snapshot.teams.find((team) =>
-            team.players.some((player) => player.playerId === identity.playerId)
-          )?.teamId ?? null
+        const localTeamId = player?.teamId ?? null
         if (identity.teamId !== localTeamId)
           storeIdentity({ ...identity, teamId: localTeamId })
       }
@@ -477,13 +473,8 @@ export function useLobbyController(
 
   const availableNames = useMemo(() => {
     if (!snapshot) return []
-    const claimed = new Set([
-      ...snapshot.teams.flatMap((team) =>
-        team.players.map((player) => player.name)
-      ),
-      ...snapshot.unassignedPlayers.map((player) => player.name),
-    ])
-    return snapshot.recipients.filter((name) => !claimed.has(name))
+    const claimed = new Set([...snapshot.players.map((player) => player.name)])
+    return snapshot.game.recipients.filter((name) => !claimed.has(name))
   }, [snapshot])
 
   return {

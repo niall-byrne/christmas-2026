@@ -21,17 +21,19 @@ class GameClientState {
       return false
     }
 
-    const current = this.gameStates.get(parsed.data.gameId)
-    if (current && parsed.data.revision <= current.revision) {
+    const gameId = parsed.data.game.gameId
+    const revision = parsed.data.game.revision
+    const current = this.gameStates.get(gameId)
+    if (current && revision <= current.game.revision) {
       return false
     }
 
-    this.gameStates.set(parsed.data.gameId, parsed.data)
+    this.gameStates.set(gameId, parsed.data)
     if (current) {
       const systemMessage = generateGameSystemMessage(current, parsed.data)
       if (systemMessage) gameMessageState.addSystemMessage(systemMessage)
     }
-    this.notify(parsed.data.gameId)
+    this.notify(gameId)
     return true
   }
 

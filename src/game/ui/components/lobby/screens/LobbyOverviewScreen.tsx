@@ -8,6 +8,7 @@ import { LobbyClaimOptions } from "@/game/ui/components/lobby/components/LobbyCl
 import { LobbyPlayerButton } from "@/game/ui/components/lobby/components/LobbyPlayerButton"
 import { LobbyTeamCard } from "@/game/ui/components/lobby/components/LobbyTeamCard"
 import { lobbyCopy } from "@/game/ui/strings/lobby"
+import { getLobbyDisplayPlayers } from "@/game/ui/state/lobbyPlayers"
 
 export type LobbyOverviewScreenProps = {
   gameId: string
@@ -44,6 +45,7 @@ export function LobbyOverviewScreen({
   onClaim,
   onLeaveGame,
 }: LobbyOverviewScreenProps) {
+  const displayPlayers = getLobbyDisplayPlayers(snapshot)
   return (
     <>
       {mutationError && (
@@ -72,6 +74,9 @@ export function LobbyOverviewScreen({
                 <LobbyTeamCard
                   key={team.teamId}
                   team={team}
+                  players={displayPlayers.filter(
+                    (player) => player.teamId === team.teamId
+                  )}
                   localPlayerId={identity?.playerId}
                   joinDisabled={inFlight}
                   onOpen={() => onSelectTeam(team.teamId)}
@@ -86,19 +91,21 @@ export function LobbyOverviewScreen({
               {lobbyCopy.unassignedTitle}
             </h2>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              {snapshot.unassignedPlayers.length === 0 ? (
+              {displayPlayers.every((player) => player.teamId !== null) ? (
                 <p className="text-sm font-semibold">
                   {lobbyCopy.unassignedEmpty}
                 </p>
               ) : (
-                snapshot.unassignedPlayers.map((player) => (
-                  <LobbyPlayerButton
-                    key={player.playerId}
-                    player={player}
-                    isLocal={player.playerId === identity?.playerId}
-                    onOpen={() => onSelectPlayer(player.playerId)}
-                  />
-                ))
+                displayPlayers
+                  .filter((player) => player.teamId === null)
+                  .map((player) => (
+                    <LobbyPlayerButton
+                      key={player.playerId}
+                      player={player}
+                      isLocal={player.playerId === identity?.playerId}
+                      onOpen={() => onSelectPlayer(player.playerId)}
+                    />
+                  ))
               )}
             </div>
           </section>

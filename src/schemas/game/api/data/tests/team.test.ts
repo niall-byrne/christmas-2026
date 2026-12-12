@@ -128,37 +128,23 @@ describe("team schemas", () => {
   })
 
   describe("TeamStateSchema", () => {
-    it("validates team data with resource-owned player states", () => {
+    it("validates team data without embedding player state", () => {
       expect(
         TeamStateSchema.parse({
           teamId: VALID_TEAM_ID,
           name: "Red Pandas",
           color: "#ef4444",
           score: 10,
-          players: [
-            {
-              playerId: "m1n2b3v4c5x6z7l8k9j0h1g2",
-              name: "Alice",
-              ready: true,
-            },
-          ],
         })
       ).toEqual({
         teamId: VALID_TEAM_ID,
         name: "Red Pandas",
         color: "#ef4444",
         score: 10,
-        players: [
-          {
-            playerId: "m1n2b3v4c5x6z7l8k9j0h1g2",
-            name: "Alice",
-            ready: true,
-          },
-        ],
       })
     })
 
-    it("rejects a team containing an invalid player state", () => {
+    it("rejects legacy embedded player state", () => {
       expect(
         TeamStateSchema.safeParse({
           teamId: VALID_TEAM_ID,

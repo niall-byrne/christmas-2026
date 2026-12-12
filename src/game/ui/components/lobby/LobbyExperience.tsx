@@ -50,7 +50,8 @@ export function LobbyExperience({
     )
   }
 
-  if (lobby.snapshot.level !== 0) return <LobbyStartedScreen gameId={gameId} />
+  if (lobby.snapshot.game.currentLevel !== 0)
+    return <LobbyStartedScreen gameId={gameId} />
 
   if (controller.view === "claim") {
     return (
@@ -68,6 +69,9 @@ export function LobbyExperience({
     return (
       <LobbyTeamScreen
         team={team}
+        players={lobby.displayPlayers.filter(
+          (player) => player.teamId === team.teamId
+        )}
         identity={lobby.identity}
         confirmLeave={teamState.confirmLeaveTeam}
         inFlight={inFlight}

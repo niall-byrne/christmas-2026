@@ -46,7 +46,7 @@ test.describe("Lobby message integration", () => {
       let event: unknown
 
       test.beforeEach(async () => {
-        revisionBefore = (await gameRead(roomSession, gameId)).revision
+        revisionBefore = (await gameRead(roomSession, gameId)).game.revision
         const subscriber = await lobby.createTrackedSubscriber(gameId)
         const response = await playerSession!.post(
           gameApiPaths.message(gameId),
@@ -56,7 +56,7 @@ test.describe("Lobby message integration", () => {
         )
         responseStatus = response.status()
         event = await subscriber.nextMessage()
-        revisionAfter = (await gameRead(roomSession, gameId)).revision
+        revisionAfter = (await gameRead(roomSession, gameId)).game.revision
       })
 
       test("publishes the lobby message without changing game revision", () => {
@@ -94,7 +94,7 @@ test.describe("Lobby message integration", () => {
             await playerSession!.post(gameApiPaths.teamPlayers(gameId, teamId))
           ).status()
         ).toBe(200)
-        revisionBefore = (await gameRead(roomSession, gameId)).revision
+        revisionBefore = (await gameRead(roomSession, gameId)).game.revision
         const subscriber = await lobby.createTrackedSubscriber(gameId)
         const response = await playerSession!.post(
           gameApiPaths.message(gameId),
@@ -104,7 +104,7 @@ test.describe("Lobby message integration", () => {
         )
         responseStatus = response.status()
         event = await subscriber.nextMessage()
-        revisionAfter = (await gameRead(roomSession, gameId)).revision
+        revisionAfter = (await gameRead(roomSession, gameId)).game.revision
       })
 
       test("publishes the lobby message with team context without changing revision", () => {

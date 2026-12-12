@@ -6,7 +6,6 @@ import type {
   TeamScoreUpdateRequest,
 } from "@/contracts/game/api/data"
 import { GameIdSchema, TeamIdSchema } from "@/schemas/game/api/data/common"
-import { PlayerStateSchema } from "@/schemas/game/api/data/player"
 
 export const TEAM_HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/
 
@@ -36,13 +35,14 @@ export const TeamScoreUpdateBodySchema: z.ZodType<TeamScoreUpdateRequest> =
     delta: TeamScoreDeltaSchema,
   })
 
-export const TeamStateSchema = z.object({
-  teamId: TeamIdSchema,
-  name: TeamNameSchema,
-  color: TeamColorSchema,
-  score: z.number().int(),
-  players: z.array(PlayerStateSchema),
-})
+export const TeamStateSchema = z
+  .object({
+    teamId: TeamIdSchema,
+    name: TeamNameSchema,
+    color: TeamColorSchema,
+    score: z.number().int(),
+  })
+  .strict()
 
 export const TeamParamsSchema: z.ZodType<TeamRouteParams> = z.object({
   gameId: GameIdSchema,

@@ -3,6 +3,7 @@ import {
   type APIRequestContext,
   type APIResponse,
 } from "@playwright/test"
+import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import { createApiContext, type PlaywrightTestHost } from "@/e2e/resources/api"
 import { TEST_FIXTURES } from "@/e2e/resources/fixtures"
 
@@ -30,7 +31,10 @@ export async function gameSessionCreate(
   return { gameId, session }
 }
 
-export async function gameRead(context: APIRequestContext, gameId: string) {
+export async function gameRead(
+  context: APIRequestContext,
+  gameId: string
+): Promise<GameReadResponse> {
   const response = await context.get(`/api/v1/games/${gameId}`)
   expect(response.status()).toBe(200)
   return response.json()

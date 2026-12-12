@@ -21,20 +21,23 @@ describe("useLobbyStateTeam", () => {
 
   function snapshot(teamIds: string[]): GameReadResponse {
     return {
-      gameId: TEST_FIXTURES.gameId,
-      name: "Lobby",
-      level: GAME_LOBBY_LEVEL,
-      revision: 1,
-      createdAt: TEST_FIXTURES.createdAt,
-      recipients: [],
+      game: {
+        gameId: TEST_FIXTURES.gameId,
+        name: "Lobby",
+        currentLevel: GAME_LOBBY_LEVEL,
+        revision: 1,
+        createdAt: TEST_FIXTURES.createdAt,
+        recipients: [],
+      },
       teams: teamIds.map((teamId) => ({
         teamId,
         name: TEST_FIXTURES.teamName,
         color: lobbyTeamColors[0].value,
         score: 0,
-        players: [],
       })),
-      unassignedPlayers: [],
+      players: [],
+      lobby: { readinessByPlayerId: {} },
+      levels: {},
     }
   }
 

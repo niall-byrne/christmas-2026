@@ -107,8 +107,8 @@ describe("game API schema barrel export", () => {
       expect(GameDataSchemas.PlayerStateSchema).toBe(
         PlayerSchemas.PlayerStateSchema
       )
-      expect(GameDataSchemas.PlayerUnassignedStateSchema).toBe(
-        PlayerSchemas.PlayerUnassignedStateSchema
+      expect(GameDataSchemas.GamePlayerStateSchema).toBe(
+        PlayerSchemas.GamePlayerStateSchema
       )
       expect(GameDataSchemas.PlayerParamsSchema).toBe(
         PlayerSchemas.PlayerParamsSchema

@@ -4,7 +4,7 @@ import {
   PlayerNameSchema,
   PlayerClaimBodySchema,
   PlayerStateSchema,
-  PlayerUnassignedStateSchema,
+  GamePlayerStateSchema,
   PlayerParamsSchema,
   PlayerHashSchema,
 } from "@/schemas/game/api/data/player"
@@ -46,54 +46,52 @@ describe("player schemas", () => {
   })
 
   describe("PlayerStateSchema", () => {
-    it("validates the player state fields", () => {
+    it("validates player identity without lobby readiness", () => {
       expect(
         PlayerStateSchema.parse({
           playerId: VALID_PLAYER_ID,
           name: "Alice",
-          ready: true,
         })
       ).toEqual({
         playerId: VALID_PLAYER_ID,
         name: "Alice",
-        ready: true,
       })
     })
 
-    it("rejects a non-boolean ready state", () => {
+    it("rejects readiness on the shared player object", () => {
       expect(
         PlayerStateSchema.safeParse({
           playerId: VALID_PLAYER_ID,
           name: "Alice",
-          ready: "true",
+          ready: true,
         }).success
       ).toBe(false)
     })
   })
 
-  describe("PlayerUnassignedStateSchema", () => {
-    it("validates unassigned players as not ready", () => {
+  describe("GamePlayerStateSchema", () => {
+    it("validates a claimed player with a team assignment", () => {
       expect(
-        PlayerUnassignedStateSchema.parse({
+        GamePlayerStateSchema.parse({
           playerId: VALID_PLAYER_ID,
           name: "Alice",
-          ready: false,
+          teamId: VALID_TEAM_ID,
         })
       ).toEqual({
         playerId: VALID_PLAYER_ID,
         name: "Alice",
-        ready: false,
+        teamId: VALID_TEAM_ID,
       })
     })
 
-    it("rejects a ready unassigned player", () => {
+    it("validates an unassigned player", () => {
       expect(
-        PlayerUnassignedStateSchema.safeParse({
+        GamePlayerStateSchema.safeParse({
           playerId: VALID_PLAYER_ID,
           name: "Alice",
-          ready: true,
+          teamId: null,
         }).success
-      ).toBe(false)
+      ).toBe(true)
     })
   })
 

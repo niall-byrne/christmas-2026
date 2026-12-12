@@ -16,14 +16,18 @@ describe("GameReadService", () => {
   const TEST_FIXTURES = {
     gameId: "test-game-id",
     snapshot: {
-      gameId: "test-game-id",
-      name: "Winter Game",
-      level: 0,
-      revision: 1,
-      createdAt: "2026-12-01T00:00:00.000Z",
-      recipients: [],
+      game: {
+        gameId: "test-game-id",
+        name: "Winter Game",
+        currentLevel: 0,
+        revision: 1,
+        createdAt: "2026-12-01T00:00:00.000Z",
+        recipients: [],
+      },
       teams: [],
-      unassignedPlayers: [],
+      players: [],
+      lobby: { readinessByPlayerId: {} },
+      levels: {},
     } satisfies GameReadResponse,
   }
 

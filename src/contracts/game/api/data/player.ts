@@ -1,13 +1,10 @@
-export interface PlayerState {
+interface PlayerState {
   playerId: string
   name: string
-  ready: boolean
 }
 
-export interface PlayerUnassignedState {
-  playerId: string
-  name: string
-  ready: false
+export interface GamePlayerState extends PlayerState {
+  teamId: string | null
 }
 
 // POST /api/v1/games/[gameId]/players

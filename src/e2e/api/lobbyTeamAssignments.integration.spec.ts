@@ -1,6 +1,6 @@
 import { expect, test } from "@/e2e/resources/test"
 import { type APIRequestContext } from "@playwright/test"
-import { ApiErrorCode } from "@/contracts/game/api/data"
+import { ApiErrorCode, type GameReadResponse } from "@/contracts/game/api/data"
 import { gameSessionCreate, gameRead } from "@/e2e/resources/games"
 import { playerClaim } from "@/e2e/resources/players"
 import { teamCreate } from "@/e2e/resources/teams"
@@ -17,6 +17,10 @@ test.describe("Lobby team assignments", () => {
   type PlayerPersistenceState = Awaited<ReturnType<StateInspector["player"]>>
 
   test.afterEach(async () => lobby.dispose())
+
+  function playersOnTeam(snapshot: GameReadResponse, teamId: string) {
+    return snapshot.players.filter((player) => player.teamId === teamId)
+  }
 
   async function createFullTeamScenario(
     playwright: Parameters<typeof gameSessionCreate>[0]
@@ -79,7 +83,7 @@ test.describe("Lobby team assignments", () => {
         scenario = await createFullTeamScenario(playwright)
         revisionBeforeAssignment = (
           await gameRead(scenario.roomSession, scenario.gameId)
-        ).revision
+        ).game.revision
 
         const response = await scenario.thirdPlayerSession.post(
           gameApiPaths.teamPlayers(scenario.gameId, scenario.firstTeamId)
@@ -97,29 +101,24 @@ test.describe("Lobby team assignments", () => {
       })
 
       test("leaves all player assignments and the revision unchanged", () => {
-        expect(game.revision).toBe(revisionBeforeAssignment)
-        expect(
-          game.teams.find(
-            ({ teamId }: { teamId: string }) => teamId === scenario.firstTeamId
-          )?.players
-        ).toEqual(
+        expect(game.game.revision).toBe(revisionBeforeAssignment)
+        expect(playersOnTeam(game, scenario.firstTeamId)).toEqual(
           expect.arrayContaining([
             {
               playerId: scenario.firstPlayerId,
               name: "Alice",
-              ready: false,
+              teamId: scenario.firstTeamId,
             },
-            expect.objectContaining({ name: "Bob" }),
+            expect.objectContaining({
+              name: "Bob",
+              teamId: scenario.firstTeamId,
+            }),
           ])
         )
-        expect(
-          game.teams.find(
-            ({ teamId }: { teamId: string }) => teamId === scenario.secondTeamId
-          )?.players
-        ).toEqual([])
-        expect(game.unassignedPlayers).toEqual([
-          expect.objectContaining({ name: "Cara" }),
-        ])
+        expect(playersOnTeam(game, scenario.secondTeamId)).toEqual([])
+        expect(game.players.filter((player) => player.teamId === null)).toEqual(
+          [expect.objectContaining({ name: "Cara", teamId: null })]
+        )
       })
     })
 
@@ -148,7 +147,7 @@ test.describe("Lobby team assignments", () => {
         )
         revisionBeforeSwitch = (
           await gameRead(scenario.roomSession, scenario.gameId)
-        ).revision
+        ).game.revision
 
         const response = await scenario.thirdPlayerSession.post(
           gameApiPaths.teamPlayers(scenario.gameId, scenario.firstTeamId)
@@ -166,19 +165,14 @@ test.describe("Lobby team assignments", () => {
       })
 
       test("keeps both teams and the player's assignment unchanged", async () => {
-        expect(state.revision).toBe(revisionBeforeSwitch)
-        expect(
-          state.teams.find(
-            ({ teamId }: { teamId: string }) => teamId === scenario.secondTeamId
-          )?.players
-        ).toEqual([
-          expect.objectContaining({ playerId: scenario.thirdPlayerId }),
+        expect(state.game.revision).toBe(revisionBeforeSwitch)
+        expect(playersOnTeam(state, scenario.secondTeamId)).toEqual([
+          expect.objectContaining({
+            playerId: scenario.thirdPlayerId,
+            teamId: scenario.secondTeamId,
+          }),
         ])
-        expect(
-          state.teams.find(
-            ({ teamId }: { teamId: string }) => teamId === scenario.firstTeamId
-          )?.players
-        ).toHaveLength(2)
+        expect(playersOnTeam(state, scenario.firstTeamId)).toHaveLength(2)
         expect(
           await stateInspector.player(scenario.gameId, scenario.thirdPlayerId)
         ).toEqual(playerBefore)
@@ -254,7 +248,7 @@ test.describe("Lobby team assignments", () => {
         scenario = await createPlayerSwitchScenario(playwright)
         revisionBeforeSwitch = (
           await gameRead(scenario.roomSession, scenario.gameId)
-        ).revision
+        ).game.revision
 
         const assignment = await scenario.playerSession.post(
           gameApiPaths.teamPlayers(scenario.gameId, scenario.secondTeamId)
@@ -271,17 +265,14 @@ test.describe("Lobby team assignments", () => {
           teamId: scenario.secondTeamId,
           ready: false,
         })
-        expect(state.revision).toBe(revisionBeforeSwitch + 1)
-        expect(
-          state.teams.find(
-            ({ teamId }: { teamId: string }) => teamId === scenario.secondTeamId
-          )?.players
-        ).toEqual([
+        expect(state.game.revision).toBe(revisionBeforeSwitch + 1)
+        expect(playersOnTeam(state, scenario.secondTeamId)).toEqual([
           expect.objectContaining({
             playerId: scenario.playerId,
-            ready: false,
+            teamId: scenario.secondTeamId,
           }),
         ])
+        expect(state.lobby.readinessByPlayerId[scenario.playerId]).toBe(false)
       })
 
       test("deletes the empty old team and releases its reservations", async () => {
@@ -365,7 +356,7 @@ test.describe("Lobby team assignments", () => {
         ).toBe(200)
         revisionBeforeSwitch = (
           await gameRead(scenario.roomSession, scenario.gameId)
-        ).revision
+        ).game.revision
 
         const response = await scenario.playerSession.post(
           gameApiPaths.teamPlayers(scenario.gameId, scenario.secondTeamId)
@@ -376,12 +367,10 @@ test.describe("Lobby team assignments", () => {
 
       test("moves the player and preserves the remaining team member", () => {
         expect(responseStatus).toBe(200)
-        expect(state.revision).toBe(revisionBeforeSwitch + 1)
-        expect(
-          state.teams.find(
-            ({ teamId }: { teamId: string }) => teamId === scenario.firstTeamId
-          )?.players
-        ).toEqual([expect.objectContaining({ playerId: remainingPlayerId })])
+        expect(state.game.revision).toBe(revisionBeforeSwitch + 1)
+        expect(playersOnTeam(state, scenario.firstTeamId)).toEqual([
+          expect.objectContaining({ playerId: remainingPlayerId }),
+        ])
       })
 
       test("keeps the old team's reservations", async () => {

@@ -1,6 +1,7 @@
 "use client"
 
 import type { TeamState } from "@/contracts/game/api/data/team"
+import type { LobbyDisplayPlayer } from "@/game/ui/state/lobbyPlayers"
 import { Button } from "@/ui/components/primitives/button"
 import { LobbyPlayerSlot } from "@/game/ui/components/lobby/components/LobbyPlayerSlot"
 import { LobbyTeamHeading } from "@/game/ui/components/lobby/components/LobbyTeamHeading"
@@ -8,6 +9,7 @@ import { lobbyCopy } from "@/game/ui/strings/lobby"
 
 export function LobbyTeamCard({
   team,
+  players,
   localPlayerId,
   joinDisabled,
   onOpen,
@@ -15,13 +17,14 @@ export function LobbyTeamCard({
   onJoin,
 }: {
   team: TeamState
+  players: LobbyDisplayPlayer[]
   localPlayerId: string | undefined
   joinDisabled: boolean
   onOpen: () => void
   onPlayer: (playerId: string) => void
   onJoin: () => void
 }) {
-  const openSlot = team.players.length < 2
+  const openSlot = players.length < 2
   return (
     <article
       className="rounded-xl border-2 bg-card p-4"
@@ -33,18 +36,18 @@ export function LobbyTeamCard({
       <LobbyTeamHeading team={team} onOpen={onOpen} />
       <div className="mt-3 grid gap-2">
         <LobbyPlayerSlot
-          player={team.players[0]}
+          player={players[0]}
           localPlayerId={localPlayerId}
           onOpen={() => {
-            const player = team.players[0]
+            const player = players[0]
             if (player) onPlayer(player.playerId)
           }}
         />
         <LobbyPlayerSlot
-          player={team.players[1]}
+          player={players[1]}
           localPlayerId={localPlayerId}
           onOpen={() => {
-            const player = team.players[1]
+            const player = players[1]
             if (player) onPlayer(player.playerId)
           }}
         />

@@ -1,6 +1,6 @@
 import { expect, test } from "@/e2e/resources/test"
 import type { APIRequestContext } from "@playwright/test"
-import { ApiErrorCode } from "@/contracts/game/api/data"
+import { ApiErrorCode, type GameReadResponse } from "@/contracts/game/api/data"
 import {
   captureResponse,
   createApiContext,
@@ -132,14 +132,22 @@ test.describe("Player API endpoints", () => {
           teamId: null,
         })
         expect(result.gameState).toMatchObject({
-          unassignedPlayers: [
+          players: [
             {
               name: TEST_FIXTURES.player.name,
-              ready: false,
+              teamId: null,
             },
           ],
           teams: [],
+          lobby: {
+            readinessByPlayerId: {
+              [result.gameState.players[0]!.playerId]: false,
+            },
+          },
         })
+        expect(
+          Object.values(result.gameState.lobby.readinessByPlayerId)
+        ).toEqual([false])
       })
 
       test("resolves a case-insensitive name to its canonical spelling", async ({
@@ -169,7 +177,7 @@ test.describe("Player API endpoints", () => {
           playwright,
           roomSession
         )
-        const revision = (await gameRead(roomSession, gameId)).revision
+        const revision = (await gameRead(roomSession, gameId)).game.revision
         const response = await isolatedSession.post(playersPath(gameId), {
           data: { name: "Not a recipient" },
         })
@@ -177,7 +185,9 @@ test.describe("Player API endpoints", () => {
         expect(await response.json()).toMatchObject({
           error: ApiErrorCode.RECIPIENT_NOT_FOUND,
         })
-        expect((await gameRead(roomSession, gameId)).revision).toBe(revision)
+        expect((await gameRead(roomSession, gameId)).game.revision).toBe(
+          revision
+        )
         await isolatedSession.dispose()
       })
     })
@@ -221,7 +231,7 @@ test.describe("Player API endpoints", () => {
 
         const lobby = await gameRead(session, fixture.gameId)
         const start = await session.patch(`/api/v1/games/${fixture.gameId}`, {
-          data: { level: 1, expectedRevision: lobby.revision },
+          data: { level: 1, expectedRevision: lobby.game.revision },
         })
         expect(start.status()).toBe(200)
         stateBeforeClaim = await gameRead(session, fixture.gameId)
@@ -394,8 +404,8 @@ test.describe("Player API endpoints", () => {
         })
         expect(initialClaim.status()).toBe(201)
         const initialState = await gameRead(session, gameId)
-        playerId = initialState.unassignedPlayers[0].playerId
-        revision = initialState.revision
+        playerId = initialState.players[0]!.playerId
+        revision = initialState.game.revision
         scenario = await captureResponse(
           await session.post(playersPath(gameId), {
             data: TEST_FIXTURES.player,
@@ -416,7 +426,7 @@ test.describe("Player API endpoints", () => {
         })
         return expect(
           gameRead(requireGameSession(session), gameId)
-        ).resolves.toMatchObject({ revision })
+        ).resolves.toMatchObject({ game: { revision } })
       })
 
       test("rejects claiming a second name with the same identity", async () => {
@@ -447,7 +457,8 @@ test.describe("Player API endpoints", () => {
           createPlayerApiContext(playwright, roomSession),
           createPlayerApiContext(playwright, roomSession),
         ])
-        revisionBeforeClaims = (await gameRead(roomSession, gameId)).revision
+        revisionBeforeClaims = (await gameRead(roomSession, gameId)).game
+          .revision
         responses = await Promise.all(
           claimSessions.map((claimSession) =>
             claimSession.post(playersPath(gameId), {
@@ -455,7 +466,7 @@ test.describe("Player API endpoints", () => {
             })
           )
         )
-        finalRevision = (await gameRead(roomSession, gameId)).revision
+        finalRevision = (await gameRead(roomSession, gameId)).game.revision
       })
 
       test.afterEach(async () => {
@@ -512,12 +523,11 @@ test.describe("Player API endpoints", () => {
         expect(scenario.responseStatus).toBe(200)
         expect(scenario.responseBody).toMatchObject({ teamId })
         expect(scenario.gameState).toMatchObject({
-          unassignedPlayers: [],
-          teams: [
-            {
+          players: [
+            expect.objectContaining({
+              name: TEST_FIXTURES.player.name,
               teamId,
-              players: [{ name: TEST_FIXTURES.player.name }],
-            },
+            }),
           ],
         })
         expect(scenario.setCookie).toContain(`game_player_${gameId}=`)
@@ -607,7 +617,7 @@ test.describe("Player API endpoints", () => {
         await secondPlayerSession.post(readyPath(gameId))
         const before = await gameRead(session, gameId)
         const start = await session.patch(`/api/v1/games/${gameId}`, {
-          data: { level: 1, expectedRevision: before.revision },
+          data: { level: 1, expectedRevision: before.game.revision },
         })
         expect(start.status()).toBe(200)
         scenario = await captureResponse(
@@ -868,7 +878,7 @@ test.describe("Player API endpoints", () => {
       let scenario: {
         responseStatus: number
         responseBody: unknown
-        gameState: unknown
+        gameState: GameReadResponse
       }
       let team: Record<string, string>
       let playerId: string
@@ -885,7 +895,7 @@ test.describe("Player API endpoints", () => {
           await playerClaim(session, gameId, TEST_FIXTURES.player.name)
         ).playerId
         await session.post(teamPlayersPath(gameId, teamId))
-        revisionBeforeLeave = (await gameRead(session, gameId)).revision
+        revisionBeforeLeave = (await gameRead(session, gameId)).game.revision
         const response = await session.delete(teamPlayersPath(gameId, teamId))
         scenario = await captureGameMutation(session, gameId, response)
       })
@@ -902,13 +912,14 @@ test.describe("Player API endpoints", () => {
           teamId: null,
           ready: false,
         })
+        expect(scenario.gameState.players).toEqual([
+          { playerId, name: TEST_FIXTURES.player.name, teamId: null },
+        ])
+        expect(scenario.gameState.lobby.readinessByPlayerId[playerId]).toBe(
+          false
+        )
         expect(scenario.gameState).toMatchObject({
-          unassignedPlayers: [
-            { playerId, name: TEST_FIXTURES.player.name, ready: false },
-          ],
-        })
-        expect(scenario.gameState).toMatchObject({
-          revision: revisionBeforeLeave + 1,
+          game: { revision: revisionBeforeLeave + 1 },
         })
       })
 
@@ -1060,7 +1071,7 @@ test.describe("Player API endpoints", () => {
             await remainingSession.post(teamPlayersPath(gameId, teamId))
           ).status()
         ).toBe(200)
-        revisionBeforeLeave = (await gameRead(session, gameId)).revision
+        revisionBeforeLeave = (await gameRead(session, gameId)).game.revision
       })
 
       test.afterEach(async () => {
@@ -1079,13 +1090,14 @@ test.describe("Player API endpoints", () => {
           ready: false,
         })
         const state = await gameRead(session!, gameId)
-        expect(state.revision).toBe(revisionBeforeLeave + 1)
-        expect(state.teams).toMatchObject([
-          {
+        expect(state.game.revision).toBe(revisionBeforeLeave + 1)
+        expect(state.teams).toMatchObject([{ teamId }])
+        expect(state.players).toContainEqual(
+          expect.objectContaining({
+            playerId: remainingPlayerId,
             teamId,
-            players: [{ playerId: remainingPlayerId }],
-          },
-        ])
+          })
+        )
         expect(await redis.exists(redisKeys.team(gameId, teamId))).toBe(1)
         expect(await redis.sismember(redisKeys.teams(gameId), teamId)).toBe(1)
         expect(
@@ -1272,9 +1284,9 @@ test.describe("Player API endpoints", () => {
         expect(scenario.responseStatus).toBe(200)
         expect(scenario.gameState).toMatchObject({
           teams: [],
-          unassignedPlayers: expect.arrayContaining([
-            expect.objectContaining({ name: "Alice", ready: false }),
-            expect.objectContaining({ name: "Bob", ready: false }),
+          players: expect.arrayContaining([
+            expect.objectContaining({ name: "Alice", teamId: null }),
+            expect.objectContaining({ name: "Bob", teamId: null }),
           ]),
         })
       })
@@ -1335,18 +1347,22 @@ test.describe("Player API endpoints", () => {
     test.describe("when a claimed player marks themselves ready", () => {
       let session: APIRequestContext | undefined
       let gameId: string
+      let teamId: string
+      let playerId: string
       let scenario: {
         responseStatus: number
         responseBody: unknown
-        gameState: unknown
+        gameState: GameReadResponse
       }
 
       test.beforeEach(async ({ playwright }) => {
         const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        const teamId = (await teamCreate(session, gameId)).teamId
-        await playerClaim(session, gameId, TEST_FIXTURES.player.name)
+        teamId = (await teamCreate(session, gameId)).teamId
+        playerId = (
+          await playerClaim(session, gameId, TEST_FIXTURES.player.name)
+        ).playerId
         await session.post(teamPlayersPath(gameId, teamId))
         const response = await session.post(readyPath(gameId))
         scenario = await captureGameMutation(session, gameId, response)
@@ -1360,11 +1376,14 @@ test.describe("Player API endpoints", () => {
         expect(scenario.responseStatus).toBe(200)
         expect(scenario.responseBody).toMatchObject({ ready: true })
         expect(scenario.gameState).toMatchObject({
-          teams: [
+          players: [
             {
-              players: [{ name: TEST_FIXTURES.player.name, ready: true }],
+              playerId,
+              name: TEST_FIXTURES.player.name,
+              teamId,
             },
           ],
+          lobby: { readinessByPlayerId: { [playerId]: true } },
         })
       })
     })
@@ -1442,18 +1461,22 @@ test.describe("Player API endpoints", () => {
     test.describe("when a ready player becomes not ready", () => {
       let session: APIRequestContext | undefined
       let gameId: string
+      let teamId: string
+      let playerId: string
       let scenario: {
         responseStatus: number
         responseBody: unknown
-        gameState: unknown
+        gameState: GameReadResponse
       }
 
       test.beforeEach(async ({ playwright }) => {
         const fixture = await gameSessionCreate(playwright)
         gameId = fixture.gameId
         session = fixture.session
-        const teamId = (await teamCreate(session, gameId)).teamId
-        await playerClaim(session, gameId, TEST_FIXTURES.player.name)
+        teamId = (await teamCreate(session, gameId)).teamId
+        playerId = (
+          await playerClaim(session, gameId, TEST_FIXTURES.player.name)
+        ).playerId
         await session.post(teamPlayersPath(gameId, teamId))
         await session.post(readyPath(gameId))
         const response = await session.delete(readyPath(gameId))
@@ -1468,11 +1491,14 @@ test.describe("Player API endpoints", () => {
         expect(scenario.responseStatus).toBe(200)
         expect(scenario.responseBody).toMatchObject({ ready: false })
         expect(scenario.gameState).toMatchObject({
-          teams: [
+          players: [
             {
-              players: [{ name: TEST_FIXTURES.player.name, ready: false }],
+              playerId,
+              name: TEST_FIXTURES.player.name,
+              teamId,
             },
           ],
+          lobby: { readinessByPlayerId: { [playerId]: false } },
         })
       })
     })
@@ -1507,7 +1533,7 @@ test.describe("Player API endpoints", () => {
           message: "Player removed",
         })
         expect(scenario.gameState).toMatchObject({
-          unassignedPlayers: [],
+          players: [],
           teams: [],
         })
         const retry = await requireGameSession(session).post(

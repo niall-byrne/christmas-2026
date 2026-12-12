@@ -21,14 +21,18 @@ describe("game client state", () => {
     name = `Game revision ${revision}`
   ): GameReadResponse {
     return {
-      gameId,
-      name,
-      level: GAME_LOBBY_LEVEL,
-      revision,
-      createdAt: TEST_FIXTURES.createdAt,
-      recipients: [],
+      game: {
+        gameId,
+        name,
+        currentLevel: GAME_LOBBY_LEVEL,
+        revision,
+        createdAt: TEST_FIXTURES.createdAt,
+        recipients: [],
+      },
       teams: [],
-      unassignedPlayers: [],
+      players: [],
+      lobby: { readinessByPlayerId: {} },
+      levels: {},
     }
   }
 
@@ -69,7 +73,6 @@ describe("game client state", () => {
             name: "Old team",
             color: "#aabbcc",
             score: 1,
-            players: [],
           },
         ],
       })
@@ -170,7 +173,10 @@ describe("game client state", () => {
       gameClientState.applySnapshot(accepted)
       gameClientState.applySnapshot({
         ...activeSnapshot(TEST_FIXTURES.gameIds.first, 3),
-        revision: -1,
+        game: {
+          ...activeSnapshot(TEST_FIXTURES.gameIds.first, 3).game,
+          revision: -1,
+        },
       })
     })
 
@@ -185,11 +191,17 @@ describe("game client state", () => {
     let completed: GameReadResponse
 
     beforeEach(() => {
+      const active = activeSnapshot(TEST_FIXTURES.gameIds.first, 5, "Completed")
       completed = {
-        ...activeSnapshot(TEST_FIXTURES.gameIds.first, 5, "Completed"),
-        level: GAME_COMPLETE_LEVEL,
-        bonusCard: "Secret bonus",
-        cards: [{ recipient: "Alice", identifier: "Secret card" }],
+        ...active,
+        game: {
+          ...active.game,
+          currentLevel: GAME_COMPLETE_LEVEL,
+          completion: {
+            bonusCard: "Secret bonus",
+            cards: [{ recipient: "Alice", identifier: "Secret card" }],
+          },
+        },
       }
       gameClientState.applySnapshot(completed)
       gameClientState.applySnapshot(

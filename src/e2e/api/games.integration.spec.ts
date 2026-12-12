@@ -130,26 +130,25 @@ test.describe("Full game lifecycle", () => {
 
     test("assigns and readies both players on their team", () => {
       expect(game.readyState).toMatchObject({
-        name: "Integrated Playwright game",
-        level: 0,
-        unassignedPlayers: [],
-        teams: [
+        game: { name: "Integrated Playwright game", currentLevel: 0 },
+        players: expect.arrayContaining([
           {
+            playerId: game.playerIds[0],
+            name: TEST_FIXTURES.player.name,
             teamId: game.teamId,
-            players: expect.arrayContaining([
-              {
-                playerId: game.playerIds[0],
-                name: TEST_FIXTURES.player.name,
-                ready: true,
-              },
-              {
-                playerId: game.playerIds[1],
-                name: "Bob",
-                ready: true,
-              },
-            ]),
           },
-        ],
+          {
+            playerId: game.playerIds[1],
+            name: "Bob",
+            teamId: game.teamId,
+          },
+        ]),
+        lobby: {
+          readinessByPlayerId: {
+            [game.playerIds[0]!]: true,
+            [game.playerIds[1]!]: true,
+          },
+        },
       })
     })
   })
@@ -165,7 +164,7 @@ test.describe("Full game lifecycle", () => {
       const response = await startGame(
         game.gameId,
         game.session,
-        game.readyState.revision
+        game.readyState.game.revision
       )
       responseStatus = response.status()
       startedState = await gameRead(game.session, game.gameId)
@@ -174,9 +173,11 @@ test.describe("Full game lifecycle", () => {
     test("starts the game", () => {
       expect(responseStatus).toBe(200)
       expect(startedState).toMatchObject({
-        gameId: game.gameId,
-        name: "Integrated Playwright game",
-        level: 1,
+        game: {
+          gameId: game.gameId,
+          name: "Integrated Playwright game",
+          currentLevel: 1,
+        },
       })
     })
   })
@@ -193,7 +194,7 @@ test.describe("Full game lifecycle", () => {
       const start = await startGame(
         game.gameId,
         game.session,
-        game.readyState.revision
+        game.readyState.game.revision
       )
       expect(start.status()).toBe(200)
 
@@ -215,8 +216,10 @@ test.describe("Full game lifecycle", () => {
         level: GAME_COMPLETE_LEVEL,
       })
       expect(completedState).toMatchObject({
-        gameId: game.gameId,
-        level: GAME_COMPLETE_LEVEL,
+        game: {
+          gameId: game.gameId,
+          currentLevel: GAME_COMPLETE_LEVEL,
+        },
       })
     })
   })

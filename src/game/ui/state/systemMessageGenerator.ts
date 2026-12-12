@@ -19,25 +19,15 @@ type PlayerSnapshot = {
 }
 
 function getPlayers(snapshot: GameReadResponse): Map<string, PlayerSnapshot> {
-  const players = new Map<string, PlayerSnapshot>()
-
-  for (const team of snapshot.teams) {
-    for (const player of team.players) {
-      players.set(player.playerId, {
+  return new Map(
+    snapshot.players.map((player) => [
+      player.playerId,
+      {
         ...player,
-        teamId: team.teamId,
-      })
-    }
-  }
-
-  for (const player of snapshot.unassignedPlayers) {
-    players.set(player.playerId, {
-      ...player,
-      teamId: null,
-    })
-  }
-
-  return players
+        ready: snapshot.lobby.readinessByPlayerId[player.playerId] ?? false,
+      },
+    ])
+  )
 }
 
 export function generateGameSystemMessage(
@@ -45,31 +35,33 @@ export function generateGameSystemMessage(
   current: GameReadResponse
 ): GameSystemMessage | null {
   const messages: string[] = []
-  const gameId = current.gameId
+  const gameId = current.game.gameId
   const previousTeams = new Map(
     previous.teams.map((team) => [team.teamId, team])
   )
   const currentTeams = new Map(current.teams.map((team) => [team.teamId, team]))
 
   if (
-    previous.level === GAME_LOBBY_LEVEL &&
-    current.level > GAME_LOBBY_LEVEL &&
-    current.level < GAME_COMPLETE_LEVEL
+    previous.game.currentLevel === GAME_LOBBY_LEVEL &&
+    current.game.currentLevel > GAME_LOBBY_LEVEL &&
+    current.game.currentLevel < GAME_COMPLETE_LEVEL
   ) {
     messages.push("The game has started.")
   } else if (
-    previous.level < GAME_COMPLETE_LEVEL &&
-    current.level === GAME_COMPLETE_LEVEL
+    previous.game.currentLevel < GAME_COMPLETE_LEVEL &&
+    current.game.currentLevel === GAME_COMPLETE_LEVEL
   ) {
     messages.push("The game is complete.")
   } else if (
-    previous.level > GAME_LOBBY_LEVEL &&
-    previous.level < GAME_COMPLETE_LEVEL &&
-    current.level > GAME_LOBBY_LEVEL &&
-    current.level < GAME_COMPLETE_LEVEL &&
-    previous.level !== current.level
+    previous.game.currentLevel > GAME_LOBBY_LEVEL &&
+    previous.game.currentLevel < GAME_COMPLETE_LEVEL &&
+    current.game.currentLevel > GAME_LOBBY_LEVEL &&
+    current.game.currentLevel < GAME_COMPLETE_LEVEL &&
+    previous.game.currentLevel !== current.game.currentLevel
   ) {
-    messages.push(`The game has advanced to stage ${current.level}.`)
+    messages.push(
+      `The game has advanced to stage ${current.game.currentLevel}.`
+    )
   }
 
   for (const team of current.teams) {
@@ -135,7 +127,7 @@ export function generateGameSystemMessage(
 
   return {
     kind: "system",
-    id: `system:${current.revision}`,
+    id: `system:${current.game.revision}`,
     gameId,
     text: messages.join(" "),
   }

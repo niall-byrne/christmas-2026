@@ -425,19 +425,24 @@ describe("game schemas", () => {
 
   describe("GameReadResponseSchema", () => {
     const basePayload = {
-      gameId: VALID_GAME_ID,
-      name: "Friday Trivia",
-      revision: 3,
-      createdAt: "2026-11-12T21:50:00.123Z",
-      recipients: ["Alice", "Bob"],
-      unassignedPlayers: [],
+      game: {
+        gameId: VALID_GAME_ID,
+        name: "Friday Trivia",
+        revision: 3,
+        createdAt: "2026-11-12T21:50:00.123Z",
+        recipients: ["Alice", "Bob"],
+      },
+      players: [
+        { playerId: VALID_PLAYER_ID, name: "Alice", teamId: VALID_TEAM_ID },
+      ],
+      lobby: { readinessByPlayerId: { [VALID_PLAYER_ID]: false } },
+      levels: {},
       teams: [
         {
           teamId: VALID_TEAM_ID,
           name: "Red Pandas",
           color: "#ef4444",
           score: 10,
-          players: [{ playerId: VALID_PLAYER_ID, name: "Alice", ready: false }],
         },
       ],
     }
@@ -445,21 +450,23 @@ describe("game schemas", () => {
     it("accepts active game snapshots (level < GAME_COMPLETE_LEVEL) without cards or bonusCard", () => {
       const parsed = GameReadResponseSchema.parse({
         ...basePayload,
-        level: GAME_LOBBY_LEVEL,
+        game: { ...basePayload.game, currentLevel: GAME_LOBBY_LEVEL },
       })
 
       expect(parsed).toEqual({
         ...basePayload,
-        level: GAME_LOBBY_LEVEL,
+        game: { ...basePayload.game, currentLevel: GAME_LOBBY_LEVEL },
       })
     })
 
     it("accepts completed game snapshots at GAME_COMPLETE_LEVEL with bonusCard and cards", () => {
       const completed = {
         ...basePayload,
-        level: GAME_COMPLETE_LEVEL,
-        bonusCard: "Gold Crown",
-        cards: VALID_CARDS,
+        game: {
+          ...basePayload.game,
+          currentLevel: GAME_COMPLETE_LEVEL,
+          completion: { bonusCard: "Gold Crown", cards: VALID_CARDS },
+        },
       }
 
       expect(GameReadResponseSchema.parse(completed)).toEqual(completed)
@@ -469,21 +476,46 @@ describe("game schemas", () => {
       expect(
         GameReadResponseSchema.safeParse({
           ...basePayload,
-          level: GAME_COMPLETE_LEVEL,
+          game: { ...basePayload.game, currentLevel: GAME_COMPLETE_LEVEL },
         }).success
       ).toBe(false)
 
       expect(
         GameReadResponseSchema.safeParse({
           ...basePayload,
-          level: -1,
+          game: { ...basePayload.game, currentLevel: -1 },
         }).success
       ).toBe(false)
 
       expect(
         GameReadResponseSchema.safeParse({
           ...basePayload,
-          level: GAME_COMPLETE_LEVEL + 1,
+          game: {
+            ...basePayload.game,
+            currentLevel: GAME_COMPLETE_LEVEL + 1,
+          },
+        }).success
+      ).toBe(false)
+    })
+
+    it("rejects readiness maps that do not exactly match the player list", () => {
+      expect(
+        GameReadResponseSchema.safeParse({
+          ...basePayload,
+          game: { ...basePayload.game, currentLevel: GAME_LOBBY_LEVEL },
+          lobby: { readinessByPlayerId: {} },
+        }).success
+      ).toBe(false)
+    })
+
+    it("rejects players referencing unknown teams", () => {
+      expect(
+        GameReadResponseSchema.safeParse({
+          ...basePayload,
+          game: { ...basePayload.game, currentLevel: GAME_LOBBY_LEVEL },
+          players: [
+            { playerId: VALID_PLAYER_ID, name: "Alice", teamId: "unknown" },
+          ],
         }).success
       ).toBe(false)
     })

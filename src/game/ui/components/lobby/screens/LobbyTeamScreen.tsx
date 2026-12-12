@@ -1,6 +1,7 @@
 "use client"
 
 import type { TeamState } from "@/contracts/game/api/data/team"
+import type { LobbyDisplayPlayer } from "@/game/ui/state/lobbyPlayers"
 import type { LobbyIdentity } from "@/game/ui/state/hooks/lobby/useLobbyController"
 import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
 import { LobbyLeaveTeamDialog } from "@/game/ui/components/lobby/dialogs/LobbyLeaveTeamDialog"
@@ -8,6 +9,7 @@ import { LobbyTeamRoster } from "@/game/ui/components/lobby/components/LobbyTeam
 
 export function LobbyTeamScreen({
   team,
+  players,
   identity,
   confirmLeave,
   inFlight,
@@ -19,6 +21,7 @@ export function LobbyTeamScreen({
   onConfirmLeave,
 }: {
   team: TeamState
+  players: LobbyDisplayPlayer[]
   identity: LobbyIdentity | null
   confirmLeave: boolean
   inFlight: boolean
@@ -33,6 +36,7 @@ export function LobbyTeamScreen({
     <GameScreenShell title={team.name}>
       <LobbyTeamRoster
         team={team}
+        players={players}
         identity={identity}
         onBack={onBack}
         onPlayer={onPlayer}

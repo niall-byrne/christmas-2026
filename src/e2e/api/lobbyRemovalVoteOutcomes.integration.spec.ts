@@ -1,9 +1,6 @@
 import { expect, test } from "@/e2e/resources/test"
 import { type APIRequestContext } from "@playwright/test"
-import {
-  type GameReadResponse,
-  type TeamState,
-} from "@/contracts/game/api/data"
+import type { GameReadResponse } from "@/contracts/game/api/data"
 import { ApiErrorCode, GameEventType } from "@/contracts/game/api/data"
 import { createPlayerApiContext } from "@/e2e/resources/api"
 import { gameSessionCreate, gameRead } from "@/e2e/resources/games"
@@ -86,7 +83,8 @@ test.describe("Removal vote outcomes", () => {
       }
 
       persistence = lobby.createStateInspector()
-      revisionBeforeRemoval = (await gameRead(roomSession, gameId)).revision
+      revisionBeforeRemoval = (await gameRead(roomSession, gameId)).game
+        .revision
     })
 
     test.describe("when an approval is still pending", () => {
@@ -130,6 +128,7 @@ test.describe("Removal vote outcomes", () => {
 
     test.describe("when a final approval removes one player", () => {
       let isolatedGameId: string
+      let isolatedTeamId: string
       let isolatedPlayerIds: Record<string, string>
       let isolatedState: StateInspector
       let finalApprovalBody: unknown
@@ -147,9 +146,8 @@ test.describe("Removal vote outcomes", () => {
           isolatedRoomSession,
           3
         )
-        const firstTeamId = (
-          await teamCreate(isolatedRoomSession, isolatedGameId)
-        ).teamId
+        isolatedTeamId = (await teamCreate(isolatedRoomSession, isolatedGameId))
+          .teamId
         const names = ["Alice", "Bob", "Cara"]
         isolatedPlayerIds = await lobby.claimNamedPlayers(
           isolatedPlayerSessions,
@@ -160,7 +158,7 @@ test.describe("Removal vote outcomes", () => {
           expect(
             (
               await isolatedPlayerSessions[index]!.post(
-                gameApiPaths.teamPlayers(isolatedGameId, firstTeamId)
+                gameApiPaths.teamPlayers(isolatedGameId, isolatedTeamId)
               )
             ).status()
           ).toBe(200)
@@ -202,26 +200,25 @@ test.describe("Removal vote outcomes", () => {
 
       test("keeps only the remaining assigned player and resets readiness", async () => {
         expect(
-          state.teams
-            .flatMap((team: TeamState) => team.players)
+          state.players
+            .filter((player) => player.teamId !== null)
             .map(({ playerId }) => playerId)
         ).not.toContain(isolatedPlayerIds.Alice)
-        expect(state.unassignedPlayers).toEqual([
+        expect(
+          state.players.filter((player) => player.teamId === null)
+        ).toEqual([
           expect.objectContaining({
             playerId: isolatedPlayerIds.Cara,
-            ready: false,
           }),
         ])
         expect(state.teams).toEqual([
           expect.objectContaining({
-            players: [
-              expect.objectContaining({
-                playerId: isolatedPlayerIds.Bob,
-                ready: false,
-              }),
-            ],
+            teamId: isolatedTeamId,
           }),
         ])
+        expect(state.lobby.readinessByPlayerId[isolatedPlayerIds.Bob!]).toBe(
+          false
+        )
         expect(
           (await isolatedState.player(isolatedGameId, isolatedPlayerIds.Cara!))
             .readiness
@@ -257,29 +254,18 @@ test.describe("Removal vote outcomes", () => {
       })
 
       test("increments the revision and keeps the remaining team members", () => {
-        expect(state.revision).toBe(revisionBeforeRemoval + 1)
+        expect(state.game.revision).toBe(revisionBeforeRemoval + 1)
         expect(state.teams).toEqual(
           expect.arrayContaining([
-            expect.objectContaining({
-              teamId: firstTeamId,
-              players: [
-                expect.objectContaining({
-                  playerId: playerIds.Cara,
-                  ready: false,
-                }),
-              ],
-            }),
-            expect.objectContaining({
-              teamId: secondTeamId,
-              players: [
-                expect.objectContaining({
-                  playerId: playerIds.Dan,
-                  ready: false,
-                }),
-              ],
-            }),
+            expect.objectContaining({ teamId: firstTeamId }),
+            expect.objectContaining({ teamId: secondTeamId }),
           ])
         )
+        expect(state.players.map(({ playerId }) => playerId)).toEqual(
+          expect.arrayContaining([playerIds.Cara, playerIds.Dan])
+        )
+        expect(state.lobby.readinessByPlayerId[playerIds.Cara!]).toBe(false)
+        expect(state.lobby.readinessByPlayerId[playerIds.Dan!]).toBe(false)
       })
 
       test("removes both players from Redis", async () => {
@@ -321,7 +307,7 @@ test.describe("Removal vote outcomes", () => {
       test.beforeEach(async () => {
         await persistence.setPlayerReadiness(gameId, playerIds.Dan!, "invalid")
         invalidPlayerBefore = await persistence.player(gameId, playerIds.Dan!)
-        revisionBefore = (await gameRead(roomSession, gameId)).revision
+        revisionBefore = (await gameRead(roomSession, gameId)).game.revision
         approvalsBefore = (
           await persistence.removalVote(gameId, playerIds.Alice!)
         ).approvalIds
@@ -345,7 +331,7 @@ test.describe("Removal vote outcomes", () => {
         expect(await persistence.player(gameId, playerIds.Dan!)).toEqual(
           invalidPlayerBefore
         )
-        expect((await gameRead(roomSession, gameId)).revision).toBe(
+        expect((await gameRead(roomSession, gameId)).game.revision).toBe(
           revisionBefore
         )
         expect(
@@ -420,9 +406,9 @@ test.describe("Removal vote outcomes", () => {
           pending: false,
           removed: true,
         })
-        expect(state.unassignedPlayers).toEqual([
-          expect.objectContaining({ name: "Bob" }),
-        ])
+        expect(
+          state.players.filter((player) => player.teamId === null)
+        ).toEqual([expect.objectContaining({ name: "Bob", teamId: null })])
       })
 
       test("invalidates the removed player's identity and releases their name", () => {

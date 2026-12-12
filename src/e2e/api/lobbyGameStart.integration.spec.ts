@@ -42,7 +42,7 @@ test.describe("Lobby game start restrictions", () => {
 
       const before = await gameRead(roomSession, gameId)
       const start = await aliceSession!.patch(`/api/v1/games/${gameId}`, {
-        data: { level: 1, expectedRevision: before.revision },
+        data: { level: 1, expectedRevision: before.game.revision },
       })
       expect(start.status()).toBe(200)
     })
@@ -123,7 +123,7 @@ test.describe("Lobby game start restrictions", () => {
 
       const before = await gameRead(roomSession, gameId)
       const start = await playerSession.patch(`/api/v1/games/${gameId}`, {
-        data: { level: 1, expectedRevision: before.revision },
+        data: { level: 1, expectedRevision: before.game.revision },
       })
       expect(start.status()).toBe(200)
     })
@@ -268,7 +268,7 @@ test.describe("Lobby game start restrictions", () => {
 
       const before = await gameRead(roomSession, gameId)
       const start = await callerSession.patch(`/api/v1/games/${gameId}`, {
-        data: { level: 1, expectedRevision: before.revision },
+        data: { level: 1, expectedRevision: before.game.revision },
       })
       expect(start.status()).toBe(200)
     })

@@ -31,7 +31,7 @@ test.describe("Lobby team membership", () => {
         data: TEST_FIXTURES.player,
       })
       expect(claim.status()).toBe(201)
-      revisionBeforeOperations = (await gameRead(session, gameId)).revision
+      revisionBeforeOperations = (await gameRead(session, gameId)).game.revision
     })
 
     test("cannot mark themselves ready", async () => {
@@ -41,7 +41,7 @@ test.describe("Lobby team membership", () => {
       expect(await response.json()).toMatchObject({
         error: ApiErrorCode.PLAYER_NOT_ASSIGNED,
       })
-      expect((await gameRead(session, gameId)).revision).toBe(
+      expect((await gameRead(session, gameId)).game.revision).toBe(
         revisionBeforeOperations
       )
     })
@@ -54,9 +54,14 @@ test.describe("Lobby team membership", () => {
       expect(response.status()).toBe(200)
       expect(await response.json()).toMatchObject({ teamId: null })
       expect(await gameRead(session, gameId)).toMatchObject({
-        revision: revisionBeforeOperations,
-        unassignedPlayers: [{ name: TEST_FIXTURES.player.name }],
-        teams: [{ teamId: otherTeamId, players: [] }],
+        game: { revision: revisionBeforeOperations },
+        players: [
+          expect.objectContaining({
+            name: TEST_FIXTURES.player.name,
+            teamId: null,
+          }),
+        ],
+        teams: [{ teamId: otherTeamId }],
       })
       const teamState = await state.team(gameId, otherTeamId)
       expect(teamState).toMatchObject({
@@ -89,7 +94,8 @@ test.describe("Lobby team membership", () => {
     })
 
     test("unassigns the player and preserves the name claim", async () => {
-      const revisionBeforeLeave = (await gameRead(session, gameId)).revision
+      const revisionBeforeLeave = (await gameRead(session, gameId)).game
+        .revision
 
       const response = await session.delete(
         gameApiPaths.teamPlayers(gameId, teamId)
@@ -102,15 +108,16 @@ test.describe("Lobby team membership", () => {
         ready: false,
       })
       const state = await gameRead(session, gameId)
-      expect(state.revision).toBe(revisionBeforeLeave + 1)
+      expect(state.game.revision).toBe(revisionBeforeLeave + 1)
       expect(state.teams).toEqual([])
-      expect(state.unassignedPlayers).toEqual([
+      expect(state.players).toEqual([
         {
           playerId,
           name: TEST_FIXTURES.player.name,
-          ready: false,
+          teamId: null,
         },
       ])
+      expect(state.lobby.readinessByPlayerId[playerId]).toBe(false)
     })
   })
 
@@ -147,17 +154,18 @@ test.describe("Lobby team membership", () => {
     test("returns players to the lobby while preserving their name claims", async ({
       playwright,
     }) => {
-      const revisionBeforeDelete = (await gameRead(session, gameId)).revision
+      const revisionBeforeDelete = (await gameRead(session, gameId)).game
+        .revision
       const response = await session.delete(gameApiPaths.team(gameId, teamId))
 
       expect(response.status()).toBe(200)
       const game = await gameRead(session, gameId)
-      expect(game.revision).toBe(revisionBeforeDelete + 1)
+      expect(game.game.revision).toBe(revisionBeforeDelete + 1)
       expect(game.teams).toEqual([])
-      expect(game.unassignedPlayers).toEqual(
+      expect(game.players.filter((player) => player.teamId === null)).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ name: "Alice", ready: false }),
-          expect.objectContaining({ name: "Bob", ready: false }),
+          expect.objectContaining({ name: "Alice", teamId: null }),
+          expect.objectContaining({ name: "Bob", teamId: null }),
         ])
       )
 

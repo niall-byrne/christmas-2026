@@ -90,12 +90,12 @@ export class GameStateEvents {
       return
     }
 
-    if (parsed.data.data.gameId !== this.gameId) {
+    if (parsed.data.data.game.gameId !== this.gameId) {
       this.logger.warn("Ignoring event for another game", {
         component: "GameStateEvents",
         gameId: this.gameId,
-        eventGameId: parsed.data.data.gameId,
-        revision: parsed.data.data.revision,
+        eventGameId: parsed.data.data.game.gameId,
+        revision: parsed.data.data.game.revision,
       })
       return
     }
@@ -103,7 +103,7 @@ export class GameStateEvents {
     this.logger.info("Applying game state event", {
       component: "GameStateEvents",
       gameId: this.gameId,
-      revision: parsed.data.data.revision,
+      revision: parsed.data.data.game.revision,
     })
     this.applySnapshot(parsed.data.data)
   }

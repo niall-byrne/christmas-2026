@@ -16,7 +16,11 @@ import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 type RedisStateClient = Pick<ReturnType<typeof RedisClient.getClient>, "eval">
 
 type RedisHash = Record<string, string>
-type SnapshotPlayerFixture = { playerId: string; hash: RedisHash }
+type SnapshotPlayerFixture = {
+  playerId: string
+  hash: RedisHash
+  teamId?: string
+}
 type SnapshotTeamFixture = {
   teamId: string
   hash: RedisHash
@@ -32,12 +36,21 @@ function successSnapshot({
   cards = {},
   teams = [],
   unassignedPlayers = [],
+  registeredPlayerIds,
 }: {
   game: RedisHash
   cards?: RedisHash
   teams?: SnapshotTeamFixture[]
   unassignedPlayers?: SnapshotPlayerFixture[]
+  registeredPlayerIds?: string[]
 }) {
+  const allRegisteredPlayerIds = registeredPlayerIds ?? [
+    ...teams.flatMap(({ players = [] }) =>
+      players.map(({ playerId }) => playerId)
+    ),
+    ...unassignedPlayers.map(({ playerId }) => playerId),
+  ]
+
   return [
     GAME_SCRIPT_RESULT.SUCCESS,
     hashEntries(game),
@@ -45,15 +58,16 @@ function successSnapshot({
     teams.map(({ teamId, hash, players = [] }) => [
       teamId,
       hashEntries(hash),
-      players.map(({ playerId, hash: playerHash }) => [
+      players.map(({ playerId, hash: playerHash, teamId: playerTeamId }) => [
         playerId,
-        hashEntries(playerHash),
+        hashEntries({ ...playerHash, team_id: playerTeamId ?? teamId }),
       ]),
     ]),
     unassignedPlayers.map(({ playerId, hash }) => [
       playerId,
       hashEntries(hash),
     ]),
+    allRegisteredPlayerIds,
   ]
 }
 
@@ -240,41 +254,102 @@ describe("GameState", () => {
 
       it("returns the canonical active-game snapshot", () => {
         expect(state).toEqual({
-          gameId: TEST_FIXTURES.gameId,
-          name: "Holiday Game",
-          level: GAME_LOBBY_LEVEL,
-          revision: 7,
-          createdAt: TEST_FIXTURES.createdAt,
-          recipients: ["Alice", "Bob", "Zoe"],
-          unassignedPlayers: [],
+          game: {
+            gameId: TEST_FIXTURES.gameId,
+            name: "Holiday Game",
+            currentLevel: GAME_LOBBY_LEVEL,
+            revision: 7,
+            createdAt: TEST_FIXTURES.createdAt,
+            recipients: ["Alice", "Bob", "Zoe"],
+          },
           teams: [
             {
               teamId: TEST_FIXTURES.teamIds.alpha,
               name: "Alpha Team",
               color: "#aabbcc",
               score: 3,
-              players: [],
             },
             {
               teamId: TEST_FIXTURES.teamIds.zulu,
               name: "Zulu Team",
               color: "#112233",
               score: 12,
-              players: [
-                {
-                  playerId: TEST_FIXTURES.playerIds.alice,
-                  name: "Alice",
-                  ready: true,
-                },
-                {
-                  playerId: TEST_FIXTURES.playerIds.bob,
-                  name: "Bob",
-                  ready: false,
-                },
-              ],
             },
           ],
+          players: [
+            {
+              playerId: TEST_FIXTURES.playerIds.alice,
+              name: "Alice",
+              teamId: TEST_FIXTURES.teamIds.zulu,
+            },
+            {
+              playerId: TEST_FIXTURES.playerIds.bob,
+              name: "Bob",
+              teamId: TEST_FIXTURES.teamIds.zulu,
+            },
+          ],
+          lobby: {
+            readinessByPlayerId: {
+              [TEST_FIXTURES.playerIds.alice]: true,
+              [TEST_FIXTURES.playerIds.bob]: false,
+            },
+          },
+          levels: {},
         })
+      })
+    })
+
+    describe("when player registry and team membership disagree", () => {
+      it("rejects a registered player missing from team rosters", async () => {
+        mockRedisClient(
+          successSnapshot({
+            game: {
+              level: String(GAME_LOBBY_LEVEL),
+              revision: "1",
+              created_at: TEST_FIXTURES.createdAt,
+              name: "Holiday Game",
+            },
+            registeredPlayerIds: [TEST_FIXTURES.playerIds.alice],
+          })
+        )
+
+        await expect(
+          new GameState(TEST_FIXTURES.gameId).read()
+        ).rejects.toThrow(InvalidGameStateReason.INVALID_REDIS_SNAPSHOT)
+      })
+
+      it("rejects a roster entry whose player points to another team", async () => {
+        mockRedisClient(
+          successSnapshot({
+            game: {
+              level: String(GAME_LOBBY_LEVEL),
+              revision: "1",
+              created_at: TEST_FIXTURES.createdAt,
+              name: "Holiday Game",
+            },
+            teams: [
+              {
+                teamId: TEST_FIXTURES.teamIds.alpha,
+                hash: {
+                  name: "Alpha Team",
+                  color: "#aabbcc",
+                  score: "0",
+                },
+                players: [
+                  {
+                    playerId: TEST_FIXTURES.playerIds.alice,
+                    hash: { name: "Alice", ready: "0" },
+                    teamId: TEST_FIXTURES.teamIds.zulu,
+                  },
+                ],
+              },
+            ],
+          })
+        )
+
+        await expect(
+          new GameState(TEST_FIXTURES.gameId).read()
+        ).rejects.toThrow(InvalidGameStateReason.INVALID_REDIS_SNAPSHOT)
       })
     })
 
@@ -312,20 +387,26 @@ describe("GameState", () => {
 
       it("returns the complete snapshot for a completed game", () => {
         expect(state).toEqual({
-          gameId: TEST_FIXTURES.gameId,
-          name: "Completed Game",
-          level: GAME_COMPLETE_LEVEL,
-          revision: 9,
-          createdAt: TEST_FIXTURES.createdAt,
-          recipients: ["Alice", "Bob", "Zoe"],
-          unassignedPlayers: [],
+          game: {
+            gameId: TEST_FIXTURES.gameId,
+            name: "Completed Game",
+            currentLevel: GAME_COMPLETE_LEVEL,
+            revision: 9,
+            createdAt: TEST_FIXTURES.createdAt,
+            recipients: ["Alice", "Bob", "Zoe"],
+            completion: {
+              bonusCard: "Ruby Crown",
+              cards: [
+                { recipient: "Alice", identifier: "Gold Star" },
+                { recipient: "Bob", identifier: "Silver Star" },
+                { recipient: "Zoe", identifier: "Bronze Star" },
+              ],
+            },
+          },
           teams: [],
-          bonusCard: "Ruby Crown",
-          cards: [
-            { recipient: "Alice", identifier: "Gold Star" },
-            { recipient: "Bob", identifier: "Silver Star" },
-            { recipient: "Zoe", identifier: "Bronze Star" },
-          ],
+          players: [],
+          lobby: { readinessByPlayerId: {} },
+          levels: {},
         })
       })
 
