@@ -76,6 +76,34 @@ test.describe("Lobby room access and player identity", () => {
       await expect(ui.teamHeading).toBeVisible()
     })
 
+    test("shows a retry state when identity recovery fails with a cached snapshot", async ({
+      page,
+    }) => {
+      let identityFailed = false
+      await page.route("**/api/v1/games/*/players/me", async (route) => {
+        if (!identityFailed) {
+          identityFailed = true
+          await route.fulfill({
+            status: 503,
+            contentType: "application/json",
+            body: JSON.stringify({ message: "Identity lookup unavailable." }),
+          })
+        } else {
+          await route.continue()
+        }
+      })
+      await page.reload()
+
+      await expect(
+        ui.alert("The lobby is out of sync. Try again.")
+      ).toBeVisible()
+      await expect(ui.teamHeading).toBeHidden()
+      await ui.retryButton.click()
+
+      await expect(ui.teamHeading).toBeVisible()
+      await expect(ui.playingAsButton("Alice")).toBeVisible()
+    })
+
     test("allows the player to leave the game and reclaim their name", async () => {
       await ui.leaveGameButton.click()
       const dialog = ui.dialog("Leave the game?")
@@ -83,6 +111,30 @@ test.describe("Lobby room access and player identity", () => {
 
       await expect(dialog).toBeHidden()
       await expect(ui.claimNameButton("Alice")).toBeVisible()
+    })
+
+    test.describe("when leaving the game fails", () => {
+      test.beforeEach(async ({ page }) => {
+        await page.route("**/api/v1/games/*/players", async (route) => {
+          if (route.request().method() === "DELETE") {
+            await route.fulfill({
+              status: 503,
+              contentType: "application/json",
+              body: JSON.stringify({ message: "The game could not be left." }),
+            })
+          } else {
+            await route.continue()
+          }
+        })
+        await ui.leaveGameButton.click()
+        await ui.dialogAction("Leave the game?", "Leave game").click()
+      })
+
+      test("keeps the confirmation open and preserves the claimed identity", async () => {
+        await expect(ui.dialog("Leave the game?")).toBeVisible()
+        await expect(ui.alert("The game could not be left.")).toBeVisible()
+        await expect(ui.playingAsButton("Alice")).toBeVisible()
+      })
     })
   })
 

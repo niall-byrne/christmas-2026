@@ -129,5 +129,71 @@ describe("useLobbyStateRemovalVote", () => {
         approved: true,
       })
     })
+
+    describe("when loading approval status fails", () => {
+      let result: HookResult<ReturnType<typeof useLobbyStateRemovalVote>>
+
+      beforeEach(async () => {
+        const fetchStatus = vi
+          .fn()
+          .mockRejectedValueOnce(new Error("Vote status is unavailable."))
+          .mockResolvedValueOnce(TEST_FIXTURES.unapprovedStatus)
+        const hook = renderHook(() =>
+          useLobbyStateRemovalVote({
+            targetPlayerId: TEST_FIXTURES.targetPlayerId,
+            callerPlayerId: TEST_FIXTURES.callerPlayerId,
+            fetchStatus,
+            revision: 1,
+          })
+        )
+        result = hook.result
+        await waitFor(() => {
+          if (result.current.statusError !== "Vote status is unavailable.")
+            throw new Error("Vote status failure has not loaded")
+        })
+        await act(async () => {
+          await result.current.refresh()
+        })
+      })
+
+      it("clears the error and loads status after retrying", () => {
+        expect(result.current.statusError).toBeNull()
+        expect(result.current.status).toEqual({
+          pending: true,
+          approved: false,
+        })
+      })
+    })
+
+    describe("when approval status is unavailable", () => {
+      let result: HookResult<ReturnType<typeof useLobbyStateRemovalVote>>
+
+      beforeEach(async () => {
+        const fetchStatus = vi.fn(async () => null)
+        const hook = renderHook(() =>
+          useLobbyStateRemovalVote({
+            targetPlayerId: TEST_FIXTURES.targetPlayerId,
+            callerPlayerId: TEST_FIXTURES.callerPlayerId,
+            fetchStatus,
+            revision: 1,
+          })
+        )
+        result = hook.result
+        await waitFor(() => {
+          if (
+            result.current.statusError !==
+            "Could not load your removal-vote status. Try again."
+          )
+            throw new Error("Unavailable vote status has not loaded")
+        })
+      })
+
+      it("does not mistake an unavailable status for no approval", () => {
+        expect(result.current.status).toBeNull()
+        expect(result.current.statusError).toBe(
+          "Could not load your removal-vote status. Try again."
+        )
+      })
+    })
   })
 })

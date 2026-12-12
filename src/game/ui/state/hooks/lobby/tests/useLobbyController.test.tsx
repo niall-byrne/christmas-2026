@@ -5,7 +5,10 @@ import {
   type GameReadResponse,
 } from "@/contracts/game/api/data/game"
 import type { PlayerRemovalVoteStatusResponse } from "@/contracts/game/api/data/player"
-import { useLobbyController } from "@/game/ui/state/hooks/lobby/useLobbyController"
+import {
+  hasLobbyConsensus,
+  useLobbyController,
+} from "@/game/ui/state/hooks/lobby/useLobbyController"
 import { gameClientState } from "@/game/ui/state/clientState"
 import { lobbyTeamColors } from "@/game/ui/strings/lobby"
 
@@ -16,6 +19,7 @@ vi.mock("@/game/ui/state/hooks/useGameState", () => ({
 
 type HookResult = {
   result: { current: ReturnType<typeof useLobbyController> }
+  rerender: () => void
 }
 
 describe("useLobbyController", () => {
@@ -29,6 +33,7 @@ describe("useLobbyController", () => {
     nameToClaim: "Sam",
     errorMessage: "Team is full.",
     voteTargetId: "a9b8c7d6e5f4g3h2i1j0k9l8",
+    secondPlayerId: "t1u2v3w4x5y6z7a8b9c0d1e2",
   } as const
 
   function snapshot(options?: {
@@ -74,6 +79,46 @@ describe("useLobbyController", () => {
     }
   }
 
+  function consensusSnapshot(options?: {
+    revision?: number
+    ready?: boolean
+    unassigned?: boolean
+  }): GameReadResponse {
+    const base = snapshot({ includeLocalPlayer: true, ready: true })
+    const team = base.teams[0]
+    if (!team) throw new Error("Consensus fixture team is missing")
+    return {
+      ...base,
+      revision: options?.revision ?? base.revision,
+      teams: [
+        {
+          ...team,
+          players: [
+            {
+              playerId: TEST_FIXTURES.playerId,
+              name: TEST_FIXTURES.playerName,
+              ready: options?.ready ?? true,
+            },
+            {
+              playerId: TEST_FIXTURES.secondPlayerId,
+              name: "Jordan",
+              ready: true,
+            },
+          ],
+        },
+      ],
+      unassignedPlayers: options?.unassigned
+        ? [
+            {
+              playerId: TEST_FIXTURES.secondPlayerId,
+              name: "Jordan",
+              ready: false,
+            },
+          ]
+        : [],
+    }
+  }
+
   function identityResponse(
     teamId: string | null = TEST_FIXTURES.teamId
   ): Response {
@@ -104,6 +149,7 @@ describe("useLobbyController", () => {
     localStorage.clear()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
+    vi.useRealTimers()
   })
 
   describe("when room snapshot access is unauthorized", () => {
@@ -386,6 +432,94 @@ describe("useLobbyController", () => {
         pending: true,
         approved: false,
       })
+    })
+  })
+
+  describe("when checking lobby consensus", () => {
+    it("requires complete teams, no unassigned players, all players ready, and lobby level", () => {
+      const complete = consensusSnapshot()
+      const team = complete.teams[0]
+      if (!team) throw new Error("Consensus fixture team is missing")
+      const player = team.players[0]
+      if (!player) throw new Error("Consensus fixture player is missing")
+      const incomplete = {
+        ...complete,
+        teams: [{ ...team, players: [player] }],
+      }
+      const inProgress = { ...complete, level: 1 as const }
+
+      expect(hasLobbyConsensus(complete)).toBe(true)
+      expect(hasLobbyConsensus(incomplete)).toBe(false)
+      expect(hasLobbyConsensus(consensusSnapshot({ unassigned: true }))).toBe(
+        false
+      )
+      expect(hasLobbyConsensus(consensusSnapshot({ ready: false }))).toBe(false)
+      expect(hasLobbyConsensus({ ...complete, teams: [] })).toBe(false)
+      expect(hasLobbyConsensus(inProgress)).toBe(false)
+    })
+  })
+
+  describe("when the lobby reaches consensus", () => {
+    let hook: HookResult
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      configureAuthorizedSnapshot(consensusSnapshot(), identityResponse())
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.countdown !== 15)
+          throw new Error("Lobby countdown has not started")
+      })
+    })
+
+    it("starts a 15-second countdown with a non-excessive announcement cadence", async () => {
+      expect(hook.result.current.countdown).toBe(15)
+
+      await waitFor(
+        () => {
+          if (hook.result.current.countdown !== 10)
+            throw new Error("Countdown has not reached ten seconds")
+        },
+        { timeout: 7_000 }
+      )
+
+      expect(hook.result.current.countdown).toBe(10)
+      expect(hook.result.current.countdownAnnouncement).toBe(
+        "Game starts in 10 seconds."
+      )
+    }, 8_000)
+  })
+
+  describe("when consensus breaks during the countdown", () => {
+    let hook: HookResult
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      configureAuthorizedSnapshot(consensusSnapshot(), identityResponse())
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.countdown !== 15)
+          throw new Error("Lobby countdown has not started")
+      })
+      useGameStateMock.mockReturnValue(
+        consensusSnapshot({ revision: 4, ready: false })
+      )
+      await act(async () => {
+        hook.rerender()
+      })
+      await waitFor(() => {
+        if (hook.result.current.countdown !== null)
+          throw new Error("Lobby countdown has not been cancelled")
+      })
+    })
+
+    it("cancels the countdown when an authoritative snapshot breaks consensus", () => {
+      expect(hook.result.current.consensus).toBe(false)
+      expect(hook.result.current.countdown).toBeNull()
     })
   })
 })

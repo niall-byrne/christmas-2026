@@ -13,7 +13,7 @@ export function AccessibilityToggle() {
       size="sm"
       onClick={toggleLargeText}
       aria-label="Toggle large text mode"
-      className="gap-2"
+      className="min-h-12 gap-2"
     >
       <Eye className="size-4" />
       <span>{isLargeText ? "Normal Text" : "Large Text"}</span>

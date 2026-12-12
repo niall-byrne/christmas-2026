@@ -69,6 +69,8 @@ export const lobbyCopy = {
   removalRetractAction: "Retract approval",
   removalRemoved: "This player has been removed.",
   removalUnavailable: "A removal vote cannot proceed right now.",
+  removalStatusUnavailable:
+    "Could not load your removal-vote status. Try again.",
   noTarget: "Player not found.",
   localIdentity: "You",
   inFlight: "Working…",

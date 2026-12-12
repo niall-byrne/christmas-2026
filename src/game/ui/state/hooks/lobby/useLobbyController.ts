@@ -1,10 +1,12 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { ApiErrorCode } from "@/contracts/game/api/data/error"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import type { PlayerRemovalVoteStatusResponse } from "@/contracts/game/api/data/player"
 import { gameClientState } from "@/game/ui/state/clientState"
 import { useGameState } from "@/game/ui/state/hooks/useGameState"
+import { lobbyCopy } from "@/game/ui/strings/lobby"
 
 export type LobbyIdentity = {
   playerId: string
@@ -28,6 +30,20 @@ async function readError(response: Response): Promise<string> {
       return body.message
   } catch {}
   return `Request failed (${response.status}).`
+}
+
+async function isGameRevisionConflict(response: Response): Promise<boolean> {
+  try {
+    const body: unknown = await response.clone().json()
+    return (
+      typeof body === "object" &&
+      body !== null &&
+      "error" in body &&
+      body.error === ApiErrorCode.GAME_REVISION_CONFLICT
+    )
+  } catch {
+    return false
+  }
 }
 
 export function hasLobbyConsensus(snapshot: GameReadResponse): boolean {
@@ -56,6 +72,7 @@ export function useLobbyController(
   const [joining, setJoining] = useState(false)
   const [countdown, setCountdown] = useState<number | null>(null)
   const [countdownAnnouncement, setCountdownAnnouncement] = useState("")
+  const [countdownAttempt, setCountdownAttempt] = useState(0)
   const latestRevision = useRef<number | null>(null)
   const initialPasswordAttempted = useRef(false)
   const initialSnapshotWasUnauthorized = useRef(false)
@@ -79,66 +96,78 @@ export function useLobbyController(
   }, [gameId])
 
   const fetchSnapshot = useCallback(async () => {
-    const response = await fetch(`/api/v1/games/${encodeURIComponent(gameId)}`)
-    if (response.status === 401) {
-      initialSnapshotWasUnauthorized.current = true
-      setRoomAuthorized(false)
-      setView("password")
-      return null
-    }
-    initialSnapshotWasUnauthorized.current = false
-    if (response.status === 404) {
-      setRoomAuthorized(false)
-      setView("unavailable")
-      return null
-    }
-    if (!response.ok) {
+    try {
+      const response = await fetch(
+        `/api/v1/games/${encodeURIComponent(gameId)}`
+      )
+      if (response.status === 401) {
+        initialSnapshotWasUnauthorized.current = true
+        setRoomAuthorized(false)
+        setView("password")
+        return null
+      }
+      initialSnapshotWasUnauthorized.current = false
+      if (response.status === 404) {
+        setRoomAuthorized(false)
+        setView("unavailable")
+        return null
+      }
+      if (!response.ok) {
+        setRoomAuthorized(false)
+        setView("sync-error")
+        return null
+      }
+      const value: unknown = await response.json()
+      if (typeof value === "object" && value !== null) {
+        gameClientState.applySnapshot(value)
+      }
+      const refreshed = gameClientState.getSnapshot(gameId)
+      if (refreshed) {
+        setFetchedSnapshot(refreshed)
+        latestRevision.current = refreshed.revision
+        setRoomAuthorized(true)
+      }
+      return refreshed
+    } catch {
       setRoomAuthorized(false)
       setView("sync-error")
       return null
     }
-    const value: unknown = await response.json()
-    if (typeof value === "object" && value !== null) {
-      gameClientState.applySnapshot(value)
-    }
-    const refreshed = gameClientState.getSnapshot(gameId)
-    if (refreshed) {
-      setFetchedSnapshot(refreshed)
-      latestRevision.current = refreshed.revision
-      setRoomAuthorized(true)
-    }
-    return refreshed
   }, [gameId])
 
   const restoreIdentity = useCallback(
     async (currentSnapshot: GameReadResponse) => {
-      const response = await fetch(
-        `/api/v1/games/${encodeURIComponent(gameId)}/players/me`
-      )
-      if (response.status === 401) {
-        clearIdentity()
-        setView("claim")
-        return
-      }
-      if (!response.ok) {
-        setView("sync-error")
-        return
-      }
-      const value = (await response.json()) as LobbyIdentity
-      const exists =
-        currentSnapshot.teams.some((team) =>
-          team.players.some((player) => player.playerId === value.playerId)
-        ) ||
-        currentSnapshot.unassignedPlayers.some(
-          (player) => player.playerId === value.playerId
+      try {
+        const response = await fetch(
+          `/api/v1/games/${encodeURIComponent(gameId)}/players/me`
         )
-      if (!exists) {
-        clearIdentity()
-        setView("claim")
-        return
+        if (response.status === 401) {
+          clearIdentity()
+          setView("claim")
+          return
+        }
+        if (!response.ok) {
+          setView("sync-error")
+          return
+        }
+        const value = (await response.json()) as LobbyIdentity
+        const exists =
+          currentSnapshot.teams.some((team) =>
+            team.players.some((player) => player.playerId === value.playerId)
+          ) ||
+          currentSnapshot.unassignedPlayers.some(
+            (player) => player.playerId === value.playerId
+          )
+        if (!exists) {
+          clearIdentity()
+          setView("claim")
+          return
+        }
+        storeIdentity(value)
+        setView("ready")
+      } catch {
+        setView("sync-error")
       }
-      storeIdentity(value)
-      setView("ready")
     },
     [clearIdentity, gameId, storeIdentity]
   )
@@ -223,6 +252,16 @@ export function useLobbyController(
     }
   }, [fetchSnapshot, initialPassword, joinRoom, restoreIdentity])
 
+  const retry = useCallback(async () => {
+    const loaded = await fetchSnapshot()
+    if (loaded) {
+      await restoreIdentity(loaded)
+      if (hasLobbyConsensus(loaded))
+        setCountdownAttempt((attempt) => attempt + 1)
+    }
+    return loaded
+  }, [fetchSnapshot, restoreIdentity])
+
   const claimName = useCallback(
     async (name: string) => {
       setMutationError(null)
@@ -251,7 +290,15 @@ export function useLobbyController(
   const mutate = useCallback(
     async (path: string, options?: RequestInit) => {
       setMutationError(null)
-      const response = await fetch(path, options)
+      let response: Response
+      try {
+        response = await fetch(path, options)
+      } catch (error) {
+        setMutationError(
+          error instanceof Error ? error.message : lobbyCopy.unexpectedError
+        )
+        return null
+      }
       if (!response.ok) {
         setMutationError(await readError(response))
         return null
@@ -303,10 +350,12 @@ export function useLobbyController(
       `/api/v1/games/${encodeURIComponent(gameId)}/players`,
       { method: "DELETE" }
     )
-    if (result) {
+    if (result !== null) {
       clearIdentity()
       setView("claim")
+      return true
     }
+    return false
   }, [clearIdentity, gameId, mutate])
 
   const getVoteStatus = useCallback(
@@ -316,7 +365,7 @@ export function useLobbyController(
       const response = await fetch(
         `/api/v1/games/${encodeURIComponent(gameId)}/players/${encodeURIComponent(targetPlayerId)}/remove-vote`
       )
-      if (!response.ok) return null
+      if (!response.ok) throw new Error(await readError(response))
       return (await response.json()) as PlayerRemovalVoteStatusResponse
     },
     [gameId]
@@ -369,19 +418,35 @@ export function useLobbyController(
       if (remaining === 0) {
         window.clearInterval(timer)
         void (async () => {
-          const response = await fetch(
-            `/api/v1/games/${encodeURIComponent(gameId)}`,
-            {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                level: 1,
-                expectedRevision: latestRevision.current,
-              }),
+          try {
+            const response = await fetch(
+              `/api/v1/games/${encodeURIComponent(gameId)}`,
+              {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  level: 1,
+                  expectedRevision: latestRevision.current,
+                }),
+              }
+            )
+            if (response.ok) {
+              await fetchSnapshot()
+              return
             }
-          )
-          if (!response.ok) await fetchSnapshot()
-          else await fetchSnapshot()
+            if (await isGameRevisionConflict(response)) {
+              const latest = await fetchSnapshot()
+              if (!latest || !hasLobbyConsensus(latest)) return
+              setCountdown(null)
+              setCountdownAttempt((attempt) => attempt + 1)
+              return
+            }
+            setCountdown(null)
+            setView("sync-error")
+          } catch {
+            setCountdown(null)
+            setView("sync-error")
+          }
         })()
       }
     }, 250)
@@ -389,7 +454,7 @@ export function useLobbyController(
       window.clearTimeout(startTimer)
       window.clearInterval(timer)
     }
-  }, [consensus, fetchSnapshot, gameId])
+  }, [consensus, countdownAttempt, fetchSnapshot, gameId])
 
   const availableNames = useMemo(() => {
     if (!snapshot) return []
@@ -423,6 +488,6 @@ export function useLobbyController(
     getVoteStatus,
     approveRemoval,
     retractRemoval,
-    retry: fetchSnapshot,
+    retry,
   }
 }

@@ -155,7 +155,8 @@ export function LobbyExperience({
 
   async function approveSelectedRemoval(playerId: string) {
     await action.run(async () => {
-      await controller.approveRemoval(playerId)
+      const result = await controller.approveRemoval(playerId)
+      if (result === null) return
       playerState.setConfirmRemoval(false)
       await removalVote.refresh()
     })
@@ -163,7 +164,8 @@ export function LobbyExperience({
 
   async function retractSelectedRemoval(playerId: string) {
     await action.run(async () => {
-      await controller.retractRemoval(playerId)
+      const result = await controller.retractRemoval(playerId)
+      if (result === null) return
       playerState.setConfirmRetract(false)
       await removalVote.refresh()
     })
@@ -276,9 +278,10 @@ export function LobbyExperience({
           </p>
           <Button
             className="mt-4 min-h-12"
-            onClick={() => void controller.retry()}
+            disabled={inFlight}
+            onClick={() => void action.run(controller.retry)}
           >
-            {lobbyCopy.retry}
+            {inFlight ? lobbyCopy.inFlight : lobbyCopy.retry}
           </Button>
         </section>
       </LobbyShell>
@@ -291,6 +294,25 @@ export function LobbyExperience({
         <section className="rounded-xl border-2 p-6 text-center">
           <h2 className="text-2xl font-bold">{lobbyCopy.gameStarted}</h2>
           <p className="mt-3">{lobbyCopy.gameStartedDescription}</p>
+        </section>
+      </LobbyShell>
+    )
+  }
+
+  if (controller.view === "sync-error") {
+    return (
+      <LobbyShell title={lobbyCopy.title}>
+        <section className="rounded-xl border-2 p-5">
+          <p role="alert" className="font-bold">
+            {lobbyCopy.syncing}
+          </p>
+          <Button
+            className="mt-4 min-h-12"
+            disabled={inFlight}
+            onClick={() => void action.run(controller.retry)}
+          >
+            {inFlight ? lobbyCopy.inFlight : lobbyCopy.retry}
+          </Button>
         </section>
       </LobbyShell>
     )
@@ -423,7 +445,28 @@ export function LobbyExperience({
             </p>
             {!isLocal && (
               <div className="mt-5">
-                {voteStatus?.approved ? (
+                {removalVote.loading ||
+                (!voteStatus && !removalVote.statusError) ? (
+                  <p role="status" className="font-semibold">
+                    {lobbyCopy.loading}
+                  </p>
+                ) : removalVote.statusError ? (
+                  <div>
+                    <p
+                      role="alert"
+                      className="font-bold text-red-800 dark:text-red-200"
+                    >
+                      {removalVote.statusError}
+                    </p>
+                    <Button
+                      variant="outline"
+                      className="mt-3 min-h-12 w-full"
+                      onClick={() => void removalVote.refresh()}
+                    >
+                      {lobbyCopy.retry}
+                    </Button>
+                  </div>
+                ) : voteStatus?.approved ? (
                   <Button
                     variant="outline"
                     className="min-h-12 w-full"
@@ -443,14 +486,6 @@ export function LobbyExperience({
                   </Button>
                 )}
               </div>
-            )}
-            {controller.mutationError && (
-              <p
-                role="alert"
-                className="mt-3 font-bold text-red-800 dark:text-red-200"
-              >
-                {controller.mutationError}
-              </p>
             )}
           </section>
           {playerState.confirmRemoval && (
@@ -480,6 +515,14 @@ export function LobbyExperience({
                   {lobbyCopy.teamCancel}
                 </Button>
               </div>
+              {controller.mutationError && (
+                <p
+                  role="alert"
+                  className="mt-3 font-bold text-red-800 dark:text-red-200"
+                >
+                  {controller.mutationError}
+                </p>
+              )}
             </Modal>
           )}
           {playerState.confirmRetract && (
@@ -508,6 +551,14 @@ export function LobbyExperience({
                   {lobbyCopy.teamCancel}
                 </Button>
               </div>
+              {controller.mutationError && (
+                <p
+                  role="alert"
+                  className="mt-3 font-bold text-red-800 dark:text-red-200"
+                >
+                  {controller.mutationError}
+                </p>
+              )}
             </Modal>
           )}
         </LobbyShell>
@@ -775,8 +826,8 @@ export function LobbyExperience({
               disabled={inFlight}
               onClick={() =>
                 void action.run(async () => {
-                  await controller.leaveGame()
-                  gameState.setConfirmLeaveGame(false)
+                  const result = await controller.leaveGame()
+                  if (result) gameState.setConfirmLeaveGame(false)
                 })
               }
             >
@@ -790,6 +841,14 @@ export function LobbyExperience({
               {lobbyCopy.teamCancel}
             </Button>
           </div>
+          {controller.mutationError && (
+            <p
+              role="alert"
+              className="mt-3 font-bold text-red-800 dark:text-red-200"
+            >
+              {controller.mutationError}
+            </p>
+          )}
         </Modal>
       )}
     </LobbyShell>

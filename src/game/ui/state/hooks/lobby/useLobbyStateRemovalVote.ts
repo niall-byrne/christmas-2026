@@ -1,7 +1,8 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { PlayerRemovalVoteStatusResponse } from "@/contracts/game/api/data/player"
+import { lobbyCopy } from "@/game/ui/strings/lobby"
 
 export function useLobbyStateRemovalVote(options: {
   targetPlayerId: string | null
@@ -15,42 +16,74 @@ export function useLobbyStateRemovalVote(options: {
     pending: boolean
     approved: boolean
   } | null>(null)
+  const [statusError, setStatusError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [loadedForKey, setLoadedForKey] = useState<string | null>(null)
+  const requestId = useRef(0)
   const { targetPlayerId, callerPlayerId, fetchStatus } = options
+  const statusKey = `${callerPlayerId ?? ""}:${targetPlayerId ?? ""}`
+  const hasActiveTarget =
+    Boolean(targetPlayerId && callerPlayerId) &&
+    targetPlayerId !== callerPlayerId
 
   const refresh = useCallback(async () => {
+    const currentRequestId = ++requestId.current
     if (
       !targetPlayerId ||
       !callerPlayerId ||
       targetPlayerId === callerPlayerId
     ) {
       setStatus(null)
+      setStatusError(null)
+      setLoading(false)
+      setLoadedForKey(statusKey)
       return null
     }
-    const next = await fetchStatus(targetPlayerId)
-    const value = next
-      ? { pending: next.pending, approved: next.approved }
-      : null
-    setStatus(value)
-    return value
-  }, [callerPlayerId, fetchStatus, targetPlayerId])
+
+    setLoading(true)
+    setStatusError(null)
+    try {
+      const next = await fetchStatus(targetPlayerId)
+      if (!next) throw new Error(lobbyCopy.removalStatusUnavailable)
+      const value = { pending: next.pending, approved: next.approved }
+      if (requestId.current === currentRequestId) {
+        setStatus(value)
+        setLoadedForKey(statusKey)
+      }
+      return value
+    } catch (error) {
+      if (requestId.current === currentRequestId) {
+        setStatus(null)
+        setLoadedForKey(statusKey)
+        setStatusError(
+          error instanceof Error
+            ? error.message
+            : lobbyCopy.removalStatusUnavailable
+        )
+      }
+      return null
+    } finally {
+      if (requestId.current === currentRequestId) setLoading(false)
+    }
+  }, [callerPlayerId, fetchStatus, statusKey, targetPlayerId])
 
   useEffect(() => {
-    if (!targetPlayerId || targetPlayerId === callerPlayerId) {
-      queueMicrotask(() => setStatus(null))
-      return
-    }
-
-    let cancelled = false
-    void fetchStatus(targetPlayerId).then((next) => {
-      if (cancelled) return
-      setStatus(
-        next ? { pending: next.pending, approved: next.approved } : null
-      )
+    let active = true
+    queueMicrotask(() => {
+      if (active) void refresh()
     })
     return () => {
-      cancelled = true
+      active = false
+      requestId.current += 1
     }
-  }, [options.revision, targetPlayerId, callerPlayerId, fetchStatus])
+  }, [options.revision, refresh])
 
-  return { status, refresh }
+  const loadedForCurrentTarget = loadedForKey === statusKey
+
+  return {
+    status: loadedForCurrentTarget ? status : null,
+    statusError: loadedForCurrentTarget ? statusError : null,
+    loading: hasActiveTarget && (loading || !loadedForCurrentTarget),
+    refresh,
+  }
 }

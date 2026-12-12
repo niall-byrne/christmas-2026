@@ -69,4 +69,106 @@ test.describe("Lobby removal vote UI", () => {
     await expect(ui.removalVoteButton).toBeVisible()
     await expect(ui.retractVoteButton).toHaveCount(0)
   })
+
+  test.describe("when submitting an approval fails", () => {
+    test.beforeEach(async ({ page }) => {
+      await page.route("**/remove-vote", async (route) => {
+        if (route.request().method() === "POST") {
+          await route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({
+              message: "The vote could not be submitted.",
+            }),
+          })
+        } else {
+          await route.continue()
+        }
+      })
+      await ui
+        .dialogAction("Vote to remove this player?", "Submit vote")
+        .click()
+    })
+
+    test("keeps the confirmation open with a visible retry path", async () => {
+      const dialog = ui.dialog("Vote to remove this player?")
+      await expect(dialog).toBeVisible()
+      await expect(ui.alert("The vote could not be submitted.")).toBeVisible()
+      await expect(
+        dialog.getByRole("button", { name: "Submit vote", exact: true })
+      ).toBeEnabled()
+    })
+  })
+
+  test.describe("when retracting an approval fails", () => {
+    test.beforeEach(async ({ page }) => {
+      await ui
+        .dialogAction("Vote to remove this player?", "Submit vote")
+        .click()
+      await expect(ui.retractVoteButton).toBeVisible()
+      await ui.retractVoteButton.click()
+      await expect(ui.dialog("Retract your approval?")).toBeVisible()
+      await page.route("**/remove-vote", async (route) => {
+        if (route.request().method() === "DELETE") {
+          await route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({
+              message: "Your approval could not be retracted.",
+            }),
+          })
+        } else {
+          await route.continue()
+        }
+      })
+      await ui
+        .dialogAction("Retract your approval?", "Retract approval")
+        .click()
+    })
+
+    test("keeps the retract confirmation open with a retry path", async () => {
+      const dialog = ui.dialog("Retract your approval?")
+      await expect(dialog).toBeVisible()
+      await expect(
+        ui.alert("Your approval could not be retracted.")
+      ).toBeVisible()
+      await expect(
+        dialog.getByRole("button", {
+          name: "Retract approval",
+          exact: true,
+        })
+      ).toBeEnabled()
+    })
+  })
+
+  test("shows a retry instead of a vote action when status lookup fails", async ({
+    page,
+  }) => {
+    await ui.dialogAction("Vote to remove this player?", "Cancel").click()
+    await page.getByRole("button", { name: /Back to lobby/ }).click()
+    await expect(ui.teamHeading).toBeVisible()
+
+    let statusFailed = false
+    await page.route("**/remove-vote", async (route) => {
+      if (route.request().method() === "GET" && !statusFailed) {
+        statusFailed = true
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ message: "Vote status service unavailable." }),
+        })
+      } else {
+        await route.continue()
+      }
+    })
+    await page.reload()
+    await expect(ui.teamHeading).toBeVisible()
+    await ui.playerDetailsButton("Bob").click()
+
+    await expect(ui.alert("Vote status service unavailable.")).toBeVisible()
+    await expect(ui.removalVoteButton).toHaveCount(0)
+    await page.getByRole("button", { name: "Retry", exact: true }).click()
+
+    await expect(ui.removalVoteButton).toBeVisible()
+  })
 })
