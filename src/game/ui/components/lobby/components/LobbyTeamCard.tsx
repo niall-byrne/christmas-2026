@@ -1,0 +1,63 @@
+"use client"
+
+import type { TeamState } from "@/contracts/game/api/data/team"
+import { Button } from "@/ui/components/primitives/button"
+import { LobbyPlayerSlot } from "@/game/ui/components/lobby/components/LobbyPlayerSlot"
+import { LobbyTeamHeading } from "@/game/ui/components/lobby/components/LobbyTeamHeading"
+import { lobbyCopy } from "@/game/ui/strings/lobby"
+
+export function LobbyTeamCard({
+  team,
+  localPlayerId,
+  joinDisabled,
+  onOpen,
+  onPlayer,
+  onJoin,
+}: {
+  team: TeamState
+  localPlayerId: string | undefined
+  joinDisabled: boolean
+  onOpen: () => void
+  onPlayer: (playerId: string) => void
+  onJoin: () => void
+}) {
+  const openSlot = team.players.length < 2
+  return (
+    <article
+      className="rounded-xl border-2 bg-card p-4"
+      style={{
+        borderInlineStartColor: team.color,
+        borderInlineStartWidth: "0.5rem",
+      }}
+    >
+      <LobbyTeamHeading team={team} onOpen={onOpen} />
+      <div className="mt-3 grid gap-2">
+        <LobbyPlayerSlot
+          player={team.players[0]}
+          localPlayerId={localPlayerId}
+          onOpen={() => {
+            const player = team.players[0]
+            if (player) onPlayer(player.playerId)
+          }}
+        />
+        <LobbyPlayerSlot
+          player={team.players[1]}
+          localPlayerId={localPlayerId}
+          onOpen={() => {
+            const player = team.players[1]
+            if (player) onPlayer(player.playerId)
+          }}
+        />
+      </div>
+      {openSlot && (
+        <Button
+          className="mt-3 min-h-12 w-full"
+          onClick={onJoin}
+          disabled={joinDisabled}
+        >
+          {lobbyCopy.teamJoin}
+        </Button>
+      )}
+    </article>
+  )
+}
