@@ -182,6 +182,74 @@ test.describe("Player API endpoints", () => {
       })
     })
 
+    test.describe("when a new player claims a name after the game starts", () => {
+      const TEST_FIXTURES = { latePlayerName: "Cara" } as const
+
+      let session: APIRequestContext | undefined
+      let secondPlayerSession: APIRequestContext | undefined
+      let latePlayerSession: APIRequestContext | undefined
+      let scenario: { status: number; body: unknown }
+      let stateBeforeClaim: Awaited<ReturnType<typeof gameRead>>
+      let stateAfterClaim: Awaited<ReturnType<typeof gameRead>>
+
+      test.beforeEach(async ({ playwright }) => {
+        const fixture = await gameSessionCreate(
+          playwright,
+          GAME_WITH_THREE_PLAYERS
+        )
+        session = fixture.session
+        const teamId = (await teamCreate(session, fixture.gameId)).teamId
+        await playerClaim(session, fixture.gameId, "Alice")
+        secondPlayerSession = await createPlayerApiContext(playwright, session)
+        await playerClaim(secondPlayerSession, fixture.gameId, "Bob")
+        expect(
+          (await session.post(teamPlayersPath(fixture.gameId, teamId))).status()
+        ).toBe(200)
+        expect(
+          (
+            await secondPlayerSession.post(
+              teamPlayersPath(fixture.gameId, teamId)
+            )
+          ).status()
+        ).toBe(200)
+        expect((await session.post(readyPath(fixture.gameId))).status()).toBe(
+          200
+        )
+        expect(
+          (await secondPlayerSession.post(readyPath(fixture.gameId))).status()
+        ).toBe(200)
+
+        const lobby = await gameRead(session, fixture.gameId)
+        const start = await session.patch(`/api/v1/games/${fixture.gameId}`, {
+          data: { level: 1, expectedRevision: lobby.revision },
+        })
+        expect(start.status()).toBe(200)
+        stateBeforeClaim = await gameRead(session, fixture.gameId)
+
+        latePlayerSession = await createPlayerApiContext(playwright, session)
+        scenario = await captureResponse(
+          await latePlayerSession.post(playersPath(fixture.gameId), {
+            data: { name: TEST_FIXTURES.latePlayerName },
+          })
+        )
+        stateAfterClaim = await gameRead(session, fixture.gameId)
+      })
+
+      test.afterEach(async () => {
+        await latePlayerSession?.dispose()
+        await secondPlayerSession?.dispose()
+        await session?.dispose()
+      })
+
+      test("rejects the claim without changing game state", () => {
+        expect(scenario.status).toBe(409)
+        expect(scenario.body).toMatchObject({
+          error: ApiErrorCode.GAME_NOT_IN_LOBBY,
+        })
+        expect(stateAfterClaim).toEqual(stateBeforeClaim)
+      })
+    })
+
     test.describe("when the stored revision is invalid", () => {
       let session: APIRequestContext | undefined
       let redis: ReturnType<typeof createTestRedisClient>
@@ -216,6 +284,47 @@ test.describe("Player API endpoints", () => {
         })
         expect(playerIds).toEqual([])
         expect(playerNames).toEqual([])
+        await expect(
+          redis.keys(`${redisKeys.game(gameId)}:player:*`)
+        ).resolves.toEqual([])
+      })
+    })
+
+    test.describe("when the stored game level is missing", () => {
+      let session: APIRequestContext | undefined
+      let redis: ReturnType<typeof createTestRedisClient>
+      let gameId: string
+      let scenario: { status: number; body: unknown }
+
+      test.beforeEach(async ({ playwright }) => {
+        const fixture = await gameSessionCreate(playwright)
+        gameId = fixture.gameId
+        session = fixture.session
+        redis = createTestRedisClient()
+        await redis.hdel(redisKeys.game(gameId), "level")
+        scenario = await captureResponse(
+          await session.post(playersPath(gameId), {
+            data: TEST_FIXTURES.player,
+          })
+        )
+      })
+
+      test.afterEach(async () => {
+        await redis.quit()
+        await session?.dispose()
+      })
+
+      test("rejects the claim as invalid game state", async () => {
+        expect(scenario.status).toBe(500)
+        expect(scenario.body).toMatchObject({
+          error: ApiErrorCode.INTERNAL_SERVER_ERROR,
+        })
+        await expect(
+          redis.smembers(redisKeys.players(gameId))
+        ).resolves.toEqual([])
+        await expect(
+          redis.smembers(redisKeys.playerNames(gameId))
+        ).resolves.toEqual([])
         await expect(
           redis.keys(`${redisKeys.game(gameId)}:player:*`)
         ).resolves.toEqual([])

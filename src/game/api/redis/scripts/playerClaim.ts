@@ -24,6 +24,15 @@ export const playerClaimScript = `
     or not revisionCanIncrement(gameKey) then
     return invalidGameState()
   end
+
+  local level = redis.call("HGET", gameKey, "level")
+  if not level then
+    return invalidGameState()
+  end
+  if level ~= "0" then
+    return { "${ApiErrorCode.GAME_NOT_IN_LOBBY}" }
+  end
+
   if redis.call("EXISTS", playerKey) == 1 then
     return invalidGameState()
   end
