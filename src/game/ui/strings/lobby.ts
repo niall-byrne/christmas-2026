@@ -47,9 +47,9 @@ export const lobbyCopy = {
   countdownSeconds: (seconds: number) => `${seconds} seconds`,
   countdownSecondsLabel: "seconds",
   consensusBreak: "Countdown cancelled because lobby readiness changed.",
-  gameStarted: "Game started",
+  gameStarted: "Game already started",
   gameStartedDescription:
-    "The game is underway. Gameplay is not available in this lobby view.",
+    "New players can no longer join. Gameplay is not available in this lobby view.",
   playerDetails: "Player details",
   playerDetailsAction: "View details",
   playerTeam: (teamName: string) => `Team: ${teamName}`,

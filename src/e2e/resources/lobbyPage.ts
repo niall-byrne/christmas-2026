@@ -154,7 +154,7 @@ export class LobbyPage {
   }
 
   get gameStartedHeading() {
-    return this.page.getByRole("heading", { name: "Game started" })
+    return this.page.getByRole("heading", { name: "Game already started" })
   }
 
   get unavailableMessage() {

@@ -92,10 +92,12 @@ test.describe("Lobby game start UI", () => {
   test.afterEach(async () => lobby.dispose())
 
   test.describe("when the game starts", () => {
+    let gameId: string
     let ui: LobbyPage
 
     test.beforeEach(async ({ page, playwright }) => {
       const preparedLobby = await prepareConsensusLobby(page, playwright, lobby)
+      gameId = preparedLobby.fixture.gameId
       ui = preparedLobby.ui
       await page.clock.install()
       await ui.readinessButton.click()
@@ -114,6 +116,25 @@ test.describe("Lobby game start UI", () => {
       await expect(toast).toBeVisible()
       await expect(
         toast.getByText("Game update", { exact: true })
+      ).toBeVisible()
+    })
+
+    test("explains that new players can no longer join", async ({ page }) => {
+      await expect(
+        page.getByText(/New players can no longer join\./)
+      ).toBeVisible()
+    })
+
+    test("shows the started-game notice to a newcomer opening the game", async ({
+      page,
+    }) => {
+      await page.context().clearCookies()
+      await page.evaluate(() => localStorage.clear())
+      await ui.goto(gameId, TEST_LOBBY.password)
+
+      await expect(ui.gameStartedHeading).toBeVisible()
+      await expect(
+        page.getByText(/New players can no longer join\./)
       ).toBeVisible()
     })
   })
