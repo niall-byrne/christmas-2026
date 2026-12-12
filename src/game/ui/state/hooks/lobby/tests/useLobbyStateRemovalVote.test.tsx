@@ -2,11 +2,13 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { PlayerRemovalVoteStatusResponse } from "@/contracts/game/api/data/player"
 import { useLobbyStateRemovalVote } from "@/game/ui/state/hooks/lobby/useLobbyStateRemovalVote"
+import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 type HookResult<T> = { current: T }
 
 describe("useLobbyStateRemovalVote", () => {
   const TEST_FIXTURES = {
+    gameId: "a1b2c3d4e5f6g7h8i9j0k1l2",
     targetPlayerId: "target-1",
     callerPlayerId: "caller-1",
     approvedStatus: {
@@ -40,6 +42,7 @@ describe("useLobbyStateRemovalVote", () => {
       )
       const hook = renderHook(() =>
         useLobbyStateRemovalVote({
+          gameId: TEST_FIXTURES.gameId,
           targetPlayerId: TEST_FIXTURES.targetPlayerId,
           callerPlayerId: TEST_FIXTURES.callerPlayerId,
           fetchStatus,
@@ -78,6 +81,7 @@ describe("useLobbyStateRemovalVote", () => {
       )
       const hook = renderHook(() =>
         useLobbyStateRemovalVote({
+          gameId: TEST_FIXTURES.gameId,
           targetPlayerId: TEST_FIXTURES.callerPlayerId,
           callerPlayerId: TEST_FIXTURES.callerPlayerId,
           fetchStatus,
@@ -107,6 +111,7 @@ describe("useLobbyStateRemovalVote", () => {
         .mockResolvedValueOnce(TEST_FIXTURES.approvedStatus)
       const hook = renderHook(() =>
         useLobbyStateRemovalVote({
+          gameId: TEST_FIXTURES.gameId,
           targetPlayerId: TEST_FIXTURES.targetPlayerId,
           callerPlayerId: TEST_FIXTURES.callerPlayerId,
           fetchStatus,
@@ -134,12 +139,14 @@ describe("useLobbyStateRemovalVote", () => {
       let result: HookResult<ReturnType<typeof useLobbyStateRemovalVote>>
 
       beforeEach(async () => {
+        vi.spyOn(gameSoundEvents, "error")
         const fetchStatus = vi
           .fn()
           .mockRejectedValueOnce(new Error("Vote status is unavailable."))
           .mockResolvedValueOnce(TEST_FIXTURES.unapprovedStatus)
         const hook = renderHook(() =>
           useLobbyStateRemovalVote({
+            gameId: TEST_FIXTURES.gameId,
             targetPlayerId: TEST_FIXTURES.targetPlayerId,
             callerPlayerId: TEST_FIXTURES.callerPlayerId,
             fetchStatus,
@@ -163,6 +170,10 @@ describe("useLobbyStateRemovalVote", () => {
           approved: false,
         })
       })
+
+      it("emits an error sound event for the failed status request", () => {
+        expect(gameSoundEvents.error).toHaveBeenCalledWith(TEST_FIXTURES.gameId)
+      })
     })
 
     describe("when approval status is unavailable", () => {
@@ -172,6 +183,7 @@ describe("useLobbyStateRemovalVote", () => {
         const fetchStatus = vi.fn(async () => null)
         const hook = renderHook(() =>
           useLobbyStateRemovalVote({
+            gameId: TEST_FIXTURES.gameId,
             targetPlayerId: TEST_FIXTURES.targetPlayerId,
             callerPlayerId: TEST_FIXTURES.callerPlayerId,
             fetchStatus,

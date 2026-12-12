@@ -50,7 +50,7 @@ export function LobbyExperience({
     )
   }
 
-  if (lobby.snapshot.level !== 0) return <LobbyStartedScreen />
+  if (lobby.snapshot.level !== 0) return <LobbyStartedScreen gameId={gameId} />
 
   if (controller.view === "claim") {
     return (

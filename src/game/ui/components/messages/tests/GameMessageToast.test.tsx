@@ -26,6 +26,12 @@ describe("GameMessageToast", () => {
       text: "Hello",
       sentAt: "2026-11-14T12:00:00.000Z",
     } satisfies GameMessage,
+    systemMessage: {
+      kind: "system",
+      id: "system:2",
+      gameId: "a1b2c3d4e5f6g7h8i9j0k1l2",
+      text: "The game has started.",
+    } satisfies GameMessage,
   } as const
 
   let onDismiss: Mock<(messageId: string) => void>
@@ -55,6 +61,27 @@ describe("GameMessageToast", () => {
     it("displays the sender and message text", () => {
       expect(screen.getByText("Alice")).toBeTruthy()
       expect(screen.getByText("Hello")).toBeTruthy()
+    })
+  })
+
+  describe("when rendering a system message", () => {
+    beforeEach(() => {
+      render(
+        <ol>
+          <GameMessageToast
+            message={TEST_FIXTURES.systemMessage}
+            onDismiss={onDismiss}
+          />
+        </ol>
+      )
+    })
+
+    it("labels the sender as a game update", () => {
+      expect(screen.getByText("Game update")).toBeTruthy()
+      expect(screen.getByText("The game has started.")).toBeTruthy()
+      expect(
+        screen.getByRole("button", { name: "Dismiss message from Game update" })
+      ).toBeTruthy()
     })
   })
 

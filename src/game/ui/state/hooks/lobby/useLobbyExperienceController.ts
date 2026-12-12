@@ -20,6 +20,7 @@ export function useLobbyExperienceController(
   const identity = controller.identity
   const snapshot = controller.snapshot
   const removalVote = useLobbyStateRemovalVote({
+    gameId,
     targetPlayerId: playerState.selectedPlayerId,
     callerPlayerId: identity?.playerId ?? null,
     fetchStatus: controller.getVoteStatus,

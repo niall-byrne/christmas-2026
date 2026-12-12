@@ -2,6 +2,8 @@
 
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import { GameReadResponseSchema } from "@/schemas/game/api/data/game"
+import { gameMessageState } from "@/game/ui/state/gameMessageState"
+import { generateGameSystemMessage } from "@/game/ui/state/systemMessageGenerator"
 
 type Listener = () => void
 
@@ -25,6 +27,10 @@ class GameClientState {
     }
 
     this.gameStates.set(parsed.data.gameId, parsed.data)
+    if (current) {
+      const systemMessage = generateGameSystemMessage(current, parsed.data)
+      if (systemMessage) gameMessageState.addSystemMessage(systemMessage)
+    }
     this.notify(parsed.data.gameId)
     return true
   }

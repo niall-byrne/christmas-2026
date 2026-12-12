@@ -6,6 +6,7 @@ import { MessageTextSchema } from "@/schemas/game/api/data/message"
 import { Button } from "@/ui/components/primitives/button"
 import { Input } from "@/ui/components/primitives/input"
 import { gameMessageSend } from "@/game/ui/components/messages/gameMessageSend"
+import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 type GameMessageComposerProps = {
   gameId: string
@@ -28,6 +29,7 @@ export function GameMessageComposer({
 
     const parsedText = MessageTextSchema.safeParse(text)
     if (!parsedText.success) {
+      gameSoundEvents.error(gameId)
       setError("Enter a message of 1 to 160 characters.")
       return
     }
@@ -38,6 +40,7 @@ export function GameMessageComposer({
       await gameMessageSend(gameId, parsedText.data)
       setText("")
     } catch (caught) {
+      gameSoundEvents.error(gameId)
       setError(
         caught instanceof Error
           ? caught.message

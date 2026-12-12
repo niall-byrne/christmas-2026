@@ -6,6 +6,7 @@ import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import type { PlayerRemovalVoteStatusResponse } from "@/contracts/game/api/data/player"
 import { gameClientState } from "@/game/ui/state/clientState"
 import { useGameState } from "@/game/ui/state/hooks/useGameState"
+import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 import { lobbyCopy } from "@/game/ui/strings/lobby"
 
 export type LobbyIdentity = {
@@ -76,6 +77,17 @@ export function useLobbyController(
   const latestRevision = useRef<number | null>(null)
   const initialPasswordAttempted = useRef(false)
   const initialSnapshotWasUnauthorized = useRef(false)
+  const reportMutationError = useCallback(
+    (message: string) => {
+      gameSoundEvents.error(gameId)
+      setMutationError(message)
+    },
+    [gameId]
+  )
+  const reportSyncError = useCallback(() => {
+    gameSoundEvents.error(gameId)
+    setView("sync-error")
+  }, [gameId])
 
   useEffect(() => {
     if (subscriptionSnapshot)
@@ -114,7 +126,7 @@ export function useLobbyController(
       }
       if (!response.ok) {
         setRoomAuthorized(false)
-        setView("sync-error")
+        reportSyncError()
         return null
       }
       const value: unknown = await response.json()
@@ -130,10 +142,10 @@ export function useLobbyController(
       return refreshed
     } catch {
       setRoomAuthorized(false)
-      setView("sync-error")
+      reportSyncError()
       return null
     }
-  }, [gameId])
+  }, [gameId, reportSyncError])
 
   const restoreIdentity = useCallback(
     async (currentSnapshot: GameReadResponse) => {
@@ -147,7 +159,7 @@ export function useLobbyController(
           return
         }
         if (!response.ok) {
-          setView("sync-error")
+          reportSyncError()
           return
         }
         const value = (await response.json()) as LobbyIdentity
@@ -166,10 +178,10 @@ export function useLobbyController(
         storeIdentity(value)
         setView("ready")
       } catch {
-        setView("sync-error")
+        reportSyncError()
       }
     },
-    [clearIdentity, gameId, storeIdentity]
+    [clearIdentity, gameId, reportSyncError, storeIdentity]
   )
 
   useEffect(() => {
@@ -210,11 +222,12 @@ export function useLobbyController(
           }
         )
         if (!response.ok) {
-          setPasswordError(
+          const message =
             response.status === 401
               ? "The room password is incorrect."
               : await readError(response)
-          )
+          gameSoundEvents.error(gameId)
+          setPasswordError(message)
           return
         }
         const loaded = await fetchSnapshot()
@@ -274,7 +287,7 @@ export function useLobbyController(
         }
       )
       if (!response.ok) {
-        setMutationError(await readError(response))
+        reportMutationError(await readError(response))
         return false
       }
       const value = (await response.json()) as LobbyIdentity
@@ -284,7 +297,7 @@ export function useLobbyController(
       setView("ready")
       return true
     },
-    [fetchSnapshot, gameId, storeIdentity]
+    [fetchSnapshot, gameId, reportMutationError, storeIdentity]
   )
 
   const mutate = useCallback(
@@ -294,19 +307,19 @@ export function useLobbyController(
       try {
         response = await fetch(path, options)
       } catch (error) {
-        setMutationError(
+        reportMutationError(
           error instanceof Error ? error.message : lobbyCopy.unexpectedError
         )
         return null
       }
       if (!response.ok) {
-        setMutationError(await readError(response))
+        reportMutationError(await readError(response))
         return null
       }
       await fetchSnapshot()
       return (await response.json()) as unknown
     },
-    [fetchSnapshot]
+    [fetchSnapshot, reportMutationError]
   )
 
   const createTeam = useCallback(
@@ -405,14 +418,20 @@ export function useLobbyController(
       setCountdownAnnouncement(
         "Lobby consensus reached. Game starts in 15 seconds."
       )
+      gameSoundEvents.countdownTick(gameId, 15)
     }, 0)
     const startedAt = Date.now()
+    let lastSoundCountdown = 15
     const timer = window.setInterval(() => {
       const remaining = Math.max(
         0,
         15 - Math.floor((Date.now() - startedAt) / 1000)
       )
       setCountdown(remaining)
+      if (remaining !== lastSoundCountdown) {
+        gameSoundEvents.countdownTick(gameId, remaining)
+        lastSoundCountdown = remaining
+      }
       if (remaining === 10 || remaining === 5)
         setCountdownAnnouncement(`Game starts in ${remaining} seconds.`)
       if (remaining === 0) {
@@ -442,10 +461,10 @@ export function useLobbyController(
               return
             }
             setCountdown(null)
-            setView("sync-error")
+            reportSyncError()
           } catch {
             setCountdown(null)
-            setView("sync-error")
+            reportSyncError()
           }
         })()
       }
@@ -454,7 +473,7 @@ export function useLobbyController(
       window.clearTimeout(startTimer)
       window.clearInterval(timer)
     }
-  }, [consensus, countdownAttempt, fetchSnapshot, gameId])
+  }, [consensus, countdownAttempt, fetchSnapshot, gameId, reportSyncError])
 
   const availableNames = useMemo(() => {
     if (!snapshot) return []

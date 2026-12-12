@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { PlayerRemovalVoteStatusResponse } from "@/contracts/game/api/data/player"
+import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 import { lobbyCopy } from "@/game/ui/strings/lobby"
 
 export function useLobbyStateRemovalVote(options: {
+  gameId: string
   targetPlayerId: string | null
   callerPlayerId: string | null
   fetchStatus: (
@@ -53,6 +55,7 @@ export function useLobbyStateRemovalVote(options: {
       return value
     } catch (error) {
       if (requestId.current === currentRequestId) {
+        gameSoundEvents.error(options.gameId)
         setStatus(null)
         setLoadedForKey(statusKey)
         setStatusError(
@@ -65,7 +68,7 @@ export function useLobbyStateRemovalVote(options: {
     } finally {
       if (requestId.current === currentRequestId) setLoading(false)
     }
-  }, [callerPlayerId, fetchStatus, statusKey, targetPlayerId])
+  }, [callerPlayerId, fetchStatus, options.gameId, statusKey, targetPlayerId])
 
   useEffect(() => {
     let active = true

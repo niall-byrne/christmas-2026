@@ -11,6 +11,7 @@ import {
 } from "@/game/ui/state/hooks/lobby/useLobbyController"
 import { gameClientState } from "@/game/ui/state/clientState"
 import { lobbyTeamColors } from "@/game/ui/strings/lobby"
+import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 const useGameStateMock = vi.hoisted(() => vi.fn())
 vi.mock("@/game/ui/state/hooks/useGameState", () => ({
@@ -202,6 +203,30 @@ describe("useLobbyController", () => {
     })
   })
 
+  describe("when the game snapshot request fails", () => {
+    let hook: HookResult
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      vi.spyOn(gameSoundEvents, "error")
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(null, { status: 503 }))
+      )
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "sync-error")
+          throw new Error("Snapshot synchronization error has not loaded")
+      })
+    })
+
+    it("emits an error sound event for the visible synchronization error", () => {
+      expect(gameSoundEvents.error).toHaveBeenCalledWith(TEST_FIXTURES.gameId)
+    })
+  })
+
   describe("when the room snapshot loads and identity is unauthorized", () => {
     let hook: HookResult
 
@@ -351,6 +376,7 @@ describe("useLobbyController", () => {
     beforeEach(async () => {
       useGameStateMock.mockReturnValue(null)
       configureAuthorizedSnapshot()
+      vi.spyOn(gameSoundEvents, "error")
       const request = vi.mocked(fetch)
       request.mockImplementation(
         async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -386,6 +412,7 @@ describe("useLobbyController", () => {
     it("keeps the mutation error available to the nearby control", () => {
       expect(mutationResult).toBeNull()
       expect(hook.result.current.mutationError).toBe(TEST_FIXTURES.errorMessage)
+      expect(gameSoundEvents.error).toHaveBeenCalledWith(TEST_FIXTURES.gameId)
     })
   })
 
@@ -465,6 +492,7 @@ describe("useLobbyController", () => {
     beforeEach(async () => {
       useGameStateMock.mockReturnValue(null)
       configureAuthorizedSnapshot(consensusSnapshot(), identityResponse())
+      vi.spyOn(gameSoundEvents, "countdownTick")
       hook = renderHook(() =>
         useLobbyController(TEST_FIXTURES.gameId, null)
       ) as HookResult
@@ -488,6 +516,10 @@ describe("useLobbyController", () => {
       expect(hook.result.current.countdown).toBe(10)
       expect(hook.result.current.countdownAnnouncement).toBe(
         "Game starts in 10 seconds."
+      )
+      expect(gameSoundEvents.countdownTick).toHaveBeenCalledWith(
+        TEST_FIXTURES.gameId,
+        10
       )
     }, 8_000)
   })

@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { gameMessageState } from "@/game/ui/state/gameMessageState"
 import type { GameMessageSentEvent } from "@/schemas/game/redis/gameStateEvent"
+import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 describe("GameMessageState", () => {
   const TEST_FIXTURES = {
@@ -27,6 +28,24 @@ describe("GameMessageState", () => {
   afterEach(() => {
     gameMessageState.clear(TEST_FIXTURES.gameId)
     gameMessageState.clear(TEST_FIXTURES.otherGameId)
+    vi.restoreAllMocks()
+  })
+
+  describe("when a new message arrives", () => {
+    const newMessage = createMessage("123e4567-e89b-12d3-a456-426614174004")
+
+    beforeEach(() => {
+      vi.spyOn(gameSoundEvents, "messageReceived")
+      gameMessageState.addMessage(TEST_FIXTURES.gameId, newMessage)
+      gameMessageState.addMessage(TEST_FIXTURES.gameId, newMessage)
+    })
+
+    it("requests one sound event for the accepted message", () => {
+      expect(gameSoundEvents.messageReceived).toHaveBeenCalledOnce()
+      expect(gameSoundEvents.messageReceived).toHaveBeenCalledWith(
+        TEST_FIXTURES.gameId
+      )
+    })
   })
 
   describe("when an event with an existing ID arrives again", () => {

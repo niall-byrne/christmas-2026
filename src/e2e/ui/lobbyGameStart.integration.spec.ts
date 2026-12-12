@@ -91,6 +91,33 @@ test.describe("Lobby game start UI", () => {
 
   test.afterEach(async () => lobby.dispose())
 
+  test.describe("when the game starts", () => {
+    let ui: LobbyPage
+
+    test.beforeEach(async ({ page, playwright }) => {
+      const preparedLobby = await prepareConsensusLobby(page, playwright, lobby)
+      ui = preparedLobby.ui
+      await page.clock.install()
+      await ui.readinessButton.click()
+      await expect(ui.countdownLabel).toBeVisible()
+      await expect(ui.countdownValue).toContainText("15")
+      await page.clock.fastForward(16_000)
+      await expect(ui.gameStartedHeading).toBeVisible()
+    })
+
+    test("shows the game-start game-update toast", async ({ page }) => {
+      const toast = page
+        .getByRole("complementary", { name: "Game messages" })
+        .locator(".game-message-toast")
+        .filter({ hasText: "The game has started." })
+
+      await expect(toast).toBeVisible()
+      await expect(
+        toast.getByText("Game update", { exact: true })
+      ).toBeVisible()
+    })
+  })
+
   test("shows a foreground countdown and starts the game after consensus", async ({
     page,
     playwright,

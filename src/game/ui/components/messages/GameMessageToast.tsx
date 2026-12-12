@@ -14,6 +14,8 @@ export function GameMessageToast({
   message: GameMessage
   onDismiss: (messageId: string) => void
 }) {
+  const sender = "sender" in message ? message.sender : null
+  const senderName = sender?.name ?? "Game update"
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const remainingMs = useRef(TOAST_DURATION_MS)
@@ -41,7 +43,7 @@ export function GameMessageToast({
     <li
       className="game-message-toast"
       style={{
-        borderInlineStartColor: message.sender.teamColor ?? undefined,
+        borderInlineStartColor: sender?.teamColor ?? undefined,
       }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -55,9 +57,9 @@ export function GameMessageToast({
       <div className="game-message-toast-content">
         <div className="game-message-toast-copy">
           <p className="game-message-toast-sender">
-            {message.sender.name}
-            {message.sender.teamName && (
-              <span className="font-medium"> · {message.sender.teamName}</span>
+            {senderName}
+            {sender?.teamName && (
+              <span className="font-medium"> · {sender.teamName}</span>
             )}
           </p>
           <p className="game-message-toast-text">{message.text}</p>
@@ -67,7 +69,7 @@ export function GameMessageToast({
           variant="ghost"
           size="icon"
           className="game-message-toast-dismiss"
-          aria-label={`Dismiss message from ${message.sender.name}`}
+          aria-label={`Dismiss message from ${senderName}`}
           onClick={() => onDismiss(message.id)}
         >
           <X aria-hidden="true" />

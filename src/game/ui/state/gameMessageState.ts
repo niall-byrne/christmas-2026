@@ -1,8 +1,10 @@
 "use client"
 
 import type { GameMessageSentEvent } from "@/schemas/game/redis/gameStateEvent"
+import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
+import type { GameSystemMessage } from "@/game/ui/state/systemMessageGenerator"
 
-export type GameMessage = GameMessageSentEvent["data"]
+export type GameMessage = GameMessageSentEvent["data"] | GameSystemMessage
 
 type Listener = () => void
 
@@ -23,8 +25,13 @@ class GameMessageState {
   addMessage(gameId: string, message: GameMessage): boolean {
     if (!this.rememberMessageId(gameId, message.id)) return false
     this.appendVisibleMessage(gameId, message)
+    gameSoundEvents.messageReceived(gameId)
     this.notify(gameId)
     return true
+  }
+
+  addSystemMessage(message: GameSystemMessage): boolean {
+    return this.addMessage(message.gameId, message)
   }
 
   dismiss(gameId: string, messageId: string): void {
