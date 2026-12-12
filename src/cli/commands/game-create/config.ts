@@ -23,7 +23,7 @@ import { ResolveHttpOriginStep } from "@/cli/lib/step/resolveHttpOriginStep"
 import { TransformStep } from "@/cli/lib/step/transformStep"
 import { ValidateStep } from "@/cli/lib/step/validateStep"
 
-export class GameCreateConfig extends BaseCliConfig {
+class GameCreateConfig extends BaseCliConfig {
   readonly usage =
     "Usage: npm run game:create [--file <path>] [--url <origin>] [--out <path>]"
 

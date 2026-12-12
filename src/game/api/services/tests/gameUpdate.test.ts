@@ -14,7 +14,7 @@ vi.mock("@/game/api/redis/scripts/execute", () => ({
 describe("GameUpdateService", () => {
   const TEST_FIXTURES = {
     gameId: "test-game-id",
-    body: { name: "New name", level: 2 },
+    body: { name: "New name", level: 2 as const },
     updatedHash: {
       name: "New name",
       level: "2",

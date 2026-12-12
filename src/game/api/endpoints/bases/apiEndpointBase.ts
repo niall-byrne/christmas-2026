@@ -6,7 +6,7 @@ import type {
 } from "@/contracts/game/api"
 import type { AuthorizedPlayerSession } from "@/contracts/game/api/auth"
 import { AuthorizationErrorReason } from "@/contracts/game/api/auth"
-import { ApiErrorCode } from "@/contracts/game/api/data"
+import { ApiErrorCode, type ApiErrorResponse } from "@/contracts/game/api/data"
 import { AuthorizationError } from "@/game/api/error/auth"
 import { PlayerAuthorizationUnavailableError } from "@/game/api/error/playerAuthorizationUnavailable"
 import {
@@ -46,7 +46,8 @@ export abstract class ApiEndpointBase<
     message = ERROR_MESSAGES[error],
     headers?: HeadersInit
   ): Response {
-    return Response.json({ message, error }, { status: statusCode, headers })
+    const data: ApiErrorResponse = { message, error }
+    return Response.json(data, { status: statusCode, headers })
   }
 
   private async parseBody(

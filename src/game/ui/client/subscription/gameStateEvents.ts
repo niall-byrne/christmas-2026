@@ -2,6 +2,7 @@ import { GameEventType } from "@/contracts/game/api/data"
 import {
   gameEventSchema,
   type GameMessageSentEvent,
+  type GameStateChangedEvent,
 } from "@/schemas/game/redis/gameStateEvent"
 import {
   type GameClientEndpointLogger,
@@ -11,7 +12,9 @@ import {
 export class GameStateEvents {
   constructor(
     protected readonly gameId: string,
-    protected readonly applySnapshot: (snapshot: unknown) => void,
+    protected readonly applySnapshot: (
+      snapshot: GameStateChangedEvent["data"]
+    ) => void,
     protected readonly logger: GameClientEndpointLogger = gameClientLogger,
     protected readonly onGameMessage: (
       message: GameMessageSentEvent["data"]

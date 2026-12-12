@@ -1,5 +1,5 @@
-export const FALLBACK_START_DELAY_MS = 10_000
-export const FALLBACK_POLL_INTERVAL_MS = 5_000
+const FALLBACK_START_DELAY_MS = 10_000
+const FALLBACK_POLL_INTERVAL_MS = 5_000
 
 export type FallbackPollingOptions = {
   fetchSnapshot: () => Promise<unknown>

@@ -1,5 +1,9 @@
 import "server-only"
 import type { GameApiRedisClient } from "@/game/api/redis/client"
+import type {
+  TeamScoreUpdateRequest,
+  TeamScoreUpdateResponse,
+} from "@/contracts/game/api/data"
 import type { ApiEndpointLogger } from "@/contracts/game/api/logger"
 import type { GameApiService } from "@/contracts/game/api"
 import { GameScriptContractErrorCode } from "@/contracts/game/api/data/gameScript"
@@ -11,17 +15,13 @@ import { teamScoreUpdateScript } from "@/game/api/redis/scripts/teamScoreUpdate"
 import { RedisClient } from "@/redis/api/client"
 import { GameStatePublishService } from "@/game/api/services/gameStatePublish"
 
-export interface TeamScoreUpdateInput {
+export interface TeamScoreUpdateInput extends TeamScoreUpdateRequest {
   gameId: string
   teamId: string
-  delta: number
   logger: Pick<ApiEndpointLogger, "warn">
 }
 
-export interface TeamScoreUpdateOutput {
-  teamId: string
-  score: number
-}
+export type TeamScoreUpdateOutput = TeamScoreUpdateResponse
 
 export class TeamScoreUpdateService implements GameApiService<
   TeamScoreUpdateInput,

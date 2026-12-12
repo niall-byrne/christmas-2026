@@ -11,6 +11,10 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL: E2E_BASE_URL,
+    launchOptions: {
+      executablePath:
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    },
   },
   webServer: {
     command: `node scripts/prepare-e2e-tsconfig.mjs && npm run dev:next -- --port ${port}`,

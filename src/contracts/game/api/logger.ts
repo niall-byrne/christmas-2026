@@ -5,14 +5,14 @@ import {
 } from "@/contracts/shared/logger"
 import type { RedisErrorMetadata } from "@/contracts/redis/error"
 
-export interface ApiLogHttpContext {
+interface ApiLogHttpContext {
   method: string
   path: string
   statusCode: number
   durationMs: number
 }
 
-export interface ApiLogIdContext {
+interface ApiLogIdContext {
   gameId?: string
   teamId?: string
   playerId?: string

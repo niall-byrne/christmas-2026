@@ -1,5 +1,10 @@
 import { z } from "zod"
 import { ApiErrorCode } from "@/contracts/game/api/data"
+import type {
+  TeamCreateRequest,
+  TeamRouteParams,
+  TeamScoreUpdateRequest,
+} from "@/contracts/game/api/data"
 import { GameIdSchema, TeamIdSchema } from "@/schemas/game/api/data/common"
 import { PlayerStateSchema } from "@/schemas/game/api/data/player"
 
@@ -21,14 +26,15 @@ export const TeamScoreDeltaSchema = z
   .number({ error: ApiErrorCode.INVALID_SCORE_DELTA })
   .int(ApiErrorCode.INVALID_SCORE_DELTA)
 
-export const TeamCreateBodySchema = z.object({
+export const TeamCreateBodySchema: z.ZodType<TeamCreateRequest> = z.object({
   name: TeamNameSchema,
   color: TeamColorSchema,
 })
 
-export const TeamScoreUpdateBodySchema = z.object({
-  delta: TeamScoreDeltaSchema,
-})
+export const TeamScoreUpdateBodySchema: z.ZodType<TeamScoreUpdateRequest> =
+  z.object({
+    delta: TeamScoreDeltaSchema,
+  })
 
 export const TeamStateSchema = z.object({
   teamId: TeamIdSchema,
@@ -38,7 +44,7 @@ export const TeamStateSchema = z.object({
   players: z.array(PlayerStateSchema),
 })
 
-export const TeamParamsSchema = z.object({
+export const TeamParamsSchema: z.ZodType<TeamRouteParams> = z.object({
   gameId: GameIdSchema,
   teamId: TeamIdSchema,
 })
@@ -48,5 +54,3 @@ export const TeamHashSchema = z.object({
   color: z.string().regex(TEAM_HEX_COLOR_REGEX),
   score: z.coerce.number().int(),
 })
-
-export type TeamHash = z.infer<typeof TeamHashSchema>

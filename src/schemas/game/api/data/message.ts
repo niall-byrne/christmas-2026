@@ -1,5 +1,8 @@
 import { z } from "zod"
-import { ApiErrorCode } from "@/contracts/game/api/data"
+import {
+  ApiErrorCode,
+  type MessageSendRequest,
+} from "@/contracts/game/api/data"
 
 export const MessageTextSchema = z
   .string({ error: ApiErrorCode.INVALID_MESSAGE })
@@ -27,6 +30,4 @@ export const MessageTextSchema = z
 
 export const MessageSendRequestSchema = z.object({
   text: MessageTextSchema,
-})
-
-export type MessageSendRequest = z.infer<typeof MessageSendRequestSchema>
+}) satisfies z.ZodType<MessageSendRequest>

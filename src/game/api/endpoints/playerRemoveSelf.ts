@@ -1,5 +1,6 @@
 import "server-only"
 import type { ApiEndpointInput } from "@/contracts/game/api"
+import type { PlayerRemoveSelfResponse } from "@/contracts/game/api/data"
 import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
 import { Authorization } from "@/game/api/auth"
 import { PlayerRemoveSelfService } from "@/game/api/services/playerRemoveSelf"
@@ -32,9 +33,10 @@ class PlayerRemoveSelfEndpoint extends ApiEndpointBase<
       }
     )
 
+    const data: PlayerRemoveSelfResponse = { message: "Player removed" }
     return {
       status: 200,
-      data: { message: "Player removed" },
+      data,
       headers: { "Set-Cookie": expiredCookie },
     }
   }

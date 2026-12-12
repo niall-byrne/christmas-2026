@@ -1,6 +1,10 @@
 import { z } from "zod"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import {
+  type PlayerClaimRequest,
+  type PlayerRouteParams,
+} from "@/contracts/game/api/data"
+import {
   GameIdSchema,
   TeamIdSchema,
   PlayerIdSchema,
@@ -12,7 +16,7 @@ export const PlayerNameSchema = z
   .min(1, ApiErrorCode.INVALID_PLAYER_NAME)
   .max(80, ApiErrorCode.INVALID_PLAYER_NAME)
 
-export const PlayerClaimBodySchema = z.object({
+export const PlayerClaimBodySchema: z.ZodType<PlayerClaimRequest> = z.object({
   name: PlayerNameSchema,
 })
 
@@ -28,7 +32,7 @@ export const PlayerUnassignedStateSchema = z.object({
   ready: z.literal(false),
 })
 
-export const PlayerParamsSchema = z.object({
+export const PlayerParamsSchema: z.ZodType<PlayerRouteParams> = z.object({
   gameId: GameIdSchema,
   teamId: TeamIdSchema,
   playerId: PlayerIdSchema,
@@ -48,5 +52,3 @@ export const PlayerHashSchema = z.object({
     )
     .default(false),
 })
-
-export type PlayerHash = z.infer<typeof PlayerHashSchema>

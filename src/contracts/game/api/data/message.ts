@@ -1,12 +1,16 @@
 import { GameEventType } from "@/contracts/game/api/data/gameEvent"
 
+export interface MessageSendRequest {
+  text: string
+}
+
 export interface MessageSendResponse {
   ok: true
   id: string
   sentAt: string
 }
 
-export interface GameMessageSender {
+interface GameMessageSender {
   id: string
   name: string
   teamId: string | null
@@ -14,7 +18,7 @@ export interface GameMessageSender {
   teamColor: string | null
 }
 
-export interface GameMessageSentData {
+interface GameMessageSentData {
   id: string
   gameId: string
   sender: GameMessageSender

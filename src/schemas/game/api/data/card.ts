@@ -59,5 +59,3 @@ export const GameCardsHashSchema = z.record(
   z.string().min(1).max(80),
   CardHashEntrySchema
 )
-
-export type GameCardsHash = z.infer<typeof GameCardsHashSchema>

@@ -3,21 +3,21 @@ import { ApiErrorCode } from "@/contracts/game/api/data"
 import { gameMutationValidation } from "@/game/api/redis/scripts/mutationValidation"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 
-export enum LobbyStartRedisError {
+enum LobbyStartRedisError {
   INVALID_GAME_STATE = "INVALID_GAME_STATE",
 }
 
-export enum LobbyReadyState {
+enum LobbyReadyState {
   NOT_READY = "0",
   READY = "1",
 }
 
-export enum LobbyLevel {
+enum LobbyLevel {
   LOBBY = "0",
   STARTED = "1",
 }
 
-export enum LobbyStartInvalidStateReason {
+enum LobbyStartInvalidStateReason {
   CLAIMED_PLAYER_ASSIGNED_OUTSIDE_ROSTER = "claimed player assigned outside roster",
   DUPLICATE_CLAIMED_PLAYER = "duplicate claimed player",
   DUPLICATE_PLAYER_IN_TEAM_ROSTER = "duplicate player in team roster",

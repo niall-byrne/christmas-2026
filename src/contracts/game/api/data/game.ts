@@ -12,7 +12,7 @@ export const GAME_COMPLETE_LEVEL = 5 as const
 export const GAME_COMPLETE_TTL_SECONDS = 86_400 as const
 
 export type ActiveGameLevel = LessThan<typeof GAME_COMPLETE_LEVEL>
-export type CompletedGameLevel = typeof GAME_COMPLETE_LEVEL
+type CompletedGameLevel = typeof GAME_COMPLETE_LEVEL
 export type GameLevel = ActiveGameLevel | CompletedGameLevel
 
 // POST /api/v1/games
@@ -27,6 +27,15 @@ export interface GameCreateResponse {
   gameId: string
   name: string
   level: GameLevel
+}
+
+// POST /api/v1/games/[gameId]/join
+export interface GameJoinRequest {
+  password: string
+}
+
+export interface GameJoinResponse {
+  gameId: string
 }
 
 // GET /api/v1/games/[gameId]
@@ -50,19 +59,11 @@ export type GameReadResponse =
       cards: CardState[]
     })
 
-// POST /api/v1/games/[gameId]/join
-export interface GameJoinRequest {
-  password: string
-}
-
-export interface GameJoinResponse {
-  gameId: string
-}
-
 // PATCH /api/v1/games/[gameId]
 export interface GameUpdateRequest {
   level?: GameLevel
   name?: string
+  expectedRevision?: number
 }
 
 export interface GameUpdateResponse {

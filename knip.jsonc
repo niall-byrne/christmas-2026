@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  "entry": [
+    "src/ui/components/primitives/card.tsx", // Shared UI primitive, intentionally available for feature screens.
+  ],
+}

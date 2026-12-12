@@ -5,8 +5,6 @@ import { GameEventsStreamService } from "@/game/api/services/gameEventsStream"
 import { GameParamsSchema } from "@/schemas/game/api/data/game"
 import { z } from "zod"
 
-export const dynamic = "force-dynamic"
-
 class GameEventsStreamEndpoint extends ApiEndpointBase<
   typeof GameParamsSchema
 > {

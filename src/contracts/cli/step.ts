@@ -8,7 +8,7 @@ export interface CliPromptField {
   readonly errorMessages?: Readonly<Record<string, string>>
 }
 
-export interface CliPromptSchema {
+interface CliPromptSchema {
   safeParse: (value: string) =>
     | { success: true }
     | {

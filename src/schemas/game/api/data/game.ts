@@ -4,8 +4,12 @@ import {
   GAME_COMPLETE_LEVEL,
   GAME_LOBBY_LEVEL,
   type ActiveGameLevel,
+  type GameLevel,
+  type GameJoinRequest,
   type GameReadResponse,
-} from "@/contracts/game/api/data/game"
+  type GameUpdateRequest,
+} from "@/contracts/game/api/data"
+import type { GameRouteParams } from "@/contracts/game/api/data"
 import {
   BonusCardSchema,
   CardStateSchema,
@@ -29,6 +33,13 @@ export const GameLevelSchema = z
   .int(ApiErrorCode.INVALID_LEVEL)
   .min(GAME_LOBBY_LEVEL, ApiErrorCode.INVALID_LEVEL)
   .max(GAME_COMPLETE_LEVEL, ApiErrorCode.INVALID_LEVEL)
+  .refine(
+    (level): level is GameLevel =>
+      Number.isInteger(level) &&
+      level >= GAME_LOBBY_LEVEL &&
+      level <= GAME_COMPLETE_LEVEL,
+    { message: ApiErrorCode.INVALID_LEVEL }
+  )
 
 const ActiveGameLevelSchema = z
   .number({ error: ApiErrorCode.INVALID_LEVEL })
@@ -51,7 +62,7 @@ export const GameCreateBodySchema = z.object({
   cards: GameCardsSchema,
 })
 
-export const GameJoinBodySchema = z.object({
+export const GameJoinBodySchema: z.ZodType<GameJoinRequest> = z.object({
   password: GamePasswordSchema,
 })
 
@@ -84,7 +95,7 @@ export const GameUpdateGenericBodySchema = z
     message: ApiErrorCode.INVALID_LEVEL,
   })
 
-export const GameUpdateBodySchema = z
+export const GameUpdateBodySchema: z.ZodType<GameUpdateRequest> = z
   .object({
     level: GameLevelSchema.optional(),
     name: GameNameSchema.optional(),
@@ -126,7 +137,7 @@ export const GameUpdateBodySchema = z
     }
   })
 
-export const GameParamsSchema = z.object({
+export const GameParamsSchema: z.ZodType<GameRouteParams> = z.object({
   gameId: GameIdSchema,
 })
 
@@ -159,5 +170,3 @@ export const GameReadResponseSchema: z.ZodType<GameReadResponse> = z.union([
     cards: z.array(CardStateSchema),
   }),
 ])
-
-export type GameHash = z.infer<typeof GameHashSchema>

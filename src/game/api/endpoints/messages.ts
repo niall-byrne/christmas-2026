@@ -1,6 +1,9 @@
 import "server-only"
 import type { ApiEndpointInput } from "@/contracts/game/api"
-import { ApiErrorCode } from "@/contracts/game/api/data"
+import {
+  ApiErrorCode,
+  type MessageSendRequest,
+} from "@/contracts/game/api/data"
 import { ApiEndpointBase } from "@/game/api/endpoints/bases/apiEndpointBase"
 import { MessageSendService } from "@/game/api/services/messageSend"
 import { GameParamsSchema } from "@/schemas/game/api/data/game"
@@ -24,10 +27,7 @@ class MessageSendEndpoint extends ApiEndpointBase<
     body,
     logger,
     playerIdentity,
-  }: ApiEndpointInput<
-    z.output<typeof GameParamsSchema>,
-    z.output<typeof MessageSendRequestSchema>
-  >) {
+  }: ApiEndpointInput<z.output<typeof GameParamsSchema>, MessageSendRequest>) {
     const player = this.requirePlayerIdentity(playerIdentity)
     const data = await new MessageSendService().execute({
       gameId: params.gameId,

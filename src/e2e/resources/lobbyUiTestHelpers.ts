@@ -34,11 +34,7 @@ export async function claimAlice(ui: LobbyPage) {
   await expect(ui.playingAsButton("Alice")).toBeVisible()
 }
 
-export async function createLobbyTeam(
-  ui: LobbyPage,
-  name: string,
-  color: string
-) {
+async function createLobbyTeam(ui: LobbyPage, name: string, color: string) {
   await ui.createTeamButton.click()
   const dialog = ui.dialog("Create a team")
   await ui.teamNameInput().fill(name)

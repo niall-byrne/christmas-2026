@@ -2,6 +2,10 @@ import "server-only"
 import type { GameApiRedisClient } from "@/game/api/redis/client"
 import type { ApiEndpointLogger } from "@/contracts/game/api/logger"
 import type { GameApiService } from "@/contracts/game/api"
+import type {
+  PlayerClaimRequest,
+  PlayerClaimResponse,
+} from "@/contracts/game/api/data"
 import { Authorization } from "@/game/api/auth"
 import { AuthorizationError } from "@/game/api/error/auth"
 import { ApiErrorCode } from "@/contracts/game/api/data"
@@ -16,22 +20,15 @@ import { executeGameScript } from "@/game/api/redis/scripts/execute"
 import { RedisClient } from "@/redis/api/client"
 import { GameStatePublishService } from "@/game/api/services/gameStatePublish"
 
-export interface PlayerClaimInput {
+export interface PlayerClaimInput extends PlayerClaimRequest {
   gameId: string
-  name: string
   requestHeaders: Headers
   logger: Pick<ApiEndpointLogger, "warn">
 }
 
-export interface PlayerClaim {
-  playerId: string
-  name: string
-  teamId: string | null
-}
-
 export interface PlayerClaimOutput {
   created: boolean
-  claim: PlayerClaim
+  claim: PlayerClaimResponse
 }
 
 export class PlayerClaimService implements GameApiService<
@@ -101,7 +98,7 @@ export class PlayerClaimService implements GameApiService<
   private async findExistingClaim(
     requestHeaders: Headers,
     gameId: string
-  ): Promise<PlayerClaim | null> {
+  ): Promise<PlayerClaimResponse | null> {
     let identity: ReturnType<typeof Authorization.authorizePlayerRequest>
     try {
       identity = Authorization.authorizePlayerRequest(

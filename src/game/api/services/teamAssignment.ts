@@ -1,6 +1,7 @@
 import "server-only"
 import type { GameApiRedisClient } from "@/game/api/redis/client"
 import type { AuthorizedPlayerSession } from "@/contracts/game/api/auth"
+import type { TeamAssignmentResponse } from "@/contracts/game/api/data"
 import type { GameApiService } from "@/contracts/game/api"
 import type { ApiEndpointLogger } from "@/contracts/game/api/logger"
 import { redisKeys } from "@/game/api/redis/redisKeys"
@@ -18,12 +19,7 @@ export interface TeamAssignmentInput {
   logger: Pick<ApiEndpointLogger, "warn">
 }
 
-export interface TeamAssignmentOutput {
-  playerId: string
-  name: string
-  teamId: string
-  ready: boolean
-}
+export type TeamAssignmentOutput = TeamAssignmentResponse
 
 export class TeamAssignmentService implements GameApiService<
   TeamAssignmentInput,

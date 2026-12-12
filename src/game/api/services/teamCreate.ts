@@ -1,6 +1,10 @@
 import "server-only"
 import type { GameApiRedisClient } from "@/game/api/redis/client"
 import type { AuthorizedPlayerSession } from "@/contracts/game/api/auth"
+import type {
+  TeamCreateRequest,
+  TeamCreateResponse,
+} from "@/contracts/game/api/data"
 import type { ApiEndpointLogger } from "@/contracts/game/api/logger"
 import type { GameApiService } from "@/contracts/game/api"
 import { GameScriptContractErrorCode } from "@/contracts/game/api/data/gameScript"
@@ -14,18 +18,13 @@ import { teamNormalizedName } from "@/game/api/redis/lookups/teams"
 import { RedisClient } from "@/redis/api/client"
 import { GameStatePublishService } from "@/game/api/services/gameStatePublish"
 
-export interface TeamCreateInput {
+export interface TeamCreateInput extends TeamCreateRequest {
   gameId: string
-  name: string
-  color: string
   player: AuthorizedPlayerSession
   logger: Pick<ApiEndpointLogger, "warn">
 }
 
-export interface TeamCreateOutput {
-  teamId: string
-  name: string
-  color: string
+export interface TeamCreateOutput extends TeamCreateResponse {
   score: 0
 }
 

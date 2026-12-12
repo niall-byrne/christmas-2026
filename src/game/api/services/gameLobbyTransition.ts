@@ -23,7 +23,7 @@ export interface GameLobbyTransitionOutput {
   identity: AuthorizedPlayerSession
   game: {
     name: string
-    level: number
+    level: 1
     createdAt: string
   }
 }
@@ -76,7 +76,7 @@ export class GameLobbyTransitionService implements GameApiService<
       identity,
       game: {
         name: refreshed.name ?? "",
-        level: Number(refreshed.level ?? 0),
+        level: 1,
         createdAt: refreshed.created_at ?? new Date().toISOString(),
       },
     }
