@@ -79,14 +79,8 @@ describe("game API schema barrel export", () => {
       )
       expect(GameDataSchemas.TeamNameSchema).toBe(TeamSchemas.TeamNameSchema)
       expect(GameDataSchemas.TeamColorSchema).toBe(TeamSchemas.TeamColorSchema)
-      expect(GameDataSchemas.TeamScoreDeltaSchema).toBe(
-        TeamSchemas.TeamScoreDeltaSchema
-      )
       expect(GameDataSchemas.TeamCreateBodySchema).toBe(
         TeamSchemas.TeamCreateBodySchema
-      )
-      expect(GameDataSchemas.TeamScoreUpdateBodySchema).toBe(
-        TeamSchemas.TeamScoreUpdateBodySchema
       )
       expect(GameDataSchemas.TeamStateSchema).toBe(TeamSchemas.TeamStateSchema)
       expect(GameDataSchemas.TeamParamsSchema).toBe(

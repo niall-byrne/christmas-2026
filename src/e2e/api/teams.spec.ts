@@ -775,243 +775,45 @@ test.describe("Team endpoints", () => {
     })
   })
 
-  test.describe("PATCH /api/v1/games/:gameId/teams/:teamId/score", () => {
-    test.describe("requests without a valid game session", () => {
-      let session: APIRequestContext | undefined
-      let unauthenticated: APIRequestContext | undefined
-      let scenario: { status: number; body: unknown }
+  test.describe("removed arbitrary score mutation route", () => {
+    let session: APIRequestContext | undefined
+    let eventSubscription:
+      Awaited<ReturnType<typeof subscribeToGameStateEvents>> | undefined
+    let gameId: string
+    let teamId: string
+    let before: Awaited<ReturnType<typeof gameRead>>
+    let responseStatus: number
+    let after: Awaited<ReturnType<typeof gameRead>>
+    let receivedEvent: boolean
 
-      test.beforeEach(async ({ playwright }) => {
-        const fixture = await gameSessionCreate(playwright)
-        session = fixture.session
-        const { teamId } = await teamCreate(session, fixture.gameId)
-        unauthenticated = await createApiContext(playwright)
-        scenario = await captureResponse(
-          await sendRequest(
-            unauthenticated,
-            `/api/v1/games/${fixture.gameId}/teams/${teamId}/score`,
-            "patch",
-            { delta: 7 }
-          )
-        )
-      })
+    test.beforeEach(async ({ playwright }) => {
+      const fixture = await gameSessionCreate(playwright)
+      session = fixture.session
+      const createdTeam = await teamCreate(session, fixture.gameId)
+      teamId = createdTeam.teamId
+      gameId = fixture.gameId
+      before = await gameRead(session, gameId)
+      eventSubscription = await subscribeToGameStateEvents(gameId)
 
-      test.afterEach(async () => {
-        await session?.dispose()
-        await unauthenticated?.dispose()
-      })
-
-      test("returns 401", () => {
-        expect(scenario.status).toBe(401)
-        expect(scenario.body).toMatchObject({
-          error: ApiErrorCode.UNAUTHORIZED,
-        })
-      })
+      const response = await session.patch(
+        `/api/v1/games/${gameId}/teams/${teamId}/score`,
+        { data: { delta: 7 } }
+      )
+      responseStatus = response.status()
+      after = await gameRead(session, gameId)
+      receivedEvent = await eventSubscription.hasMessageAfterPing()
     })
 
-    test.describe("requests with a valid game session", () => {
-      let session: APIRequestContext | undefined
-      let eventSubscription:
-        Awaited<ReturnType<typeof subscribeToGameStateEvents>> | undefined
-      let scenario: {
-        gameId: string
-        teamId: string
-        responseStatus: number
-        responseBody: unknown
-        gameState: unknown
-      }
+    test.afterEach(async () => {
+      await eventSubscription?.close()
+      eventSubscription = undefined
+      await session?.dispose()
+    })
 
-      test.beforeEach(async ({ playwright }) => {
-        const fixture = await gameSessionCreate(playwright)
-        const { gameId } = fixture
-        const activeSession = fixture.session
-        session = activeSession
-        const { teamId } = await teamCreate(activeSession, gameId)
-        const response = await activeSession.patch(
-          `/api/v1/games/${gameId}/teams/${teamId}/score`,
-          { data: { delta: 7 } }
-        )
-        scenario = {
-          gameId,
-          teamId,
-          ...(await captureGameMutation(activeSession, gameId, response)),
-        }
-      })
-
-      test.afterEach(async () => {
-        await eventSubscription?.close()
-        eventSubscription = undefined
-        await session?.dispose()
-      })
-
-      test.describe("when the stored revision is invalid", () => {
-        let redis: ReturnType<typeof createTestRedisClient>
-        let teamHashBefore: Record<string, string>
-        let gameHashBefore: Record<string, string>
-        let responseStatus: number
-
-        test.beforeEach(async () => {
-          redis = createTestRedisClient()
-          teamHashBefore = await redis.hgetall(
-            redisKeys.team(scenario.gameId, scenario.teamId)
-          )
-          gameHashBefore = await redis.hgetall(redisKeys.game(scenario.gameId))
-          await redis.hset(
-            redisKeys.game(scenario.gameId),
-            "revision",
-            TEST_FIXTURES.redis.invalidRevision
-          )
-
-          const activeSession = requireGameSession(session)
-          const response = await activeSession.patch(
-            `/api/v1/games/${scenario.gameId}/teams/${scenario.teamId}/score`,
-            { data: { delta: 1 } }
-          )
-          responseStatus = response.status()
-        })
-
-        test.afterEach(async () => {
-          await redis.quit()
-        })
-
-        test("leaves the score and revision unchanged", async () => {
-          expect(responseStatus).toBe(500)
-          expect(
-            await redis.hgetall(
-              redisKeys.team(scenario.gameId, scenario.teamId)
-            )
-          ).toEqual(teamHashBefore)
-          expect(await redis.hgetall(redisKeys.game(scenario.gameId))).toEqual({
-            ...gameHashBefore,
-            revision: TEST_FIXTURES.redis.invalidRevision,
-          })
-        })
-      })
-
-      test("returns and persists the updated score", async () => {
-        await test.step("API response", () => {
-          expect(scenario.responseStatus).toBe(200)
-          expect(scenario.responseBody).toMatchObject({
-            teamId: scenario.teamId,
-            score: 7,
-          })
-        })
-
-        await test.step("Redis game state", () => {
-          expect(scenario.gameState).toMatchObject({
-            game: { gameId: scenario.gameId },
-            teams: [
-              expect.objectContaining({ teamId: scenario.teamId, score: 7 }),
-            ],
-          })
-        })
-      })
-
-      test.describe("when a score changes", () => {
-        let beforeRevision: number
-        let responseStatus: number
-        let event: unknown
-        let state: Awaited<ReturnType<typeof gameRead>>
-
-        test.beforeEach(async () => {
-          const activeSession = requireGameSession(session)
-          beforeRevision = (await gameRead(activeSession, scenario.gameId)).game
-            .revision
-          eventSubscription = await subscribeToGameStateEvents(scenario.gameId)
-          const response = await activeSession.patch(
-            `/api/v1/games/${scenario.gameId}/teams/${scenario.teamId}/score`,
-            { data: { delta: 2 } }
-          )
-          responseStatus = response.status()
-          event = await eventSubscription.nextMessage()
-          state = await gameRead(activeSession, scenario.gameId)
-        })
-
-        test("publishes the complete changed game snapshot", () => {
-          expect(responseStatus).toBe(200)
-          expect(event).toEqual({
-            type: GameEventType.STATE_CHANGED,
-            data: state,
-          })
-          expect(state.game.revision).toBe(beforeRevision + 1)
-        })
-      })
-
-      test.describe("when the score adjustment is zero", () => {
-        let responseStatus: number
-        let before: Awaited<ReturnType<typeof gameRead>>
-        let after: Awaited<ReturnType<typeof gameRead>>
-        let receivedEvent: boolean
-
-        test.beforeEach(async () => {
-          const activeSession = requireGameSession(session)
-          before = await gameRead(activeSession, scenario.gameId)
-          eventSubscription = await subscribeToGameStateEvents(scenario.gameId)
-          const response = await activeSession.patch(
-            `/api/v1/games/${scenario.gameId}/teams/${scenario.teamId}/score`,
-            { data: { delta: 0 } }
-          )
-          responseStatus = response.status()
-          after = await gameRead(activeSession, scenario.gameId)
-          receivedEvent = await eventSubscription.hasMessageAfterPing()
-        })
-
-        test("keeps the game revision unchanged and publishes no event", () => {
-          expect(responseStatus).toBe(200)
-          expect(after).toEqual(before)
-          expect(receivedEvent).toBe(false)
-        })
-      })
-
-      test("returns team not found when the team does not exist", async () => {
-        const activeSession = requireGameSession(session)
-        const response = await activeSession.patch(
-          `/api/v1/games/${scenario.gameId}/teams/${MISSING_ENTITY_ID}/score`,
-          { data: { delta: 1 } }
-        )
-        expect(response.status()).toBe(404)
-        expect(await response.json()).toMatchObject({
-          error: ApiErrorCode.TEAM_NOT_FOUND,
-        })
-      })
-
-      test("applies concurrent score changes without losing increments", async () => {
-        const activeSession = requireGameSession(session)
-
-        const before = await gameRead(activeSession, scenario.gameId)
-        const deltas = [1, 2, 3, 4, 5]
-        const responses = await Promise.all(
-          deltas.map((delta) =>
-            activeSession.patch(
-              `/api/v1/games/${scenario.gameId}/teams/${scenario.teamId}/score`,
-              { data: { delta } }
-            )
-          )
-        )
-        expect(responses.map((response) => response.status())).toEqual(
-          Array(deltas.length).fill(200)
-        )
-
-        const after = await gameRead(activeSession, scenario.gameId)
-        expect(after.teams[0].score).toBe(
-          before.teams[0].score +
-            deltas.reduce((total, delta) => total + delta, 0)
-        )
-        expect(after.game.revision).toBe(before.game.revision + deltas.length)
-      })
-
-      test("returns game not found when the game does not exist", async () => {
-        const activeSession = requireGameSession(session)
-        await deleteGameRecord(scenario.gameId)
-        const response = await activeSession.patch(
-          `/api/v1/games/${scenario.gameId}/teams/${scenario.teamId}/score`,
-          { data: { delta: 1 } }
-        )
-        expect(response.status()).toBe(404)
-        expect(await response.json()).toMatchObject({
-          error: ApiErrorCode.GAME_NOT_FOUND,
-        })
-      })
+    test("does not mutate team score, revision, or emit a state event", () => {
+      expect(responseStatus).toBe(404)
+      expect(after).toEqual(before)
+      expect(receivedEvent).toBe(false)
     })
   })
 

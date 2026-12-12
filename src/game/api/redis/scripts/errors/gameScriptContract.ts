@@ -13,8 +13,6 @@ const GAME_SCRIPT_CONTRACT_ERROR_MESSAGES = {
     "Create-team script returned an invalid team ID",
   [GameScriptContractErrorCode.PLAYER_STATE]:
     "Player mutation script returned an invalid player state",
-  [GameScriptContractErrorCode.TEAM_SCORE]:
-    "Update-score script returned an unexpected score",
 } satisfies Record<GameScriptContractErrorCode, string>
 
 export class GameScriptContractError extends Error {

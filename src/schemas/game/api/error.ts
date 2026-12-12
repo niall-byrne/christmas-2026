@@ -21,7 +21,6 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   [ApiErrorCode.MESSAGE_TOO_LARGE]: "Message request body too large",
   [ApiErrorCode.INVALID_PLAYER_ID]: "Invalid player ID",
   [ApiErrorCode.INVALID_PLAYER_NAME]: "Invalid name",
-  [ApiErrorCode.INVALID_SCORE_DELTA]: "Invalid delta",
   [ApiErrorCode.INVALID_TEAM_COLOUR]: "Invalid colour",
   [ApiErrorCode.INVALID_TEAM_ID]: "Invalid team ID",
   [ApiErrorCode.INVALID_TEAM_NAME]: "Invalid name",

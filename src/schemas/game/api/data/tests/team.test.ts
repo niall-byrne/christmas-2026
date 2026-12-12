@@ -4,10 +4,8 @@ import {
   TEAM_HEX_COLOR_REGEX,
   TeamNameSchema,
   TeamColorSchema,
-  TeamScoreDeltaSchema,
   TeamStateSchema,
   TeamCreateBodySchema,
-  TeamScoreUpdateBodySchema,
   TeamParamsSchema,
   TeamHashSchema,
 } from "@/schemas/game/api/data/team"
@@ -84,30 +82,6 @@ describe("team schemas", () => {
     })
   })
 
-  describe("TeamScoreDeltaSchema", () => {
-    it.each([{ delta: 0 }, { delta: 10 }, { delta: -5 }, { delta: 1000 }])(
-      "accepts integer delta $delta",
-      ({ delta }) => {
-        expect(TeamScoreDeltaSchema.parse(delta)).toBe(delta)
-      }
-    )
-
-    it.each([
-      { label: "float", input: 1.5 },
-      { label: "numeric string", input: "10" },
-      { label: "NaN", input: Number.NaN },
-      { label: "undefined", input: undefined },
-    ])("rejects $label with INVALID_SCORE_DELTA", ({ input }) => {
-      const result = TeamScoreDeltaSchema.safeParse(input)
-      expect(result.success).toBe(false)
-      if (!result.success) {
-        expect(result.error.issues[0]?.message).toBe(
-          ApiErrorCode.INVALID_SCORE_DELTA
-        )
-      }
-    })
-  })
-
   describe("TeamCreateBodySchema", () => {
     it("validates, trims, and normalizes name and hex color", () => {
       expect(
@@ -115,14 +89,6 @@ describe("team schemas", () => {
       ).toEqual({
         name: "Blue Jays",
         color: "#3b82f6",
-      })
-    })
-  })
-
-  describe("TeamScoreUpdateBodySchema", () => {
-    it("validates score delta payload", () => {
-      expect(TeamScoreUpdateBodySchema.parse({ delta: -10 })).toEqual({
-        delta: -10,
       })
     })
   })

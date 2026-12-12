@@ -3,7 +3,6 @@ import { ApiErrorCode } from "@/contracts/game/api/data"
 import type {
   TeamCreateRequest,
   TeamRouteParams,
-  TeamScoreUpdateRequest,
 } from "@/contracts/game/api/data"
 import { GameIdSchema, TeamIdSchema } from "@/schemas/game/api/data/common"
 
@@ -21,19 +20,10 @@ export const TeamColorSchema = z
   .regex(TEAM_HEX_COLOR_REGEX, ApiErrorCode.INVALID_TEAM_COLOUR)
   .transform((val) => val.toLowerCase())
 
-export const TeamScoreDeltaSchema = z
-  .number({ error: ApiErrorCode.INVALID_SCORE_DELTA })
-  .int(ApiErrorCode.INVALID_SCORE_DELTA)
-
 export const TeamCreateBodySchema: z.ZodType<TeamCreateRequest> = z.object({
   name: TeamNameSchema,
   color: TeamColorSchema,
 })
-
-export const TeamScoreUpdateBodySchema: z.ZodType<TeamScoreUpdateRequest> =
-  z.object({
-    delta: TeamScoreDeltaSchema,
-  })
 
 export const TeamStateSchema = z
   .object({
