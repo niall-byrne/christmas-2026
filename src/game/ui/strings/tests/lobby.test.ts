@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest"
-import { lobbyTeamColorName, lobbyTeamColors } from "@/game/ui/strings/lobby"
+import {
+  lobbyCopy,
+  lobbyTeamColorName,
+  lobbyTeamColors,
+} from "@/game/ui/strings/lobby"
 
 describe("lobby team color labels", () => {
   const TEST_FIXTURES = {
@@ -18,5 +22,9 @@ describe("lobby team color labels", () => {
 
   it("labels colors outside the presets as custom", () => {
     expect(lobbyTeamColorName(TEST_FIXTURES.customColor)).toBe("Custom")
+  })
+
+  it("formats countdown values for the lobby announcement", () => {
+    expect(lobbyCopy.countdownSeconds(15)).toBe("15 seconds")
   })
 })

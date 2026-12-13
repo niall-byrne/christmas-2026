@@ -9,6 +9,8 @@ import { playerClaimScript } from "@/game/api/redis/scripts/playerClaim"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { PlayerClaimService } from "@/game/api/services/playerClaim"
 import { gameIds } from "@/game/api/services/ids"
+import { GameScriptContractErrorCode } from "@/contracts/game/api/data/gameScript"
+import { GameScriptContractError } from "@/game/api/redis/scripts/errors/gameScriptContract"
 
 vi.mock("@/game/api/redis/scripts/execute", () => ({
   executeGameScript: vi.fn(),
@@ -106,6 +108,125 @@ describe("PlayerClaimService", () => {
       expect(error).toMatchObject({
         error: ApiErrorCode.PLAYER_IDENTITY_EXISTS,
         statusCode: 409,
+      })
+    })
+  })
+
+  describe("when the existing identity has no team", () => {
+    beforeEach(async () => {
+      vi.spyOn(Authorization, "authorizePlayerRequest").mockReturnValue({
+        gameId: TEST_FIXTURES.gameId,
+        playerId: TEST_FIXTURES.playerId,
+      })
+      hget.mockImplementation((_key: string, field: string) =>
+        Promise.resolve(field === "name" ? TEST_FIXTURES.name : null)
+      )
+      sismember.mockResolvedValue(1)
+
+      result = await new PlayerClaimService(client, {
+        execute: publishExecute,
+      }).execute({
+        gameId: TEST_FIXTURES.gameId,
+        name: TEST_FIXTURES.name,
+        requestHeaders: TEST_FIXTURES.requestHeaders,
+        logger: TEST_FIXTURES.logger,
+      })
+    })
+
+    it("returns a null team for the existing claim", () => {
+      expect(result).toEqual({
+        created: false,
+        claim: {
+          playerId: TEST_FIXTURES.playerId,
+          name: TEST_FIXTURES.name,
+          teamId: null,
+        },
+      })
+    })
+  })
+
+  describe("when Redis returns an inconsistent claim contract", () => {
+    function arrangeUnauthorizedContract(result: unknown[]) {
+      vi.mocked(executeGameScript).mockResolvedValue(
+        result as (string | number)[]
+      )
+      vi.spyOn(Authorization, "authorizePlayerRequest").mockImplementation(
+        () => {
+          throw new AuthorizationError(AuthorizationErrorReason.MISSING_COOKIE)
+        }
+      )
+    }
+
+    describe("with a player ID mismatch", () => {
+      let error: unknown
+      beforeEach(async () => {
+        arrangeUnauthorizedContract(["different-id", TEST_FIXTURES.name, "0"])
+        error = await new PlayerClaimService(client, {
+          execute: publishExecute,
+        })
+          .execute({
+            gameId: TEST_FIXTURES.gameId,
+            name: TEST_FIXTURES.name,
+            requestHeaders: TEST_FIXTURES.requestHeaders,
+            logger: TEST_FIXTURES.logger,
+          })
+          .catch((caught) => caught)
+      })
+      it("rejects the mismatched player ID", () => {
+        expect(error).toBeInstanceOf(GameScriptContractError)
+        expect(error).toMatchObject({
+          code: GameScriptContractErrorCode.ADD_PLAYER_ID,
+        })
+      })
+    })
+
+    describe("with a missing player name", () => {
+      let error: unknown
+      beforeEach(async () => {
+        arrangeUnauthorizedContract([TEST_FIXTURES.playerId, null, "0"])
+        error = await new PlayerClaimService(client, {
+          execute: publishExecute,
+        })
+          .execute({
+            gameId: TEST_FIXTURES.gameId,
+            name: TEST_FIXTURES.name,
+            requestHeaders: TEST_FIXTURES.requestHeaders,
+            logger: TEST_FIXTURES.logger,
+          })
+          .catch((caught) => caught)
+      })
+      it("rejects the missing player name", () => {
+        expect(error).toBeInstanceOf(GameScriptContractError)
+        expect(error).toMatchObject({
+          code: GameScriptContractErrorCode.ADD_PLAYER_NAME,
+        })
+      })
+    })
+
+    describe("with a ready-status contract violation", () => {
+      let error: unknown
+      beforeEach(async () => {
+        arrangeUnauthorizedContract([
+          TEST_FIXTURES.playerId,
+          TEST_FIXTURES.name,
+          "1",
+        ])
+        error = await new PlayerClaimService(client, {
+          execute: publishExecute,
+        })
+          .execute({
+            gameId: TEST_FIXTURES.gameId,
+            name: TEST_FIXTURES.name,
+            requestHeaders: TEST_FIXTURES.requestHeaders,
+            logger: TEST_FIXTURES.logger,
+          })
+          .catch((caught) => caught)
+      })
+      it("rejects the ready-status violation", () => {
+        expect(error).toBeInstanceOf(GameScriptContractError)
+        expect(error).toMatchObject({
+          code: GameScriptContractErrorCode.ADD_PLAYER_READY_STATUS,
+        })
       })
     })
   })

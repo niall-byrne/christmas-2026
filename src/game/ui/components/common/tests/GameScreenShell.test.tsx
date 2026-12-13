@@ -1,0 +1,178 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
+import { GameConfirmationDialog } from "@/game/ui/components/common/GameConfirmationDialog"
+
+vi.mock("@/ui/components/primitives/accessibility", () => ({
+  AccessibilityToggle: () => <button>Toggle text size</button>,
+}))
+
+describe("GameScreenShell", () => {
+  afterEach(cleanup)
+
+  describe("with no readiness state", () => {
+    beforeEach(() => {
+      render(
+        <GameScreenShell title="Lobby">
+          <p>Content</p>
+        </GameScreenShell>
+      )
+    })
+
+    it("renders the title and content", () => {
+      expect(screen.getByRole("heading", { name: "Lobby" })).toBeTruthy()
+      expect(screen.getByText("Content")).toBeTruthy()
+    })
+
+    it("renders the accessibility control", () => {
+      expect(
+        screen.getByRole("button", { name: "Toggle text size" })
+      ).toBeTruthy()
+    })
+  })
+
+  describe("with the ready readiness state", () => {
+    let onReadiness: () => void
+
+    beforeEach(() => {
+      onReadiness = vi.fn<() => void>()
+      render(
+        <GameScreenShell
+          title="Lobby"
+          readiness="ready"
+          onReadiness={onReadiness}
+        >
+          <p>Content</p>
+        </GameScreenShell>
+      )
+      fireEvent.click(screen.getByRole("button", { name: "READY!" }))
+    })
+
+    it("calls the readiness callback", () => {
+      expect(onReadiness).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe("with the waiting readiness state", () => {
+    beforeEach(() => {
+      render(
+        <GameScreenShell title="Lobby" readiness="waiting" readinessDisabled>
+          <p>Content</p>
+        </GameScreenShell>
+      )
+    })
+
+    it("uses the waiting label and disables readiness", () => {
+      expect(
+        screen
+          .getByRole("button", { name: "WAITING…" })
+          .hasAttribute("disabled")
+      ).toBe(true)
+    })
+  })
+})
+
+describe("GameConfirmationDialog", () => {
+  afterEach(cleanup)
+
+  describe("when confirmation is submitted", () => {
+    let onConfirm: () => void
+
+    beforeEach(() => {
+      onConfirm = vi.fn<() => void>()
+      render(
+        <GameConfirmationDialog
+          title="Leave"
+          confirmLabel="Confirm"
+          cancelLabel="Cancel"
+          confirmVariant="destructive"
+          onClose={vi.fn()}
+          onConfirm={onConfirm}
+          error={<p role="alert">Try again</p>}
+        >
+          <p>Are you sure?</p>
+        </GameConfirmationDialog>
+      )
+      fireEvent.click(screen.getByRole("button", { name: "Confirm" }))
+    })
+
+    it("calls the confirm callback", () => {
+      expect(onConfirm).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe("when confirmation is cancelled", () => {
+    let onClose: () => void
+
+    beforeEach(() => {
+      onClose = vi.fn<() => void>()
+      render(
+        <GameConfirmationDialog
+          title="Leave"
+          confirmLabel="Confirm"
+          cancelLabel="Cancel"
+          confirmVariant="destructive"
+          onClose={onClose}
+          onConfirm={vi.fn()}
+          error={<p role="alert">Try again</p>}
+        >
+          <p>Are you sure?</p>
+        </GameConfirmationDialog>
+      )
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    })
+
+    it("calls the close callback", () => {
+      expect(onClose).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe("when dialog content and an error are provided", () => {
+    beforeEach(() => {
+      render(
+        <GameConfirmationDialog
+          title="Leave"
+          confirmLabel="Confirm"
+          cancelLabel="Cancel"
+          onClose={vi.fn()}
+          onConfirm={vi.fn()}
+          error={<p role="alert">Try again</p>}
+        >
+          <p>Are you sure?</p>
+        </GameConfirmationDialog>
+      )
+    })
+
+    it("renders the content", () => {
+      expect(screen.getByText("Are you sure?")).toBeTruthy()
+    })
+
+    it("renders the error", () => {
+      expect(screen.getByRole("alert").textContent).toBe("Try again")
+    })
+  })
+
+  describe("while confirmation is in flight", () => {
+    beforeEach(() => {
+      render(
+        <GameConfirmationDialog
+          title="Leave"
+          confirmLabel="Confirm"
+          cancelLabel="Cancel"
+          inFlight
+          onClose={vi.fn()}
+          onConfirm={vi.fn()}
+        >
+          <p>Are you sure?</p>
+        </GameConfirmationDialog>
+      )
+    })
+
+    it("disables the confirm action", () => {
+      expect(
+        (screen.getByRole("button", { name: "Confirm" }) as HTMLButtonElement)
+          .disabled
+      ).toBe(true)
+    })
+  })
+})

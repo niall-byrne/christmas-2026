@@ -421,6 +421,259 @@ describe("useLobbyController", () => {
     })
   })
 
+  describe("when a team is created", () => {
+    let hook: HookResult
+    let result: unknown
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      configureAuthorizedSnapshot()
+      vi.mocked(fetch).mockImplementation(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input)
+          if (url.endsWith("/players/me"))
+            return new Response(null, { status: 401 })
+          if (url.endsWith("/teams") && init?.method === "POST") {
+            return Response.json({
+              teamId: TEST_FIXTURES.teamId,
+              name: "North",
+              color: "#991b1b",
+            })
+          }
+          if (
+            url.endsWith("/players/ready") &&
+            (init?.method === "POST" || init?.method === "DELETE")
+          ) {
+            return Response.json({ ready: init.method === "POST" })
+          }
+          if (
+            url.endsWith(`/teams/${TEST_FIXTURES.teamId}/players`) &&
+            init?.method === "DELETE"
+          ) {
+            return Response.json({ teamId: TEST_FIXTURES.teamId })
+          }
+          if (url.endsWith("/players") && init?.method === "DELETE") {
+            return Response.json({ removed: true })
+          }
+          return Response.json(snapshot())
+        }
+      )
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "claim")
+          throw new Error("Claim state has not loaded")
+      })
+      await act(async () => {
+        result = await hook.result.current.createTeam("North", "#991b1b")
+      })
+    })
+
+    it("creates a team", () => {
+      expect(result).toMatchObject({ teamId: TEST_FIXTURES.teamId })
+      expect(hook.result.current.mutationError).toBeNull()
+    })
+  })
+
+  describe("when readiness is set", () => {
+    let hook: HookResult
+    let result: unknown
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      configureAuthorizedSnapshot()
+      vi.mocked(fetch).mockImplementation(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input)
+          if (url.endsWith("/players/me"))
+            return new Response(null, { status: 401 })
+          if (url.endsWith("/players/ready") && init?.method === "POST")
+            return Response.json({ ready: true })
+          return Response.json(snapshot())
+        }
+      )
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "claim")
+          throw new Error("Claim state has not loaded")
+      })
+      await act(async () => {
+        result = await hook.result.current.setReady(true)
+      })
+    })
+
+    it("sets readiness", () => expect(result).toMatchObject({ ready: true }))
+  })
+
+  describe("when readiness is cleared", () => {
+    let hook: HookResult
+    let result: unknown
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      configureAuthorizedSnapshot()
+      vi.mocked(fetch).mockImplementation(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input)
+          if (url.endsWith("/players/me"))
+            return new Response(null, { status: 401 })
+          if (url.endsWith("/players/ready") && init?.method === "DELETE")
+            return Response.json({ ready: false })
+          return Response.json(snapshot())
+        }
+      )
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "claim")
+          throw new Error("Claim state has not loaded")
+      })
+      await act(async () => {
+        result = await hook.result.current.setReady(false)
+      })
+    })
+
+    it("clears readiness", () => expect(result).toMatchObject({ ready: false }))
+  })
+
+  describe("when the player leaves a team", () => {
+    let hook: HookResult
+    let result: unknown
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      configureAuthorizedSnapshot()
+      vi.mocked(fetch).mockImplementation(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input)
+          if (url.endsWith("/players/me"))
+            return new Response(null, { status: 401 })
+          if (
+            url.endsWith(`/teams/${TEST_FIXTURES.teamId}/players`) &&
+            init?.method === "DELETE"
+          )
+            return Response.json({ teamId: TEST_FIXTURES.teamId })
+          return Response.json(snapshot())
+        }
+      )
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "claim")
+          throw new Error("Claim state has not loaded")
+      })
+      await act(async () => {
+        result = await hook.result.current.leaveTeam(TEST_FIXTURES.teamId)
+      })
+    })
+
+    it("leaves the team", () =>
+      expect(result).toMatchObject({ teamId: TEST_FIXTURES.teamId }))
+  })
+
+  describe("when the player leaves the game", () => {
+    let hook: HookResult
+    let result: unknown
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      configureAuthorizedSnapshot()
+      vi.mocked(fetch).mockImplementation(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input)
+          if (url.endsWith("/players/me"))
+            return new Response(null, { status: 401 })
+          if (url.endsWith("/players") && init?.method === "DELETE")
+            return Response.json({ removed: true })
+          return Response.json(snapshot())
+        }
+      )
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "claim")
+          throw new Error("Claim state has not loaded")
+      })
+      await act(async () => {
+        result = await hook.result.current.leaveGame()
+      })
+    })
+
+    it("leaves the game", () => expect(result).toBe(true))
+  })
+
+  describe("when a lobby mutation throws a network error", () => {
+    let hook: HookResult
+    let result: unknown
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      vi.spyOn(gameSoundEvents, "error")
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input)
+          if (url.endsWith("/players/me"))
+            return new Response(null, { status: 401 })
+          if (url.endsWith(`/api/v1/games/${TEST_FIXTURES.gameId}`))
+            return Response.json(snapshot())
+          throw new Error("Network unavailable")
+        })
+      )
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "claim")
+          throw new Error("Claim state has not loaded")
+      })
+      await act(async () => {
+        result = await hook.result.current.joinTeam(TEST_FIXTURES.teamId)
+      })
+    })
+
+    it("reports the mutation failure", () => expect(result).toBeNull())
+    it("shows the exception message", () => {
+      expect(hook.result.current.mutationError).toBe("Network unavailable")
+    })
+  })
+
+  describe("when room password submission fails", () => {
+    let hook: HookResult
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(null, { status: 401 }))
+      )
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "password")
+          throw new Error("Password state has not loaded")
+      })
+      await act(async () => {
+        await hook.result.current.joinRoom("wrong-password")
+      })
+    })
+
+    it("shows the incorrect-password state", () => {
+      expect(hook.result.current.passwordError).toBe(
+        "The room password is incorrect."
+      )
+    })
+    it("ends the joining state", () =>
+      expect(hook.result.current.joining).toBe(false))
+  })
+
   describe("when removal status is requested for one target", () => {
     let hook: HookResult
     let status: PlayerRemovalVoteStatusResponse | null

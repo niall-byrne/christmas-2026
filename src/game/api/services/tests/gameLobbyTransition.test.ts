@@ -3,6 +3,8 @@ import type { GameApiRedisClient } from "@/game/api/redis/client"
 import { Authorization } from "@/game/api/auth"
 import { GameLobbyTransitionService } from "@/game/api/services/gameLobbyTransition"
 import { ApiErrorCode } from "@/contracts/game/api/data"
+import { AuthorizationErrorReason } from "@/contracts/game/api/auth"
+import { AuthorizationError } from "@/game/api/error/auth"
 import { executeGameScript } from "@/game/api/redis/scripts/execute"
 import { gameLobbyTransitionScript } from "@/game/api/redis/scripts/gameLobbyTransition"
 import { redisKeys } from "@/game/api/redis/redisKeys"
@@ -88,6 +90,57 @@ describe("GameLobbyTransitionService", () => {
         gameId: TEST_INPUT.gameId,
         logger: TEST_INPUT.logger,
         result: ["1"],
+      })
+    })
+  })
+
+  describe("when the player cookie is missing", () => {
+    let error: unknown
+    beforeEach(async () => {
+      vi.spyOn(Authorization, "authorizePlayerRequest").mockImplementation(
+        () => {
+          throw new AuthorizationError(AuthorizationErrorReason.MISSING_COOKIE)
+        }
+      )
+
+      error = await new GameLobbyTransitionService(client, {
+        execute: vi.fn().mockResolvedValue(undefined),
+      })
+        .execute({
+          ...TEST_INPUT,
+          expectedRevision: 7,
+        })
+        .catch((caught) => caught)
+    })
+
+    it("rejects the lobby start as unauthorized", () => {
+      expect(error).toMatchObject({
+        error: ApiErrorCode.UNAUTHORIZED,
+        statusCode: 401,
+      })
+    })
+  })
+
+  describe("when Redis omits refreshed game metadata", () => {
+    let result: unknown
+    beforeEach(async () => {
+      vi.spyOn(Authorization, "authorizePlayerRequest").mockReturnValue({
+        gameId: TEST_INPUT.gameId,
+        playerId: "player123",
+      })
+      vi.mocked(client.hgetall).mockResolvedValue({})
+
+      result = await new GameLobbyTransitionService(client, {
+        execute: vi.fn().mockResolvedValue(undefined),
+      }).execute({
+        ...TEST_INPUT,
+        expectedRevision: 7,
+      })
+    })
+
+    it("uses safe defaults in the returned game details", () => {
+      expect(result).toMatchObject({
+        game: { name: "", level: 1, createdAt: expect.any(String) },
       })
     })
   })

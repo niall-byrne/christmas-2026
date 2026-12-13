@@ -60,11 +60,40 @@ describe("PlayerRemovalVoteCancelService", () => {
     })
   })
 
-  describe("when another approval keeps the vote active", () => {
+  describe("when Redis returns an invalid cancellation shape", () => {
+    it("rejects missing status fields", async () => {
+      vi.mocked(executeGameScript).mockResolvedValue([GAME_SCRIPT_RESULT.NO_OP])
+
+      await expect(
+        new PlayerRemovalVoteCancelService({ eval: vi.fn() }).execute(
+          TEST_FIXTURES
+        )
+      ).rejects.toThrow(
+        "Redis removal-vote cancellation returned invalid result"
+      )
+    })
+
+    it("rejects an invalid pending status", async () => {
+      vi.mocked(executeGameScript).mockResolvedValue([
+        GAME_SCRIPT_RESULT.NO_OP,
+        "yes",
+      ])
+
+      await expect(
+        new PlayerRemovalVoteCancelService({ eval: vi.fn() }).execute(
+          TEST_FIXTURES
+        )
+      ).rejects.toThrow(
+        "Redis removal-vote cancellation returned invalid status"
+      )
+    })
+  })
+
+  describe("when cancellation keeps the vote active", () => {
     beforeEach(async () => {
       vi.mocked(executeGameScript).mockResolvedValue([
         GAME_SCRIPT_RESULT.NO_OP,
-        "1",
+        1,
       ])
       result = await new PlayerRemovalVoteCancelService({
         eval: vi.fn(),
