@@ -64,6 +64,7 @@ function successSnapshot({
             completedAt: "2026-12-12T19:02:00.000Z",
           }),
           allRegisteredPlayerIds.map((playerId) => [playerId, [], [], []]),
+          allRegisteredPlayerIds.map((playerId) => [playerId, "0"]),
           teams.map(({ teamId }) => [teamId, []]),
         ]
       : ["0"]
@@ -363,6 +364,10 @@ describe("GameState", () => {
                   [TEST_FIXTURES.playerIds.alice, [], [], ["carol_01"]],
                   [TEST_FIXTURES.playerIds.bob, [], [], []],
                 ],
+                [
+                  [TEST_FIXTURES.playerIds.alice, "0"],
+                  [TEST_FIXTURES.playerIds.bob, "0"],
+                ],
                 [[TEST_FIXTURES.teamIds.alpha, []]],
               ],
             })
@@ -379,6 +384,10 @@ describe("GameState", () => {
           levels: {
             1: {
               roundStatus: "level_in_progress",
+              readinessByPlayerId: {
+                [TEST_FIXTURES.playerIds.alice]: false,
+                [TEST_FIXTURES.playerIds.bob]: false,
+              },
               players: {
                 [TEST_FIXTURES.playerIds.alice]: {
                   activeLyric: null,
@@ -403,6 +412,52 @@ describe("GameState", () => {
             },
           },
         })
+      })
+    })
+
+    describe("when the Level One readiness projection contains duplicate player rows", () => {
+      it("rejects the malformed snapshot", async () => {
+        const client = mockRedisClient(
+          successSnapshot({
+            game: {
+              level: "1",
+              revision: "2",
+              created_at: TEST_FIXTURES.createdAt,
+              name: "Level One",
+            },
+            teams: [
+              {
+                teamId: TEST_FIXTURES.teamIds.alpha,
+                hash: { name: "North", color: "#991b1b", score: "0" },
+                players: [
+                  {
+                    playerId: TEST_FIXTURES.playerIds.alice,
+                    hash: { name: "Alice", ready: "1" },
+                  },
+                ],
+              },
+            ],
+            levelOne: [
+              "1",
+              hashEntries({
+                roundStatus: "level_instructions",
+                roundStartedAt: "",
+                roundEndsAt: "",
+                completedAt: "",
+              }),
+              [[TEST_FIXTURES.playerIds.alice, [], [], []]],
+              [
+                [TEST_FIXTURES.playerIds.alice, "0"],
+                [TEST_FIXTURES.playerIds.alice, "1"],
+              ],
+              [[TEST_FIXTURES.teamIds.alpha, []]],
+            ],
+          })
+        )
+
+        await expect(
+          new GameState(TEST_FIXTURES.gameId).read()
+        ).rejects.toThrow(InvalidGameStateReason.INVALID_REDIS_SNAPSHOT)
       })
     })
 
@@ -520,6 +575,7 @@ describe("GameState", () => {
               roundEndsAt: "2026-12-12T19:02:00.000Z",
               completedAt: "2026-12-12T19:02:00.000Z",
               players: {},
+              readinessByPlayerId: {},
               passedLyricsByTeamId: {},
               passedAnyByTeamId: {},
               completionBonusAwardedByTeamId: {},

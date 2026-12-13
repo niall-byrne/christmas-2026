@@ -100,6 +100,7 @@ describe("useGameState", () => {
       roundStartedAt: "2026-12-12T11:58:05.000Z",
       roundEndsAt: "2026-12-12T12:00:05.000Z",
       players: {},
+      readinessByPlayerId: {},
       passedLyricsByTeamId: {},
       passedAnyByTeamId: {},
       completedAt:

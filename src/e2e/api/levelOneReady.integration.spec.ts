@@ -30,11 +30,15 @@ test.describe("Level One readiness", () => {
       state = await gameRead(scenario.roomSession, scenario.gameId)
     })
 
-    test("exposes private-ready instructions state", () => {
+    test("exposes public-ready instructions state", () => {
       expect(state.levels[1]).toMatchObject({
         roundStatus: "level_instructions",
         roundStartedAt: null,
         roundEndsAt: null,
+        readinessByPlayerId: {
+          [scenario.alicePlayerId]: false,
+          [scenario.bobPlayerId]: false,
+        },
         players: {
           [scenario.alicePlayerId]: {
             activeLyric: null,
@@ -47,6 +51,62 @@ test.describe("Level One readiness", () => {
             answeredLyricIds: [],
           },
         },
+      })
+    })
+  })
+
+  test.describe("when public readiness is read from the snapshot", () => {
+    test.describe("before confirmation", () => {
+      let state: Awaited<ReturnType<typeof gameRead>>
+
+      test.beforeEach(async () => {
+        state = await gameRead(scenario.roomSession, scenario.gameId)
+      })
+
+      test("returns false for both players", () => {
+        expect(state.levels[1]!.readinessByPlayerId).toEqual({
+          [scenario.alicePlayerId]: false,
+          [scenario.bobPlayerId]: false,
+        })
+      })
+    })
+
+    test.describe("after confirmation", () => {
+      let state: Awaited<ReturnType<typeof gameRead>>
+
+      test.beforeEach(async () => {
+        await scenario.aliceSession.post(
+          gameApiPaths.levelOneReady(scenario.gameId)
+        )
+        state = await gameRead(scenario.roomSession, scenario.gameId)
+      })
+
+      test("returns true for the confirmed player", () => {
+        expect(state.levels[1]!.readinessByPlayerId).toEqual({
+          [scenario.alicePlayerId]: true,
+          [scenario.bobPlayerId]: false,
+        })
+      })
+    })
+
+    test.describe("after cancellation", () => {
+      let state: Awaited<ReturnType<typeof gameRead>>
+
+      test.beforeEach(async () => {
+        await scenario.aliceSession.post(
+          gameApiPaths.levelOneReady(scenario.gameId)
+        )
+        await scenario.aliceSession.delete(
+          gameApiPaths.levelOneReady(scenario.gameId)
+        )
+        state = await gameRead(scenario.roomSession, scenario.gameId)
+      })
+
+      test("returns false for both players", () => {
+        expect(state.levels[1]!.readinessByPlayerId).toEqual({
+          [scenario.alicePlayerId]: false,
+          [scenario.bobPlayerId]: false,
+        })
       })
     })
   })
@@ -78,6 +138,60 @@ test.describe("Level One readiness", () => {
       expect(new Date(level.roundEndsAt!).getTime()).toBe(
         new Date(level.roundStartedAt!).getTime() + 120_000
       )
+    })
+  })
+
+  test.describe("when the round is active or complete", () => {
+    test.describe("after the round starts", () => {
+      let state: Awaited<ReturnType<typeof gameRead>>
+
+      test.beforeEach(async () => {
+        await scenario.aliceSession.post(
+          gameApiPaths.levelOneReady(scenario.gameId)
+        )
+        await scenario.bobSession.post(
+          gameApiPaths.levelOneReady(scenario.gameId)
+        )
+        state = await gameRead(scenario.roomSession, scenario.gameId)
+      })
+
+      test("exposes false readiness for every player", () => {
+        expect(state.levels[1]!.roundStatus).toBe("level_in_progress")
+        expect(state.levels[1]!.readinessByPlayerId).toEqual({
+          [scenario.alicePlayerId]: false,
+          [scenario.bobPlayerId]: false,
+        })
+      })
+    })
+
+    test.describe("after round completion", () => {
+      let state: Awaited<ReturnType<typeof gameRead>>
+
+      test.beforeEach(async () => {
+        await redis.hset(
+          redisKeys.levelOne(scenario.gameId),
+          "roundStatus",
+          "level_complete",
+          "roundStartedAt",
+          "2026-12-12T19:00:00.000Z",
+          "roundEndsAt",
+          "2026-12-12T19:02:00.000Z",
+          "completedAt",
+          "2026-12-12T19:02:00.000Z",
+          `passedAny:${scenario.teamId}`,
+          "false",
+          `completionBonus:${scenario.teamId}`,
+          "false"
+        )
+        state = await gameRead(scenario.roomSession, scenario.gameId)
+      })
+
+      test("keeps readiness false for every player", () => {
+        expect(state.levels[1]!.readinessByPlayerId).toEqual({
+          [scenario.alicePlayerId]: false,
+          [scenario.bobPlayerId]: false,
+        })
+      })
     })
   })
 

@@ -282,6 +282,7 @@ describe("generateGameSystemMessage", () => {
         roundEndsAt: null,
         completedAt: null,
         players: {},
+        readinessByPlayerId: {},
         passedLyricsByTeamId: {},
         passedAnyByTeamId: {},
         completionBonusAwardedByTeamId: {},
@@ -318,6 +319,7 @@ describe("generateGameSystemMessage", () => {
         players: {},
         passedLyricsByTeamId: { [TEST_FIXTURES.teamId]: [] },
         passedAnyByTeamId: { [TEST_FIXTURES.teamId]: false },
+        readinessByPlayerId: {},
         completionBonusAwardedByTeamId: { [TEST_FIXTURES.teamId]: false },
       }
       const currentLevel = {
@@ -362,6 +364,7 @@ describe("generateGameSystemMessage", () => {
         players: {},
         passedLyricsByTeamId: { [TEST_FIXTURES.teamId]: [] },
         passedAnyByTeamId: { [TEST_FIXTURES.teamId]: false },
+        readinessByPlayerId: {},
         completionBonusAwardedByTeamId: { [TEST_FIXTURES.teamId]: true },
       }
       const currentLevel = {

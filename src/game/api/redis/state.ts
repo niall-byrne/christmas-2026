@@ -361,9 +361,10 @@ export class GameState {
       return null
     }
     if (
-      value.length !== 4 ||
+      value.length !== 5 ||
       !Array.isArray(value[2]) ||
-      !Array.isArray(value[3])
+      !Array.isArray(value[3]) ||
+      !Array.isArray(value[4])
     ) {
       throw new InvalidGameStateError(
         InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
@@ -415,8 +416,28 @@ export class GameState {
       }
     }
 
-    const passedLyricsByTeamId: Record<string, string[]> = {}
+    const readinessByPlayerId: Record<string, boolean> = {}
     for (const row of value[3]) {
+      if (
+        !Array.isArray(row) ||
+        row.length !== 2 ||
+        typeof row[0] !== "string" ||
+        (row[1] !== "0" && row[1] !== "1")
+      ) {
+        throw new InvalidGameStateError(
+          InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+        )
+      }
+      if (Object.hasOwn(readinessByPlayerId, row[0])) {
+        throw new InvalidGameStateError(
+          InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+        )
+      }
+      readinessByPlayerId[row[0]] = row[1] === "1"
+    }
+
+    const passedLyricsByTeamId: Record<string, string[]> = {}
+    for (const row of value[4]) {
       if (
         !Array.isArray(row) ||
         row.length !== 2 ||
@@ -440,6 +461,12 @@ export class GameState {
         InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
       )
     }
+    const readinessIds = Object.keys(readinessByPlayerId).sort()
+    if (expectedPlayerIds.join("\0") !== readinessIds.join("\0")) {
+      throw new InvalidGameStateError(
+        InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+      )
+    }
     for (const teamId of teamIds) {
       if (!Object.hasOwn(passedLyricsByTeamId, teamId)) {
         passedLyricsByTeamId[teamId] = []
@@ -452,6 +479,14 @@ export class GameState {
     }
 
     const roundStatus = levelHash.roundStatus
+    if (
+      roundStatus !== "level_instructions" &&
+      Object.values(readinessByPlayerId).some((ready) => ready)
+    ) {
+      throw new InvalidGameStateError(
+        InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+      )
+    }
     const passedAnyByTeamId: Record<string, boolean> = {}
     const completionBonusAwardedByTeamId: Record<string, boolean> = {}
     for (const teamId of teamIds) {
@@ -487,6 +522,7 @@ export class GameState {
       roundStartedAt: levelHash.roundStartedAt || null,
       roundEndsAt: levelHash.roundEndsAt || null,
       players: levelPlayers,
+      readinessByPlayerId,
       passedLyricsByTeamId,
       passedAnyByTeamId,
       completedAt: levelHash.completedAt || null,

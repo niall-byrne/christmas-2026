@@ -137,6 +137,7 @@ export const levelOneReadyScript = `
   local nowMs = levelOneNow()
   local nowIso = levelOneIso(nowMs)
   local endsIso = levelOneIso(nowMs + 120000)
+  redis.call("DEL", readyKey)
   redis.call("HSET", levelOneKey,
     "roundStatus", "level_in_progress",
     "roundStartedAt", nowIso,

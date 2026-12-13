@@ -31,6 +31,7 @@ describe("DeadlinePolling", () => {
           roundStartedAt: TEST_FIXTURES.now,
           roundEndsAt: deadline,
           players: {},
+          readinessByPlayerId: {},
           passedLyricsByTeamId: {},
           passedAnyByTeamId: {},
           completedAt: null,

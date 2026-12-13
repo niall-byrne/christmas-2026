@@ -473,6 +473,7 @@ describe("game schemas", () => {
             roundStartedAt: "2026-12-12T21:00:00.000Z",
             roundEndsAt: "2026-12-12T21:02:00.000Z",
             completedAt: "2026-12-12T21:02:00.000Z",
+            readinessByPlayerId: { [VALID_PLAYER_ID]: false },
             players: {
               [VALID_PLAYER_ID]: {
                 activeLyric: null,
@@ -538,6 +539,7 @@ describe("game schemas", () => {
               roundStatus: "level_instructions",
               roundStartedAt: null,
               roundEndsAt: null,
+              readinessByPlayerId: { [VALID_PLAYER_ID]: false },
               players: {
                 [VALID_PLAYER_ID]: {
                   activeLyric: null,
@@ -577,6 +579,7 @@ describe("game schemas", () => {
               roundStatus: "level_instructions",
               roundStartedAt: null,
               roundEndsAt: null,
+              readinessByPlayerId: {},
               players: {},
               passedLyricsByTeamId: { [VALID_TEAM_ID]: [] },
               passedAnyByTeamId: { [VALID_TEAM_ID]: false },

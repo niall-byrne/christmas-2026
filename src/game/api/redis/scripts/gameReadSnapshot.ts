@@ -88,6 +88,14 @@ export const gameReadSnapshotScript = `
         redis.call("SMEMBERS", playerLevelKey .. ":answered")
       })
     end
+    local levelReadiness = {}
+    for _, playerId in ipairs(gamePlayerIds) do
+      local ready = "0"
+      if levelOnePhase == "level_instructions" then
+        ready = redis.call("SISMEMBER", levelOneKey .. ":ready", playerId) == 1 and "1" or "0"
+      end
+      table.insert(levelReadiness, { playerId, ready })
+    end
     local levelTeams = {}
     for _, teamId in ipairs(teamIds) do
       table.insert(levelTeams, {
@@ -95,7 +103,7 @@ export const gameReadSnapshotScript = `
         redis.call("SMEMBERS", levelOneKey .. ":team:" .. teamId .. ":passed")
       })
     end
-      levelOne = { "1", levelHash, levelPlayers, levelTeams }
+      levelOne = { "1", levelHash, levelPlayers, levelReadiness, levelTeams }
     end
   end
 

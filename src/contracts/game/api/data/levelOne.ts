@@ -19,6 +19,7 @@ export interface LevelOneSnapshot {
   roundStartedAt: string | null
   roundEndsAt: string | null
   players: Record<string, LevelOnePlayerState>
+  readinessByPlayerId: Record<string, boolean>
   passedLyricsByTeamId: Record<string, string[]>
   passedAnyByTeamId: Record<string, boolean>
   completedAt: string | null

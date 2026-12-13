@@ -30,6 +30,7 @@ export const LevelOneSnapshotSchema = z
     roundStartedAt: z.string().datetime().nullable(),
     roundEndsAt: z.string().datetime().nullable(),
     players: z.record(z.string(), LevelOnePlayerStateSchema),
+    readinessByPlayerId: z.record(z.string(), z.boolean()),
     passedLyricsByTeamId: z.record(z.string(), z.array(z.string())),
     passedAnyByTeamId: z.record(z.string(), z.boolean()),
     completedAt: z.string().datetime().nullable(),
@@ -37,6 +38,33 @@ export const LevelOneSnapshotSchema = z
   })
   .strict()
   .superRefine((snapshot, context) => {
+    const levelPlayerIds = Object.keys(snapshot.players)
+    const readinessIds = Object.keys(snapshot.readinessByPlayerId)
+    if (
+      levelPlayerIds.length !== readinessIds.length ||
+      readinessIds.some(
+        (playerId) => !Object.hasOwn(snapshot.players, playerId)
+      )
+    ) {
+      context.addIssue({
+        code: "custom",
+        message:
+          "Level One readiness must contain exactly one entry per player",
+        path: ["readinessByPlayerId"],
+      })
+    }
+
+    if (
+      snapshot.roundStatus !== "level_instructions" &&
+      Object.values(snapshot.readinessByPlayerId).some((ready) => ready)
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "Level One readiness must be false after the round starts",
+        path: ["readinessByPlayerId"],
+      })
+    }
+
     for (const [playerId, player] of Object.entries(snapshot.players)) {
       if (new Set(player.passedQueue).size !== player.passedQueue.length) {
         context.addIssue({

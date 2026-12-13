@@ -12,6 +12,7 @@ describe("Level One schemas", () => {
       roundStatus: "level_in_progress",
       roundStartedAt: "2026-12-12T19:00:00.000Z",
       roundEndsAt: "2026-12-12T19:02:00.000Z",
+      readinessByPlayerId: { player123: false },
       players: {
         player123: {
           activeLyric: {
@@ -40,6 +41,36 @@ describe("Level One schemas", () => {
 
     it("returns the complete Level One state", () => {
       expect(parsed).toEqual(TEST_FIXTURES.snapshot)
+    })
+  })
+
+  describe("when readiness contains an unknown player", () => {
+    let result: ReturnType<typeof LevelOneSnapshotSchema.safeParse>
+
+    beforeEach(() => {
+      result = LevelOneSnapshotSchema.safeParse({
+        ...TEST_FIXTURES.snapshot,
+        readinessByPlayerId: { unknown: false },
+      })
+    })
+
+    it("rejects the snapshot", () => {
+      expect(result.success).toBe(false)
+    })
+  })
+
+  describe("when an active round contains a true readiness value", () => {
+    let result: ReturnType<typeof LevelOneSnapshotSchema.safeParse>
+
+    beforeEach(() => {
+      result = LevelOneSnapshotSchema.safeParse({
+        ...TEST_FIXTURES.snapshot,
+        readinessByPlayerId: { player123: true },
+      })
+    })
+
+    it("rejects the snapshot", () => {
+      expect(result.success).toBe(false)
     })
   })
 
