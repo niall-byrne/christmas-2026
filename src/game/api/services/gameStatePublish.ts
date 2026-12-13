@@ -1,6 +1,7 @@
 import "server-only"
 import type { ApiEndpointLogger } from "@/contracts/game/api/logger"
 import type { GameApiService } from "@/contracts/game/api"
+import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import {
   InvalidGameStateReason,
   InvalidGameStateError,
@@ -15,6 +16,7 @@ export interface GameStatePublishInput {
   gameId: string
   logger: Pick<ApiEndpointLogger, "warn">
   result?: Array<string | number>
+  snapshot?: GameReadResponse
 }
 
 export class GameStatePublishService implements GameApiService<
@@ -25,12 +27,13 @@ export class GameStatePublishService implements GameApiService<
     gameId,
     logger,
     result,
+    snapshot,
   }: GameStatePublishInput): Promise<void> {
     if (result?.[0] === GAME_SCRIPT_RESULT.NO_OP) return
 
     try {
-      const snapshot = await new GameState(gameId).read()
-      if (!snapshot) {
+      const state = snapshot ?? (await new GameState(gameId).read())
+      if (!state) {
         throw new InvalidGameStateError(
           InvalidGameStateReason.COMMITTED_GAME_NOT_FOUND
         )
@@ -38,7 +41,7 @@ export class GameStatePublishService implements GameApiService<
 
       await redisBroker.publish(gameStateChannel(gameId), {
         type: GameEventType.STATE_CHANGED,
-        data: snapshot,
+        data: state,
       })
     } catch (error) {
       logger.warn("Game state event publication failed after commit", {

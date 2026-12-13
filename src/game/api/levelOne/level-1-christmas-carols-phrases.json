@@ -1,0 +1,188 @@
+{
+  "level": "level1",
+  "version": "1.2.0",
+  "prompt_style": "short_phrase_3_4_words",
+  "count": 30,
+  "lyrics": [
+    {
+      "id": "carol_01",
+      "carol": "Silent Night",
+      "prompt": "Silent night, holy night, all is calm, ___ ___ ___",
+      "answers": ["all is bright"]
+    },
+    {
+      "id": "carol_02",
+      "carol": "Jingle Bells",
+      "prompt": "Dashing through the snow, in a ___ ___ ___ ___",
+      "answers": ["one horse open sleigh", "one-horse open sleigh"]
+    },
+    {
+      "id": "carol_03",
+      "carol": "Joy to the World",
+      "prompt": "Joy to the world, ___ ___ ___ ___",
+      "answers": ["the lord is come", "the lord has come"]
+    },
+    {
+      "id": "carol_04",
+      "carol": "Deck the Halls",
+      "prompt": "Deck the halls with ___ ___ ___",
+      "answers": ["boughs of holly"]
+    },
+    {
+      "id": "carol_05",
+      "carol": "O Come, All Ye Faithful",
+      "prompt": "O come, all ye faithful, ___ ___ ___",
+      "answers": ["joyful and triumphant"]
+    },
+    {
+      "id": "carol_06",
+      "carol": "Hark! The Herald Angels Sing",
+      "prompt": "Hark! The herald angels sing, glory to ___ ___ ___",
+      "answers": ["the newborn king"]
+    },
+    {
+      "id": "carol_07",
+      "carol": "We Three Kings",
+      "prompt": "We three kings of Orient are, bearing gifts ___ ___ ___",
+      "answers": ["we traverse afar", "we travel afar"]
+    },
+    {
+      "id": "carol_08",
+      "carol": "The First Noel",
+      "prompt": "The first Noel the angel did say was to certain ___ ___",
+      "answers": ["poor shepherds"]
+    },
+    {
+      "id": "carol_09",
+      "carol": "Away in a Manger",
+      "prompt": "Away in a manger, no crib for a bed, the little Lord Jesus laid down ___ ___ ___",
+      "answers": ["his sweet head"]
+    },
+    {
+      "id": "carol_10",
+      "carol": "O Little Town of Bethlehem",
+      "prompt": "O little town of Bethlehem, how still ___ ___ ___ ___",
+      "answers": ["we see thee lie", "we see you lie"]
+    },
+    {
+      "id": "carol_11",
+      "carol": "Angels We Have Heard on High",
+      "prompt": "Angels we have heard on high, sweetly singing ___ ___ ___",
+      "answers": ["oer the plains", "over the plains"]
+    },
+    {
+      "id": "carol_12",
+      "carol": "God Rest Ye Merry, Gentlemen",
+      "prompt": "God rest ye merry, gentlemen, let ___ ___ ___",
+      "answers": ["nothing you dismay"]
+    },
+    {
+      "id": "carol_13",
+      "carol": "Up on the Housetop",
+      "prompt": "Up on the housetop reindeer pause, out jumps ___ ___ ___ ___",
+      "answers": ["good old santa claus", "good old st nick"]
+    },
+    {
+      "id": "carol_14",
+      "carol": "Here Comes Santa Claus",
+      "prompt": "Here comes Santa Claus, here comes Santa Claus, right down ___ ___ ___",
+      "answers": ["santa claus lane"]
+    },
+    {
+      "id": "carol_15",
+      "carol": "Frosty the Snowman",
+      "prompt": "Frosty the snowman was a ___ ___ ___",
+      "answers": ["jolly happy soul"]
+    },
+    {
+      "id": "carol_16",
+      "carol": "Rudolph the Red-Nosed Reindeer",
+      "prompt": "Rudolph the red-nosed reindeer had a ___ ___ ___",
+      "answers": ["very shiny nose"]
+    },
+    {
+      "id": "carol_17",
+      "carol": "Silver Bells",
+      "prompt": "City sidewalks, busy sidewalks, dressed in ___ ___",
+      "answers": ["holiday style"]
+    },
+    {
+      "id": "carol_18",
+      "carol": "Winter Wonderland",
+      "prompt": "Sleigh bells ring, are you listening, in the lane, ___ ___ ___",
+      "answers": ["snow is glistening"]
+    },
+    {
+      "id": "carol_19",
+      "carol": "It Came Upon the Midnight Clear",
+      "prompt": "It came upon the midnight clear, that glorious ___ ___ ___",
+      "answers": ["song of old"]
+    },
+    {
+      "id": "carol_20",
+      "carol": "Good King Wenceslas",
+      "prompt": "Good King Wenceslas once looked out on the ___ ___ ___",
+      "answers": ["feast of stephen", "feast of saint stephen"]
+    },
+    {
+      "id": "carol_21",
+      "carol": "I Saw Three Ships",
+      "prompt": "I saw three ships come sailing in on Christmas Day ___ ___ ___",
+      "answers": ["in the morning"]
+    },
+    {
+      "id": "carol_22",
+      "carol": "O Holy Night",
+      "prompt": "O holy night, the stars are ___ ___",
+      "answers": ["brightly shining"]
+    },
+    {
+      "id": "carol_23",
+      "carol": "The Twelve Days of Christmas",
+      "prompt": "On the first day of Christmas my true love sent to me a partridge ___ ___ ___ ___",
+      "answers": ["in a pear tree"]
+    },
+    {
+      "id": "carol_24",
+      "carol": "Jolly Old Saint Nicholas",
+      "prompt": "Jolly old Saint Nicholas, lean your ___ ___ ___",
+      "answers": ["ear this way"]
+    },
+    {
+      "id": "carol_25",
+      "carol": "We Wish You a Merry Christmas",
+      "prompt": "We wish you a merry Christmas and a ___ ___ ___",
+      "answers": ["happy new year"]
+    },
+    {
+      "id": "carol_26",
+      "carol": "Holly Jolly Christmas",
+      "prompt": "Have a holly, jolly Christmas, it's the ___ ___ ___ ___ ___",
+      "answers": ["best time of the year"]
+    },
+    {
+      "id": "carol_27",
+      "carol": "Let It Snow! Let It Snow! Let It Snow!",
+      "prompt": "Oh the weather outside is frightful, but the fire ___ ___ ___",
+      "answers": ["is so delightful"]
+    },
+    {
+      "id": "carol_28",
+      "carol": "White Christmas",
+      "prompt": "I'm dreaming of a white Christmas, just like the ones ___ ___ ___ ___",
+      "answers": ["i used to know"]
+    },
+    {
+      "id": "carol_29",
+      "carol": "Do You Hear What I Hear",
+      "prompt": "Said the night wind to the little lamb, do you ___ ___ ___ ___",
+      "answers": ["see what i see"]
+    },
+    {
+      "id": "carol_30",
+      "carol": "Go Tell It on the Mountain",
+      "prompt": "Go tell it on the mountain, over the ___ ___ ___",
+      "answers": ["hills and everywhere"]
+    }
+  ]
+}

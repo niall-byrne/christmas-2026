@@ -179,6 +179,7 @@ export const playerRemovalPlan = `
       end
       redis.call("SREM", playerNamesKey, player.normalizedName)
       redis.call("SREM", gamePlayersKey, playerId)
+      redis.call("SREM", gameKey .. ":level:1:ready", playerId)
       local voteKey = gameKey .. ":remove-vote:" .. playerId
       redis.call(
         "DEL",

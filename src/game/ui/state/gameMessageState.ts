@@ -2,7 +2,7 @@
 
 import type { GameMessageSentEvent } from "@/schemas/game/redis/gameStateEvent"
 import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
-import type { GameSystemMessage } from "@/game/ui/state/systemMessageGenerator"
+import type { GameSystemMessage } from "@/contracts/game/ui/systemMessage"
 
 export type GameMessage = GameMessageSentEvent["data"] | GameSystemMessage
 

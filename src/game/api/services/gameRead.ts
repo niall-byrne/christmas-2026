@@ -5,10 +5,11 @@ import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import { ApiRouteError } from "@/game/api/error/endpoint"
 import { GameState } from "@/game/api/redis/state"
+import { GameStatePublishService } from "@/game/api/services/gameStatePublish"
 
 export interface GameReadInput {
   gameId: string
-  logger: Pick<ApiEndpointLogger, "info">
+  logger: Pick<ApiEndpointLogger, "info" | "warn">
 }
 
 export class GameReadService implements GameApiService<
@@ -16,12 +17,22 @@ export class GameReadService implements GameApiService<
   GameReadResponse
 > {
   async execute({ gameId, logger }: GameReadInput): Promise<GameReadResponse> {
-    const state = await new GameState(gameId).read()
-    if (!state) {
+    const result = await new GameState(gameId).readWithMetadata()
+    if (!result) {
       throw new ApiRouteError(ApiErrorCode.GAME_NOT_FOUND, 404)
     }
 
+    if (result.roundExpired) {
+      logger.info("Game round expired during snapshot read", {
+        id: { gameId },
+      })
+      await new GameStatePublishService().execute({
+        gameId,
+        logger,
+        snapshot: result.snapshot,
+      })
+    }
     logger.info("Loaded game snapshot", { id: { gameId } })
-    return state
+    return result.snapshot
   }
 }

@@ -102,6 +102,33 @@ describe("GameStatePublishService", () => {
     })
   })
 
+  describe("when a committed snapshot is provided", () => {
+    let readSpy: ReturnType<typeof vi.spyOn>
+    let event: unknown
+
+    beforeEach(async () => {
+      readSpy = vi.spyOn(GameState.prototype, "read")
+      const publishSpy = vi.spyOn(redisBroker, "publish").mockResolvedValue({
+        type: GameEventType.STATE_CHANGED,
+        data: TEST_FIXTURES.snapshot,
+      })
+      await new GameStatePublishService().execute({
+        gameId: TEST_FIXTURES.gameId,
+        logger,
+        snapshot: TEST_FIXTURES.snapshot,
+      })
+      event = publishSpy.mock.calls[0]
+    })
+
+    it("publishes the provided snapshot without a second read", () => {
+      expect(readSpy).not.toHaveBeenCalled()
+      expect(event).toEqual([
+        gameStateChannel(TEST_FIXTURES.gameId),
+        { type: GameEventType.STATE_CHANGED, data: TEST_FIXTURES.snapshot },
+      ])
+    })
+  })
+
   describe("when publication fails after a committed mutation", () => {
     let error: Error
 
@@ -119,6 +146,27 @@ describe("GameStatePublishService", () => {
     })
 
     it("logs the error without turning the committed mutation into a failure", () => {
+      expect(loggerWarn).toHaveBeenCalledWith(
+        "Game state event publication failed after commit",
+        { id: { gameId: TEST_FIXTURES.gameId }, error }
+      )
+    })
+  })
+
+  describe("when publishing a committed expiry snapshot fails", () => {
+    let error: Error
+
+    beforeEach(async () => {
+      error = new Error("Redis publish failed")
+      vi.spyOn(redisBroker, "publish").mockRejectedValue(error)
+      await new GameStatePublishService().execute({
+        gameId: TEST_FIXTURES.gameId,
+        logger,
+        snapshot: TEST_FIXTURES.snapshot,
+      })
+    })
+
+    it("logs the failure without rejecting the snapshot read", () => {
       expect(loggerWarn).toHaveBeenCalledWith(
         "Game state event publication failed after commit",
         { id: { gameId: TEST_FIXTURES.gameId }, error }

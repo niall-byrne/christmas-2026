@@ -201,6 +201,22 @@ export const gameLobbyTransitionScript = `
   end
 
   redis.call("HSET", gameKey, "level", "${LobbyLevel.STARTED}")
+  local levelOneKey = gameKey .. ":level:1"
+  redis.call("DEL", levelOneKey)
+  redis.call("DEL", levelOneKey .. ":ready")
+  redis.call("HSET", levelOneKey,
+    "roundStatus", "level_instructions",
+    "roundStartedAt", "",
+    "roundEndsAt", "",
+    "completedAt", "")
+  for _, playerId in ipairs(claimedIds) do
+    local playerLevelKey = levelOneKey .. ":player:" .. playerId
+    redis.call("DEL", playerLevelKey,
+      playerLevelKey .. ":active",
+      playerLevelKey .. ":queue",
+      playerLevelKey .. ":answered",
+      playerLevelKey .. ":permutation")
+  end
   local revision = redis.call("HINCRBY", gameKey, "revision", 1)
 
   return { "${GAME_SCRIPT_RESULT.SUCCESS}", revision }

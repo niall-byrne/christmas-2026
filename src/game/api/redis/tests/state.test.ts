@@ -37,12 +37,14 @@ function successSnapshot({
   teams = [],
   unassignedPlayers = [],
   registeredPlayerIds,
+  levelOne,
 }: {
   game: RedisHash
   cards?: RedisHash
   teams?: SnapshotTeamFixture[]
   unassignedPlayers?: SnapshotPlayerFixture[]
   registeredPlayerIds?: string[]
+  levelOne?: unknown[]
 }) {
   const allRegisteredPlayerIds = registeredPlayerIds ?? [
     ...teams.flatMap(({ players = [] }) =>
@@ -50,6 +52,21 @@ function successSnapshot({
     ),
     ...unassignedPlayers.map(({ playerId }) => playerId),
   ]
+
+  const automaticLevelOne =
+    Number(game.level ?? 0) >= 1
+      ? [
+          "1",
+          hashEntries({
+            roundStatus: "level_complete",
+            roundStartedAt: "2026-12-12T19:00:00.000Z",
+            roundEndsAt: "2026-12-12T19:02:00.000Z",
+            completedAt: "2026-12-12T19:02:00.000Z",
+          }),
+          allRegisteredPlayerIds.map((playerId) => [playerId, [], [], []]),
+          teams.map(({ teamId }) => [teamId, []]),
+        ]
+      : ["0"]
 
   return [
     GAME_SCRIPT_RESULT.SUCCESS,
@@ -68,6 +85,8 @@ function successSnapshot({
       hashEntries(hash),
     ]),
     allRegisteredPlayerIds,
+    levelOne ?? automaticLevelOne,
+    "0",
   ]
 }
 
@@ -299,6 +318,94 @@ describe("GameState", () => {
       })
     })
 
+    describe("when Level One is active", () => {
+      let state: Awaited<ReturnType<GameState["read"]>>
+
+      beforeEach(async () => {
+        const client = {
+          eval: vi.fn().mockResolvedValue(
+            successSnapshot({
+              game: {
+                level: "1",
+                revision: "8",
+                created_at: TEST_FIXTURES.createdAt,
+                name: "Holiday Game",
+                password_hash: "secret-hash",
+                bonus_card: "Hidden Crown",
+              },
+              teams: [
+                {
+                  teamId: TEST_FIXTURES.teamIds.alpha,
+                  hash: { name: "Alpha", color: "#112233", score: "150" },
+                  players: [
+                    {
+                      playerId: TEST_FIXTURES.playerIds.alice,
+                      hash: { name: "Alice", ready: "1" },
+                    },
+                    {
+                      playerId: TEST_FIXTURES.playerIds.bob,
+                      hash: { name: "Bob", ready: "1" },
+                    },
+                  ],
+                },
+              ],
+              levelOne: [
+                "1",
+                hashEntries({
+                  roundStatus: "level_in_progress",
+                  roundStartedAt: "2026-12-12T19:00:00.000Z",
+                  roundEndsAt: "2026-12-12T19:02:00.000Z",
+                  completedAt: "",
+                  [`passedAny:${TEST_FIXTURES.teamIds.alpha}`]: "false",
+                  [`completionBonus:${TEST_FIXTURES.teamIds.alpha}`]: "false",
+                }),
+                [
+                  [TEST_FIXTURES.playerIds.alice, [], [], ["carol_01"]],
+                  [TEST_FIXTURES.playerIds.bob, [], [], []],
+                ],
+                [[TEST_FIXTURES.teamIds.alpha, []]],
+              ],
+            })
+          ),
+        }
+        vi.spyOn(RedisClient, "getClient").mockReturnValue(
+          client as unknown as ReturnType<typeof RedisClient.getClient>
+        )
+        state = await new GameState(TEST_FIXTURES.gameId).read()
+      })
+
+      it("projects per-player Level One state into the grouped snapshot", () => {
+        expect(state).toMatchObject({
+          levels: {
+            1: {
+              roundStatus: "level_in_progress",
+              players: {
+                [TEST_FIXTURES.playerIds.alice]: {
+                  activeLyric: null,
+                  passedQueue: [],
+                  answeredLyricIds: ["carol_01"],
+                },
+                [TEST_FIXTURES.playerIds.bob]: {
+                  activeLyric: null,
+                  passedQueue: [],
+                  answeredLyricIds: [],
+                },
+              },
+              passedLyricsByTeamId: {
+                [TEST_FIXTURES.teamIds.alpha]: [],
+              },
+              passedAnyByTeamId: {
+                [TEST_FIXTURES.teamIds.alpha]: false,
+              },
+              completionBonusAwardedByTeamId: {
+                [TEST_FIXTURES.teamIds.alpha]: false,
+              },
+            },
+          },
+        })
+      })
+    })
+
     describe("when player registry and team membership disagree", () => {
       it("rejects a registered player missing from team rosters", async () => {
         mockRedisClient(
@@ -406,7 +513,18 @@ describe("GameState", () => {
           teams: [],
           players: [],
           lobby: { readinessByPlayerId: {} },
-          levels: {},
+          levels: {
+            1: {
+              roundStatus: "level_complete",
+              roundStartedAt: "2026-12-12T19:00:00.000Z",
+              roundEndsAt: "2026-12-12T19:02:00.000Z",
+              completedAt: "2026-12-12T19:02:00.000Z",
+              players: {},
+              passedLyricsByTeamId: {},
+              passedAnyByTeamId: {},
+              completionBonusAwardedByTeamId: {},
+            },
+          },
         })
       })
 

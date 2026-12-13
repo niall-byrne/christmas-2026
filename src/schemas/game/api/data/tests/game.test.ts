@@ -467,6 +467,24 @@ describe("game schemas", () => {
           currentLevel: GAME_COMPLETE_LEVEL,
           completion: { bonusCard: "Gold Crown", cards: VALID_CARDS },
         },
+        levels: {
+          1: {
+            roundStatus: "level_complete",
+            roundStartedAt: "2026-12-12T21:00:00.000Z",
+            roundEndsAt: "2026-12-12T21:02:00.000Z",
+            completedAt: "2026-12-12T21:02:00.000Z",
+            players: {
+              [VALID_PLAYER_ID]: {
+                activeLyric: null,
+                passedQueue: [],
+                answeredLyricIds: [],
+              },
+            },
+            passedLyricsByTeamId: { [VALID_TEAM_ID]: [] },
+            passedAnyByTeamId: { [VALID_TEAM_ID]: false },
+            completionBonusAwardedByTeamId: { [VALID_TEAM_ID]: false },
+          },
+        },
       }
 
       expect(GameReadResponseSchema.parse(completed)).toEqual(completed)
@@ -506,6 +524,72 @@ describe("game schemas", () => {
           lobby: { readinessByPlayerId: {} },
         }).success
       ).toBe(false)
+    })
+
+    describe("when Level One state is present", () => {
+      let parsed: unknown
+
+      beforeEach(() => {
+        parsed = GameReadResponseSchema.parse({
+          ...basePayload,
+          game: { ...basePayload.game, currentLevel: 1 },
+          levels: {
+            1: {
+              roundStatus: "level_instructions",
+              roundStartedAt: null,
+              roundEndsAt: null,
+              players: {
+                [VALID_PLAYER_ID]: {
+                  activeLyric: null,
+                  passedQueue: [],
+                  answeredLyricIds: [],
+                },
+              },
+              passedLyricsByTeamId: { [VALID_TEAM_ID]: [] },
+              passedAnyByTeamId: { [VALID_TEAM_ID]: false },
+              completedAt: null,
+              completionBonusAwardedByTeamId: { [VALID_TEAM_ID]: false },
+            },
+          },
+        })
+      })
+
+      it("accepts Level One records matching the shared players and teams", () => {
+        expect(parsed).toMatchObject({
+          levels: {
+            1: {
+              roundStatus: "level_instructions",
+            },
+          },
+        })
+      })
+    })
+
+    describe("when Level One omits a claimed player", () => {
+      let result: ReturnType<typeof GameReadResponseSchema.safeParse>
+
+      beforeEach(() => {
+        result = GameReadResponseSchema.safeParse({
+          ...basePayload,
+          game: { ...basePayload.game, currentLevel: 1 },
+          levels: {
+            1: {
+              roundStatus: "level_instructions",
+              roundStartedAt: null,
+              roundEndsAt: null,
+              players: {},
+              passedLyricsByTeamId: { [VALID_TEAM_ID]: [] },
+              passedAnyByTeamId: { [VALID_TEAM_ID]: false },
+              completedAt: null,
+              completionBonusAwardedByTeamId: { [VALID_TEAM_ID]: false },
+            },
+          },
+        })
+      })
+
+      it("rejects the incomplete Level One player map", () => {
+        expect(result.success).toBe(false)
+      })
     })
 
     it("rejects players referencing unknown teams", () => {

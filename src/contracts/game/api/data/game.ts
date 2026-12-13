@@ -1,6 +1,7 @@
 import type { CardState } from "@/contracts/game/api/data/card"
 import type { TeamState } from "@/contracts/game/api/data/team"
 import type { GamePlayerState } from "@/contracts/game/api/data/player"
+import type { LevelOneSnapshot } from "@/contracts/game/api/data/levelOne"
 
 type LessThan<
   N extends number,
@@ -60,7 +61,7 @@ interface GameReadResponseBase {
   teams: TeamState[]
   players: GamePlayerState[]
   lobby: GameLobbyState
-  levels: Record<string, unknown>
+  levels: { 1?: LevelOneSnapshot } & Record<string, unknown>
 }
 
 interface ActiveGameReadResponse extends GameReadResponseBase {

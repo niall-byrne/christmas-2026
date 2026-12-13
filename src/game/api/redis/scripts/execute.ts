@@ -22,6 +22,15 @@ const SCRIPT_ERROR_STATUSES: Partial<Record<ApiErrorCode, number>> = {
   [ApiErrorCode.REMOVE_VOTE_EXPIRED]: 409,
   [ApiErrorCode.CANNOT_REMOVE_SELF]: 409,
   [ApiErrorCode.UNAUTHORIZED]: 401,
+  [ApiErrorCode.ROUND_INACTIVE]: 409,
+  [ApiErrorCode.ROUND_EXPIRED]: 410,
+  [ApiErrorCode.TEAM_NOT_READY]: 409,
+  [ApiErrorCode.SLOT_OCCUPIED]: 409,
+  [ApiErrorCode.NO_ACTIVE_ITEM]: 409,
+  [ApiErrorCode.ACTION_CONFLICT]: 409,
+  [ApiErrorCode.FORBIDDEN_ACTION]: 403,
+  [ApiErrorCode.INVALID_REQUEST]: 400,
+  [ApiErrorCode.INVALID_GAME_STATE]: 500,
 }
 
 function isScriptValue(value: unknown): value is string | number {

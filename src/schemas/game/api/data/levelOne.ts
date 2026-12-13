@@ -1,0 +1,128 @@
+import { z } from "zod"
+import { ApiErrorCode } from "@/contracts/game/api/data/error"
+
+const LevelOneActiveLyricSchema = z
+  .object({
+    id: z.string().min(1),
+    title: z.string().min(1),
+    prompt: z.string().min(1),
+    drawnAt: z.string().datetime(),
+  })
+  .strict()
+
+const LevelOneRoundStatusSchema = z.enum([
+  "level_instructions",
+  "level_in_progress",
+  "level_complete",
+])
+
+const LevelOnePlayerStateSchema = z
+  .object({
+    activeLyric: LevelOneActiveLyricSchema.nullable(),
+    passedQueue: z.array(z.string()),
+    answeredLyricIds: z.array(z.string()),
+  })
+  .strict()
+
+export const LevelOneSnapshotSchema = z
+  .object({
+    roundStatus: LevelOneRoundStatusSchema,
+    roundStartedAt: z.string().datetime().nullable(),
+    roundEndsAt: z.string().datetime().nullable(),
+    players: z.record(z.string(), LevelOnePlayerStateSchema),
+    passedLyricsByTeamId: z.record(z.string(), z.array(z.string())),
+    passedAnyByTeamId: z.record(z.string(), z.boolean()),
+    completedAt: z.string().datetime().nullable(),
+    completionBonusAwardedByTeamId: z.record(z.string(), z.boolean()),
+  })
+  .strict()
+  .superRefine((snapshot, context) => {
+    for (const [playerId, player] of Object.entries(snapshot.players)) {
+      if (new Set(player.passedQueue).size !== player.passedQueue.length) {
+        context.addIssue({
+          code: "custom",
+          message: "duplicate passed lyric id",
+          path: ["players", playerId, "passedQueue"],
+        })
+      }
+      if (
+        new Set(player.answeredLyricIds).size !== player.answeredLyricIds.length
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "duplicate answered lyric id",
+          path: ["players", playerId, "answeredLyricIds"],
+        })
+      }
+    }
+
+    if (snapshot.roundStatus === "level_instructions") {
+      for (const field of [
+        "roundStartedAt",
+        "roundEndsAt",
+        "completedAt",
+      ] as const) {
+        if (snapshot[field] !== null) {
+          context.addIssue({
+            code: "custom",
+            message: `${field} must be null before the round starts`,
+            path: [field],
+          })
+        }
+      }
+    } else {
+      if (snapshot.roundStartedAt === null || snapshot.roundEndsAt === null) {
+        context.addIssue({
+          code: "custom",
+          message:
+            "started and ended timestamps are required after round start",
+        })
+      } else if (
+        new Date(snapshot.roundEndsAt).getTime() !==
+        new Date(snapshot.roundStartedAt).getTime() + 120_000
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "roundEndsAt must be 120 seconds after roundStartedAt",
+          path: ["roundEndsAt"],
+        })
+      }
+
+      if (
+        snapshot.roundStatus === "level_in_progress" &&
+        snapshot.completedAt !== null
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "completedAt must be null while the round is in progress",
+          path: ["completedAt"],
+        })
+      }
+      if (snapshot.roundStatus === "level_complete") {
+        if (snapshot.completedAt === null) {
+          context.addIssue({
+            code: "custom",
+            message: "completedAt is required for a completed round",
+            path: ["completedAt"],
+          })
+        } else if (
+          snapshot.roundEndsAt &&
+          new Date(snapshot.completedAt).getTime() <
+            new Date(snapshot.roundEndsAt).getTime()
+        ) {
+          context.addIssue({
+            code: "custom",
+            message: "completedAt cannot precede roundEndsAt",
+            path: ["completedAt"],
+          })
+        }
+      }
+    }
+  })
+
+export const LevelOneAnswerBodySchema = z
+  .object({
+    answer: z.string().trim().min(1, ApiErrorCode.INVALID_REQUEST),
+  })
+  .strict()
+  .transform((value) => ({ answer: value.answer }))

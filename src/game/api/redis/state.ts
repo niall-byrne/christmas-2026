@@ -6,6 +6,11 @@ import {
 import type { CardState } from "@/contracts/game/api/data/card"
 import type { TeamState } from "@/contracts/game/api/data/team"
 import type { GamePlayerState } from "@/contracts/game/api/data/player"
+import type {
+  LevelOneActiveLyric,
+  LevelOnePlayerState,
+  LevelOneSnapshot,
+} from "@/contracts/game/api/data/levelOne"
 import {
   InvalidGameStateReason,
   InvalidGameStateError,
@@ -36,6 +41,14 @@ export class GameState {
   }
 
   async read(): Promise<GameReadResponse | null> {
+    const result = await this.readWithMetadata()
+    return result?.snapshot ?? null
+  }
+
+  async readWithMetadata(): Promise<{
+    snapshot: GameReadResponse
+    roundExpired: boolean
+  } | null> {
     const result: unknown = await this.client.eval(
       gameReadSnapshotScript,
       4,
@@ -52,7 +65,11 @@ export class GameState {
     if (result[0] === GAME_SCRIPT_RESULT.NOT_FOUND) {
       return null
     }
-    if (result[0] !== GAME_SCRIPT_RESULT.SUCCESS || result.length !== 6) {
+    if (
+      result[0] !== GAME_SCRIPT_RESULT.SUCCESS ||
+      result.length !== 8 ||
+      (result[7] !== "0" && result[7] !== "1")
+    ) {
       throw new InvalidGameStateError(
         InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
       )
@@ -75,7 +92,7 @@ export class GameState {
       currentLevel: level,
       recipients: cards.map(({ recipient }) => recipient),
     }
-    const snapshot = {
+    const snapshot: Record<string, unknown> = {
       game,
       teams: this.getTeams(teams),
       players: players.players,
@@ -83,20 +100,38 @@ export class GameState {
       levels: {},
     }
 
-    if (level >= GAME_COMPLETE_LEVEL) {
-      return this.validate({
-        ...snapshot,
-        game: {
-          ...game,
-          completion: {
-            bonusCard: rootHash.bonus_card ?? "",
-            cards,
-          },
-        },
-      })
+    const levelOne = this.parseLevelOneSnapshot(
+      result[6],
+      players.players,
+      teams.map(({ teamId }) => teamId)
+    )
+    if (levelOne) snapshot.levels = { 1: levelOne }
+    else if (level === 1) {
+      throw new InvalidGameStateError(
+        InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+      )
     }
 
-    return this.validate(snapshot)
+    if (level >= GAME_COMPLETE_LEVEL) {
+      return {
+        snapshot: this.validate({
+          ...snapshot,
+          game: {
+            ...game,
+            completion: {
+              bonusCard: rootHash.bonus_card ?? "",
+              cards,
+            },
+          },
+        }),
+        roundExpired: result[7] === "1",
+      }
+    }
+
+    return {
+      snapshot: this.validate(snapshot),
+      roundExpired: result[7] === "1",
+    }
   }
 
   protected parseHash(value: unknown): GameHash {
@@ -304,6 +339,158 @@ export class GameState {
       throw new InvalidGameStateError(
         InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
       )
+    }
+  }
+
+  protected parseLevelOneSnapshot(
+    value: unknown,
+    players: GamePlayerState[],
+    teamIds: string[]
+  ): LevelOneSnapshot | null {
+    if (!Array.isArray(value) || (value[0] !== "0" && value[0] !== "1")) {
+      throw new InvalidGameStateError(
+        InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+      )
+    }
+    if (value[0] === "0") {
+      if (value.length !== 1) {
+        throw new InvalidGameStateError(
+          InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+        )
+      }
+      return null
+    }
+    if (
+      value.length !== 4 ||
+      !Array.isArray(value[2]) ||
+      !Array.isArray(value[3])
+    ) {
+      throw new InvalidGameStateError(
+        InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+      )
+    }
+
+    const levelHash = this.parseHash(value[1])
+    const levelPlayers: Record<string, LevelOnePlayerState> = {}
+    for (const row of value[2]) {
+      if (
+        !Array.isArray(row) ||
+        row.length !== 4 ||
+        typeof row[0] !== "string" ||
+        !Array.isArray(row[2]) ||
+        !Array.isArray(row[3]) ||
+        !row[2].every((item) => typeof item === "string") ||
+        !row[3].every((item) => typeof item === "string")
+      ) {
+        throw new InvalidGameStateError(
+          InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+        )
+      }
+      const activeHash = this.parseHash(row[1])
+      let activeLyric: LevelOneActiveLyric | null = null
+      if (Object.keys(activeHash).length > 0) {
+        if (
+          !activeHash.id ||
+          !activeHash.title ||
+          !activeHash.prompt ||
+          !activeHash.drawnAt
+        ) {
+          throw new InvalidGameStateError(
+            InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+          )
+        }
+        activeLyric = {
+          id: activeHash.id,
+          title: activeHash.title,
+          prompt: activeHash.prompt,
+          drawnAt: activeHash.drawnAt,
+        }
+      }
+      levelPlayers[row[0]] = {
+        activeLyric,
+        passedQueue: [...row[2]],
+        answeredLyricIds: [...row[3]].sort((left, right) =>
+          left.localeCompare(right)
+        ),
+      }
+    }
+
+    const passedLyricsByTeamId: Record<string, string[]> = {}
+    for (const row of value[3]) {
+      if (
+        !Array.isArray(row) ||
+        row.length !== 2 ||
+        typeof row[0] !== "string" ||
+        !Array.isArray(row[1]) ||
+        !row[1].every((item) => typeof item === "string")
+      ) {
+        throw new InvalidGameStateError(
+          InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+        )
+      }
+      passedLyricsByTeamId[row[0]] = [...row[1]].sort((left, right) =>
+        left.localeCompare(right)
+      )
+    }
+
+    const expectedPlayerIds = players.map(({ playerId }) => playerId).sort()
+    const actualPlayerIds = Object.keys(levelPlayers).sort()
+    if (expectedPlayerIds.join("\0") !== actualPlayerIds.join("\0")) {
+      throw new InvalidGameStateError(
+        InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+      )
+    }
+    for (const teamId of teamIds) {
+      if (!Object.hasOwn(passedLyricsByTeamId, teamId)) {
+        passedLyricsByTeamId[teamId] = []
+      }
+    }
+    if (Object.keys(passedLyricsByTeamId).length !== teamIds.length) {
+      throw new InvalidGameStateError(
+        InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+      )
+    }
+
+    const roundStatus = levelHash.roundStatus
+    const passedAnyByTeamId: Record<string, boolean> = {}
+    const completionBonusAwardedByTeamId: Record<string, boolean> = {}
+    for (const teamId of teamIds) {
+      const passedAny = levelHash[`passedAny:${teamId}`]
+      const bonusAwarded = levelHash[`completionBonus:${teamId}`]
+      if (roundStatus === "level_instructions") {
+        if (
+          (passedAny !== undefined &&
+            passedAny !== "true" &&
+            passedAny !== "false") ||
+          (bonusAwarded !== undefined &&
+            bonusAwarded !== "true" &&
+            bonusAwarded !== "false")
+        ) {
+          throw new InvalidGameStateError(
+            InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+          )
+        }
+      } else if (
+        (passedAny !== "true" && passedAny !== "false") ||
+        (bonusAwarded !== "true" && bonusAwarded !== "false")
+      ) {
+        throw new InvalidGameStateError(
+          InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+        )
+      }
+      passedAnyByTeamId[teamId] = passedAny === "true"
+      completionBonusAwardedByTeamId[teamId] = bonusAwarded === "true"
+    }
+
+    return {
+      roundStatus: roundStatus as LevelOneSnapshot["roundStatus"],
+      roundStartedAt: levelHash.roundStartedAt || null,
+      roundEndsAt: levelHash.roundEndsAt || null,
+      players: levelPlayers,
+      passedLyricsByTeamId,
+      passedAnyByTeamId,
+      completedAt: levelHash.completedAt || null,
+      completionBonusAwardedByTeamId,
     }
   }
 

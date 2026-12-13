@@ -21,6 +21,8 @@ import {
   GamePlayerStateSchema,
 } from "@/schemas/game/api/data/player"
 import { TeamStateSchema } from "@/schemas/game/api/data/team"
+import { LevelOneSnapshotSchema } from "@/schemas/game/api/data/levelOne"
+import { GameLobbySnapshotSchema } from "@/schemas/game/api/data/lobby"
 
 export const GameNameSchema = z
   .string({ error: ApiErrorCode.INVALID_GAME_NAME })
@@ -162,12 +164,12 @@ const GameMetadataSchema = z.object({
 const SnapshotBaseSchema = z.object({
   teams: z.array(TeamStateSchema),
   players: z.array(GamePlayerStateSchema),
-  lobby: z
+  lobby: GameLobbySnapshotSchema,
+  levels: z
     .object({
-      readinessByPlayerId: z.record(z.string(), z.boolean()),
+      1: LevelOneSnapshotSchema.optional(),
     })
-    .strict(),
-  levels: z.record(z.string(), z.unknown()),
+    .passthrough(),
 })
 
 const ActiveGameSnapshotSchema = SnapshotBaseSchema.extend({
@@ -244,6 +246,52 @@ export const GameReadResponseSchema: z.ZodType<GameReadResponse> = z
           message: "unassigned players must not be ready",
           path: ["lobby", "readinessByPlayerId", player.playerId],
         })
+      }
+    }
+
+    const levelOne = snapshot.levels[1]
+    if (snapshot.game.currentLevel === GAME_LOBBY_LEVEL && levelOne) {
+      context.addIssue({
+        code: "custom",
+        message: "Level One cannot exist in the lobby",
+        path: ["levels", "1"],
+      })
+    } else if (snapshot.game.currentLevel === 1 && !levelOne) {
+      context.addIssue({
+        code: "custom",
+        message: "Level One is required at Level One",
+        path: ["levels", "1"],
+      })
+    }
+    if (levelOne) {
+      const levelOnePlayerIds = Object.keys(levelOne.players)
+      if (
+        levelOnePlayerIds.length !== playerIds.size ||
+        levelOnePlayerIds.some((playerId) => !playerIds.has(playerId))
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "Level One must contain exactly one entry per player",
+          path: ["levels", "1", "players"],
+        })
+      }
+
+      for (const record of [
+        levelOne.passedLyricsByTeamId,
+        levelOne.passedAnyByTeamId,
+        levelOne.completionBonusAwardedByTeamId,
+      ]) {
+        const recordTeamIds = Object.keys(record)
+        if (
+          recordTeamIds.length !== teamIds.size ||
+          recordTeamIds.some((teamId) => !teamIds.has(teamId))
+        ) {
+          context.addIssue({
+            code: "custom",
+            message: "Level One team records must match shared teams",
+            path: ["levels", "1"],
+          })
+        }
       }
     }
   })

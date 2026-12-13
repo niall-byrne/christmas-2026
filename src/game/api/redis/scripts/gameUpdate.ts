@@ -121,16 +121,26 @@ export const gameUpdateScript = `
       redis.call("EXPIRE", KEYS[keyIndex], ttlSeconds)
     end
 
+    local levelOneKey = gameKey .. ":level:1"
+    redis.call("EXPIRE", levelOneKey, ttlSeconds)
+    redis.call("EXPIRE", levelOneKey .. ":ready", ttlSeconds)
+
     for _, team in ipairs(completedTeams) do
       local teamId = team.teamId
       local teamKey = teamKeyPrefix .. teamId
       local teamPlayersKey = teamKey .. teamPlayersSuffix
       redis.call("EXPIRE", teamKey, ttlSeconds)
       redis.call("EXPIRE", teamPlayersKey, ttlSeconds)
+      redis.call("EXPIRE", levelOneKey .. ":team:" .. teamId .. ":passed", ttlSeconds)
     end
 
     for _, playerId in ipairs(completedPlayerIds) do
       redis.call("EXPIRE", gameKey .. ":player:" .. playerId, ttlSeconds)
+      local playerLevelKey = levelOneKey .. ":player:" .. playerId
+      redis.call("EXPIRE", playerLevelKey .. ":active", ttlSeconds)
+      redis.call("EXPIRE", playerLevelKey .. ":queue", ttlSeconds)
+      redis.call("EXPIRE", playerLevelKey .. ":answered", ttlSeconds)
+      redis.call("EXPIRE", playerLevelKey .. ":permutation", ttlSeconds)
     end
   end
 

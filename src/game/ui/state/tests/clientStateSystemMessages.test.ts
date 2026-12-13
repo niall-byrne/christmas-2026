@@ -34,7 +34,21 @@ describe("game client state system messages", () => {
       teams: [],
       players: [],
       lobby: { readinessByPlayerId: {} },
-      levels: {},
+      levels:
+        level === GAME_LOBBY_LEVEL
+          ? {}
+          : {
+              1: {
+                roundStatus: "level_instructions",
+                roundStartedAt: null,
+                roundEndsAt: null,
+                players: {},
+                passedLyricsByTeamId: {},
+                passedAnyByTeamId: {},
+                completedAt: null,
+                completionBonusAwardedByTeamId: {},
+              },
+            },
     }
   }
 
@@ -91,5 +105,135 @@ describe("game client state system messages", () => {
     expect(events).toEqual([
       { type: "message-received", gameId: TEST_FIXTURES.gameId },
     ])
+  })
+  describe("when Level One state changes", () => {
+    const round = {
+      roundStatus: "level_in_progress" as const,
+      roundStartedAt: "2026-12-12T19:00:00.000Z",
+      roundEndsAt: "2026-12-12T19:02:00.000Z",
+      completedAt: null,
+      players: {},
+      passedLyricsByTeamId: {},
+      passedAnyByTeamId: {},
+      completionBonusAwardedByTeamId: {},
+    }
+    const teamId = "b9c8d7e6f5g4h3i2j1k0l9m8"
+
+    it("announces round completion exactly once", () => {
+      gameClientState.applySnapshot({
+        ...snapshot(3, 1),
+        levels: { 1: round },
+      })
+      gameClientState.applySnapshot({
+        ...snapshot(4, 1),
+        levels: {
+          1: {
+            ...round,
+            roundStatus: "level_complete",
+            completedAt: "2026-12-12T19:02:00.000Z",
+          },
+        },
+      })
+
+      expect(gameMessageState.getSnapshot(TEST_FIXTURES.gameId)[0]?.text).toBe(
+        "The Level One round has ended."
+      )
+    })
+
+    it("announces a score award with the committed total", () => {
+      const teams = [{ teamId, name: "Holly", color: "#112233", score: 10 }]
+      gameClientState.applySnapshot({
+        ...snapshot(3, 1),
+        teams: [{ ...teams[0]!, score: 0 }],
+        levels: {
+          1: {
+            ...round,
+            passedLyricsByTeamId: { [teamId]: [] },
+            passedAnyByTeamId: { [teamId]: false },
+            completionBonusAwardedByTeamId: { [teamId]: false },
+          },
+        },
+      })
+      gameClientState.applySnapshot({
+        ...snapshot(4, 1),
+        teams,
+        levels: {
+          1: {
+            ...round,
+            passedLyricsByTeamId: { [teamId]: [] },
+            passedAnyByTeamId: { [teamId]: false },
+            completionBonusAwardedByTeamId: { [teamId]: false },
+          },
+        },
+      })
+
+      expect(gameMessageState.getSnapshot(TEST_FIXTURES.gameId)[0]?.text).toBe(
+        "Team Holly earned 10 Level One points. Its score is now 10."
+      )
+    })
+
+    it("announces both the final answer and completion bonus", () => {
+      const teams = [{ teamId, name: "Holly", color: "#112233", score: 650 }]
+      gameClientState.applySnapshot({
+        ...snapshot(3, 1),
+        teams: [{ ...teams[0]!, score: 0 }],
+        levels: {
+          1: {
+            ...round,
+            passedLyricsByTeamId: { [teamId]: [] },
+            passedAnyByTeamId: { [teamId]: false },
+            completionBonusAwardedByTeamId: { [teamId]: false },
+          },
+        },
+      })
+      gameClientState.applySnapshot({
+        ...snapshot(4, 1),
+        teams,
+        levels: {
+          1: {
+            ...round,
+            passedLyricsByTeamId: { [teamId]: [] },
+            passedAnyByTeamId: { [teamId]: false },
+            completionBonusAwardedByTeamId: { [teamId]: true },
+          },
+        },
+      })
+
+      expect(gameMessageState.getSnapshot(TEST_FIXTURES.gameId)[0]?.text).toBe(
+        "Team Holly earned 150 Level One points. Team Holly received the 500-point Level One completion bonus. Its score is now 650."
+      )
+    })
+
+    it("announces a pass from persisted Level One state", () => {
+      const teams = [{ teamId, name: "Holly", color: "#112233", score: 0 }]
+      gameClientState.applySnapshot({
+        ...snapshot(3, 1),
+        teams,
+        levels: {
+          1: {
+            ...round,
+            passedLyricsByTeamId: { [teamId]: [] },
+            passedAnyByTeamId: { [teamId]: false },
+            completionBonusAwardedByTeamId: { [teamId]: false },
+          },
+        },
+      })
+      gameClientState.applySnapshot({
+        ...snapshot(4, 1),
+        teams,
+        levels: {
+          1: {
+            ...round,
+            passedLyricsByTeamId: { [teamId]: ["carol_01"] },
+            passedAnyByTeamId: { [teamId]: true },
+            completionBonusAwardedByTeamId: { [teamId]: false },
+          },
+        },
+      })
+
+      expect(gameMessageState.getSnapshot(TEST_FIXTURES.gameId)[0]?.text).toBe(
+        "A Level One lyric was passed on Team Holly."
+      )
+    })
   })
 })

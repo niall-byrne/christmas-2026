@@ -1,12 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 import { GameState } from "@/game/api/redis/state"
 import { GameReadService } from "@/game/api/services/gameRead"
+import { GameStatePublishService } from "@/game/api/services/gameStatePublish"
 
 vi.mock("@/game/api/redis/state", () => ({
   GameState: class {
-    async read(): Promise<GameReadResponse | null> {
+    async readWithMetadata(): Promise<{
+      snapshot: GameReadResponse
+      roundExpired: boolean
+    } | null> {
       return null
     }
   },
@@ -31,9 +35,14 @@ describe("GameReadService", () => {
     } satisfies GameReadResponse,
   }
 
-  const logger = { info: vi.fn() }
+  const logger = { info: vi.fn(), warn: vi.fn() }
 
   beforeEach(() => {
+    vi.restoreAllMocks()
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
     vi.restoreAllMocks()
   })
 
@@ -41,9 +50,11 @@ describe("GameReadService", () => {
     let result: GameReadResponse | null
 
     beforeEach(async () => {
-      vi.spyOn(GameState.prototype, "read").mockResolvedValue(
-        TEST_FIXTURES.snapshot
-      )
+      vi.spyOn(GameState.prototype, "readWithMetadata").mockResolvedValue({
+        snapshot: TEST_FIXTURES.snapshot,
+        roundExpired: false,
+      })
+      vi.spyOn(GameStatePublishService.prototype, "execute")
       result = await new GameReadService().execute({
         gameId: TEST_FIXTURES.gameId,
         logger,
@@ -55,6 +66,7 @@ describe("GameReadService", () => {
       expect(logger.info).toHaveBeenCalledWith("Loaded game snapshot", {
         id: { gameId: TEST_FIXTURES.gameId },
       })
+      expect(GameStatePublishService.prototype.execute).not.toHaveBeenCalled()
     })
   })
 
@@ -62,7 +74,7 @@ describe("GameReadService", () => {
     let error: unknown
 
     beforeEach(async () => {
-      vi.spyOn(GameState.prototype, "read").mockResolvedValue(null)
+      vi.spyOn(GameState.prototype, "readWithMetadata").mockResolvedValue(null)
       error = await new GameReadService()
         .execute({ gameId: TEST_FIXTURES.gameId, logger })
         .catch((caught) => caught)
@@ -74,6 +86,43 @@ describe("GameReadService", () => {
         statusCode: 404,
       })
       expect(logger.info).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("when the snapshot read records round expiry", () => {
+    let result: GameReadResponse
+
+    beforeEach(async () => {
+      vi.spyOn(GameState.prototype, "readWithMetadata").mockResolvedValue({
+        snapshot: TEST_FIXTURES.snapshot,
+        roundExpired: true,
+      })
+      vi.spyOn(GameStatePublishService.prototype, "execute").mockResolvedValue()
+      result = await new GameReadService().execute({
+        gameId: TEST_FIXTURES.gameId,
+        logger,
+      })
+    })
+
+    it("publishes the committed snapshot", () => {
+      expect(
+        GameStatePublishService.prototype.execute
+      ).toHaveBeenCalledExactlyOnceWith({
+        gameId: TEST_FIXTURES.gameId,
+        logger,
+        snapshot: TEST_FIXTURES.snapshot,
+      })
+    })
+
+    it("logs the expiry transition", () => {
+      expect(logger.info).toHaveBeenCalledWith(
+        "Game round expired during snapshot read",
+        { id: { gameId: TEST_FIXTURES.gameId } }
+      )
+    })
+
+    it("returns the same snapshot", () => {
+      expect(result).toEqual(TEST_FIXTURES.snapshot)
     })
   })
 })

@@ -89,6 +89,26 @@ describe("useGameState", () => {
     }
   }
 
+  function levelOneSnapshot(
+    revision: number,
+    roundStatus: "level_in_progress" | "level_complete" = "level_in_progress"
+  ): GameReadResponse {
+    const state = snapshot(revision)
+    state.game.currentLevel = 1
+    state.levels[1] = {
+      roundStatus,
+      roundStartedAt: "2026-12-12T11:58:05.000Z",
+      roundEndsAt: "2026-12-12T12:00:05.000Z",
+      players: {},
+      passedLyricsByTeamId: {},
+      passedAnyByTeamId: {},
+      completedAt:
+        roundStatus === "level_complete" ? "2026-12-12T12:00:05.000Z" : null,
+      completionBonusAwardedByTeamId: {},
+    }
+    return state
+  }
+
   beforeEach(() => {
     MockEventSource.instances = []
     vi.stubGlobal(
@@ -142,6 +162,157 @@ describe("useGameState", () => {
       await vi.waitFor(() => {
         expect(getHookState()).toEqual(snapshot(1))
       })
+    })
+  })
+
+  describe("when a round starts on the event stream", () => {
+    let source: MockEventSource
+    let unmount: () => void
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date("2026-12-12T12:00:00.000Z"))
+      const hook = renderHook(() => useGameState(TEST_FIXTURES.gameId))
+      unmount = hook.unmount
+      source = MockEventSource.instances[0]
+      act(() => {
+        source.emitMessage(
+          JSON.stringify({
+            type: GameEventType.STATE_CHANGED,
+            data: levelOneSnapshot(1),
+          })
+        )
+      })
+    })
+
+    it("reads the snapshot at the deadline and applies the completed round", async () => {
+      vi.mocked(fetch).mockResolvedValue(
+        Response.json(levelOneSnapshot(2, "level_complete"))
+      )
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4_999)
+      })
+      expect(fetch).not.toHaveBeenCalled()
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1)
+      })
+      expect(fetch).toHaveBeenCalledWith(
+        `/api/v1/games/${TEST_FIXTURES.gameId}`,
+        { cache: "no-store" }
+      )
+      expect(gameClientState.getSnapshot(TEST_FIXTURES.gameId)).toEqual(
+        levelOneSnapshot(2, "level_complete")
+      )
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20_000)
+      })
+      expect(fetch).toHaveBeenCalledOnce()
+    })
+
+    it("retries after a failed snapshot request until completion", async () => {
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(new Response(null, { status: 503 }))
+        .mockResolvedValueOnce(
+          Response.json(levelOneSnapshot(2, "level_complete"))
+        )
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000)
+      })
+      expect(gameClientState.getSnapshot(TEST_FIXTURES.gameId)).toEqual(
+        levelOneSnapshot(1)
+      )
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_000)
+      })
+      expect(gameClientState.getSnapshot(TEST_FIXTURES.gameId)).toEqual(
+        levelOneSnapshot(2, "level_complete")
+      )
+      expect(fetch).toHaveBeenCalledTimes(2)
+    })
+
+    it("retries when the server still reports the round in progress", async () => {
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(Response.json(levelOneSnapshot(1)))
+        .mockResolvedValueOnce(
+          Response.json(levelOneSnapshot(2, "level_complete"))
+        )
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000)
+      })
+      expect(gameClientState.getSnapshot(TEST_FIXTURES.gameId)).toEqual(
+        levelOneSnapshot(1)
+      )
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_000)
+      })
+      expect(gameClientState.getSnapshot(TEST_FIXTURES.gameId)).toEqual(
+        levelOneSnapshot(2, "level_complete")
+      )
+    })
+
+    it("stops polling when a completion event arrives", async () => {
+      act(() => {
+        source.emitMessage(
+          JSON.stringify({
+            type: GameEventType.STATE_CHANGED,
+            data: levelOneSnapshot(2, "level_complete"),
+          })
+        )
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000)
+      })
+      expect(fetch).not.toHaveBeenCalled()
+    })
+
+    it("stops polling when the subscription is removed", async () => {
+      unmount()
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000)
+      })
+      expect(fetch).not.toHaveBeenCalled()
+    })
+
+    it.each([{ status: 401 }, { status: 404 }])(
+      "stops polling after a $status snapshot response",
+      async ({ status }) => {
+        vi.mocked(fetch).mockResolvedValue(new Response(null, { status }))
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(20_000)
+        })
+        expect(fetch).toHaveBeenCalledOnce()
+        expect(source.closed).toBe(true)
+      }
+    )
+  })
+
+  describe("when the initial snapshot contains an active round", () => {
+    beforeEach(async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date("2026-12-12T12:00:00.000Z"))
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(Response.json(levelOneSnapshot(1)))
+        .mockResolvedValueOnce(
+          Response.json(levelOneSnapshot(2, "level_complete"))
+        )
+      renderHook(() => useGameState(TEST_FIXTURES.gameId))
+      act(() => MockEventSource.instances[0].emitOpen())
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+    })
+
+    it("schedules the deadline read from the fetched snapshot", async () => {
+      expect(gameClientState.getSnapshot(TEST_FIXTURES.gameId)).toEqual(
+        levelOneSnapshot(1)
+      )
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000)
+      })
+      expect(fetch).toHaveBeenCalledTimes(2)
+      expect(gameClientState.getSnapshot(TEST_FIXTURES.gameId)).toEqual(
+        levelOneSnapshot(2, "level_complete")
+      )
     })
   })
 

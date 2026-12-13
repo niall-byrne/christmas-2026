@@ -1,10 +1,46 @@
 import "server-only"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
+import { levelOneClock } from "@/game/api/redis/scripts/levelOneClock"
+import { levelOneValidation } from "@/game/api/redis/scripts/levelOneValidation"
 
 export const gameReadSnapshotScript = `
+  ${levelOneClock}
+  ${levelOneValidation}
+  if redis.call("TYPE", KEYS[1]).ok ~= "hash" then return { "INVALID_GAME_STATE" } end
   local gameHash = redis.call("HGETALL", KEYS[1])
   if #gameHash == 0 then
     return { "${GAME_SCRIPT_RESULT.NOT_FOUND}" }
+  end
+
+  local expired = "0"
+  local level = redis.call("HGET", KEYS[1], "level")
+  local levelOnePhase
+  local levelOneDeadlineMs
+  local levelNumber = tonumber(level or "0")
+  if levelNumber and levelNumber >= 1 then
+    local levelOneKey = KEYS[1] .. ":level:1"
+    local levelOneType = redis.call("TYPE", levelOneKey).ok
+    if levelOneType == "none" and level == "1" then
+      return { "INVALID_GAME_STATE" }
+    end
+    if levelOneType == "hash" then
+      local phaseStartedMs
+      levelOnePhase, phaseStartedMs, levelOneDeadlineMs = levelOnePhaseState(levelOneKey)
+      if not levelOnePhase then return { "INVALID_GAME_STATE" } end
+    elseif levelOneType ~= "none" then
+      return { "INVALID_GAME_STATE" }
+    end
+    if level == "1" and levelOnePhase == "level_in_progress" then
+      local nowMs = levelOneNow()
+      if nowMs >= levelOneDeadlineMs then
+        redis.call("HSET", levelOneKey,
+          "roundStatus", "level_complete",
+          "completedAt", levelOneIso(nowMs))
+        redis.call("HINCRBY", KEYS[1], "revision", 1)
+        gameHash = redis.call("HGETALL", KEYS[1])
+        expired = "1"
+      end
+    end
   end
 
   local cardsHash = redis.call("HGETALL", KEYS[2])
@@ -37,12 +73,40 @@ export const gameReadSnapshotScript = `
     end
   end
 
+  local levelOne = { "0" }
+  if tonumber(level or "0") >= 1 then
+    local levelOneKey = KEYS[1] .. ":level:1"
+    if redis.call("TYPE", levelOneKey).ok == "hash" then
+      local levelHash = redis.call("HGETALL", levelOneKey)
+    local levelPlayers = {}
+    for _, playerId in ipairs(gamePlayerIds) do
+      local playerLevelKey = levelOneKey .. ":player:" .. playerId
+      table.insert(levelPlayers, {
+        playerId,
+        redis.call("HGETALL", playerLevelKey .. ":active"),
+        redis.call("LRANGE", playerLevelKey .. ":queue", 0, -1),
+        redis.call("SMEMBERS", playerLevelKey .. ":answered")
+      })
+    end
+    local levelTeams = {}
+    for _, teamId in ipairs(teamIds) do
+      table.insert(levelTeams, {
+        teamId,
+        redis.call("SMEMBERS", levelOneKey .. ":team:" .. teamId .. ":passed")
+      })
+    end
+      levelOne = { "1", levelHash, levelPlayers, levelTeams }
+    end
+  end
+
   return {
     "${GAME_SCRIPT_RESULT.SUCCESS}",
     gameHash,
     cardsHash,
     teams,
     unassigned,
-    gamePlayerIds
+    gamePlayerIds,
+    levelOne,
+    expired
   }
 `

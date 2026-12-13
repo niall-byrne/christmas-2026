@@ -10,6 +10,7 @@ import { FallbackPolling } from "@/game/ui/client/subscription/fallbackPolling"
 import { GameSnapshot } from "@/game/ui/client/subscription/gameSnapshot"
 import { GameStateEvents } from "@/game/ui/client/subscription/gameStateEvents"
 import { gameMessageState } from "@/game/ui/state/gameMessageState"
+import { DeadlinePolling } from "@/game/ui/client/subscription/deadlinePolling"
 
 class GameStateSubscription {
   protected active = true
@@ -17,6 +18,8 @@ class GameStateSubscription {
   protected readonly fallbackPolling: FallbackPolling
   protected readonly gameSnapshot: GameSnapshot
   protected readonly gameStateEvents: GameStateEvents
+  protected readonly deadlinePolling: DeadlinePolling
+  protected unsubscribeState: (() => void) | undefined
   protected streamLivenessTimer: ReturnType<typeof setTimeout> | undefined
 
   constructor(protected readonly gameId: string) {
@@ -36,6 +39,10 @@ class GameStateSubscription {
         this.handleTerminalSnapshotResponse()
       },
     })
+    this.deadlinePolling = new DeadlinePolling({
+      gameId,
+      fetchSnapshot: () => this.gameSnapshot.fetch(),
+    })
     this.gameStateEvents = new GameStateEvents(
       gameId,
       (snapshot) => gameClientState.applySnapshot(snapshot),
@@ -45,6 +52,10 @@ class GameStateSubscription {
   }
 
   subscribe(): () => void {
+    this.unsubscribeState = gameClientState.subscribe(this.gameId, () => {
+      this.deadlinePolling.update(gameClientState.getSnapshot(this.gameId))
+    })
+    this.deadlinePolling.update(gameClientState.getSnapshot(this.gameId))
     this.eventSource.onopen = () => this.handleEventSourceOpen()
     this.eventSource.onmessage = (event) => {
       this.resetStreamLivenessTimer()
@@ -104,6 +115,10 @@ class GameStateSubscription {
   }
 
   protected handleTerminalSnapshotResponse() {
+    this.active = false
+    this.deadlinePolling.stop()
+    this.unsubscribeState?.()
+    this.unsubscribeState = undefined
     this.fallbackPolling.stop()
     this.stopStreamLivenessTimer()
     this.eventSource.close()
@@ -112,6 +127,9 @@ class GameStateSubscription {
 
   protected cleanup() {
     this.active = false
+    this.deadlinePolling.stop()
+    this.unsubscribeState?.()
+    this.unsubscribeState = undefined
     this.fallbackPolling.stop()
     this.stopStreamLivenessTimer()
     this.eventSource.removeEventListener(

@@ -1,25 +1,8 @@
 const TEAM_PLAYERS_SUFFIX = ":players"
 
 export const redisKeys = {
-  game: (gameId: string) => `game:${gameId}`,
   cards: (gameId: string) => `game:${gameId}:cards`,
-  teams: (gameId: string) => `game:${gameId}:teams`,
-  teamNames: (gameId: string) => `game:${gameId}:team_names`,
-  teamColors: (gameId: string) => `game:${gameId}:team_colors`,
-  players: (gameId: string) => `game:${gameId}:players`,
-  playerNames: (gameId: string) => `game:${gameId}:player_names`,
-  player: (gameId: string, playerId: string) =>
-    `game:${gameId}:player:${playerId}`,
-  gamePlayer: (gameId: string, playerId: string) =>
-    `game:${gameId}:player:${playerId}`,
-  removePlayerVote: (gameId: string, playerId: string) =>
-    `game:${gameId}:remove-vote:${playerId}`,
-  removePlayerVoteApprovals: (gameId: string, playerId: string) =>
-    `game:${gameId}:remove-vote:${playerId}:approvals`,
-  messageRateLimit: (gameId: string, playerId: string) =>
-    `game:${gameId}:msg-rl:${playerId}`,
-  teamPrefix: (gameId: string) => `${redisKeys.game(gameId)}:team:`,
-  teamPlayersSuffix: TEAM_PLAYERS_SUFFIX,
+  game: (gameId: string) => `game:${gameId}`,
   gameExpirationKeys: (gameId: string) => [
     redisKeys.game(gameId),
     redisKeys.cards(gameId),
@@ -28,9 +11,42 @@ export const redisKeys = {
     redisKeys.teamColors(gameId),
     redisKeys.players(gameId),
     redisKeys.playerNames(gameId),
+    redisKeys.levelOne(gameId),
+    redisKeys.levelOneReady(gameId),
   ],
+  gamePlayer: (gameId: string, playerId: string) =>
+    `game:${gameId}:player:${playerId}`,
+  levelOne: (gameId: string) => `${redisKeys.game(gameId)}:level:1`,
+  levelOnePlayer: (gameId: string, playerId: string) =>
+    `${redisKeys.levelOne(gameId)}:player:${playerId}`,
+  levelOnePlayerActive: (gameId: string, playerId: string) =>
+    `${redisKeys.levelOnePlayer(gameId, playerId)}:active`,
+  levelOnePlayerAnswered: (gameId: string, playerId: string) =>
+    `${redisKeys.levelOnePlayer(gameId, playerId)}:answered`,
+  levelOnePlayerPermutation: (gameId: string, playerId: string) =>
+    `${redisKeys.levelOnePlayer(gameId, playerId)}:permutation`,
+  levelOnePlayerQueue: (gameId: string, playerId: string) =>
+    `${redisKeys.levelOnePlayer(gameId, playerId)}:queue`,
+  levelOneReady: (gameId: string) => `${redisKeys.levelOne(gameId)}:ready`,
+  levelOneTeamPassed: (gameId: string, teamId: string) =>
+    `${redisKeys.levelOne(gameId)}:team:${teamId}:passed`,
+  messageRateLimit: (gameId: string, playerId: string) =>
+    `game:${gameId}:msg-rl:${playerId}`,
+  player: (gameId: string, playerId: string) =>
+    `game:${gameId}:player:${playerId}`,
+  playerNames: (gameId: string) => `game:${gameId}:player_names`,
+  players: (gameId: string) => `game:${gameId}:players`,
+  removePlayerVote: (gameId: string, playerId: string) =>
+    `game:${gameId}:remove-vote:${playerId}`,
+  removePlayerVoteApprovals: (gameId: string, playerId: string) =>
+    `game:${gameId}:remove-vote:${playerId}:approvals`,
   team: (gameId: string, teamId: string) =>
     `${redisKeys.teamPrefix(gameId)}${teamId}`,
+  teamColors: (gameId: string) => `game:${gameId}:team_colors`,
+  teamNames: (gameId: string) => `game:${gameId}:team_names`,
   teamPlayers: (gameId: string, teamId: string) =>
     `${redisKeys.team(gameId, teamId)}${redisKeys.teamPlayersSuffix}`,
+  teamPlayersSuffix: TEAM_PLAYERS_SUFFIX,
+  teamPrefix: (gameId: string) => `${redisKeys.game(gameId)}:team:`,
+  teams: (gameId: string) => `game:${gameId}:teams`,
 } as const

@@ -25,7 +25,34 @@ describe("redisKeys", () => {
       redisKeys.teamColors(gameId),
       redisKeys.players(gameId),
       redisKeys.playerNames(gameId),
+      redisKeys.levelOne(gameId),
+      redisKeys.levelOneReady(gameId),
     ])
+  })
+
+  it("builds Level One state keys accurately", () => {
+    const levelKey = `game:${gameId}:level:1`
+
+    expect(redisKeys.levelOne(gameId)).toBe(levelKey)
+    expect(redisKeys.levelOneReady(gameId)).toBe(`${levelKey}:ready`)
+    expect(redisKeys.levelOnePlayer(gameId, playerId)).toBe(
+      `${levelKey}:player:${playerId}`
+    )
+    expect(redisKeys.levelOnePlayerActive(gameId, playerId)).toBe(
+      `${levelKey}:player:${playerId}:active`
+    )
+    expect(redisKeys.levelOnePlayerQueue(gameId, playerId)).toBe(
+      `${levelKey}:player:${playerId}:queue`
+    )
+    expect(redisKeys.levelOnePlayerAnswered(gameId, playerId)).toBe(
+      `${levelKey}:player:${playerId}:answered`
+    )
+    expect(redisKeys.levelOnePlayerPermutation(gameId, playerId)).toBe(
+      `${levelKey}:player:${playerId}:permutation`
+    )
+    expect(redisKeys.levelOneTeamPassed(gameId, teamId)).toBe(
+      `${levelKey}:team:${teamId}:passed`
+    )
   })
 
   it("builds team and game-level player keys accurately", () => {
