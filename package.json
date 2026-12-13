@@ -10,6 +10,7 @@
     "game:create": "tsx src/cli/commands/game-create/index.ts",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
+    "lint:staged": "lint-staged",
     "lint": "eslint",
     "start": "next start",
     "knip": "knip",
@@ -53,6 +54,7 @@
     "husky": "^9.1.7",
     "jsdom": "^29.1.1",
     "knip": "^6.55.0",
+    "lint-staged": "^16.4.0",
     "prettier": "^3.10.0",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "shadcn": "^4.23.0",
@@ -61,6 +63,15 @@
     "typescript": "^5",
     "vite": "^8.4.2",
     "vitest": "^5.1.0"
+  },
+  "lint-staged": {
+    "*.{js,jsx,mjs,cjs,ts,tsx,mts}": [
+      "prettier --write",
+      "eslint --fix"
+    ],
+    "*.{css,json,md,yml,yaml}": [
+      "prettier --write"
+    ]
   },
   "overrides": {
     "@ts-morph/common": {
