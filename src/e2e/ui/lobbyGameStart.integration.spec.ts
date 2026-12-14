@@ -155,9 +155,10 @@ test.describe("Lobby game start UI", () => {
     await ui.readinessButton.click()
     await expect(ui.countdownLabel).toBeVisible()
     await expect(ui.countdownValue).toContainText("15")
-    const countdownBounds = await ui.countdownLabel.boundingBox()
-    expect(countdownBounds).not.toBeNull()
-    expect(countdownBounds!.y).toBeLessThan(200)
+    const countdownDialog = ui.countdownLabel.locator(
+      "xpath=ancestor::*[@role='dialog']"
+    )
+    await expect(countdownDialog).toBeVisible()
 
     await page.clock.fastForward(16_000)
 

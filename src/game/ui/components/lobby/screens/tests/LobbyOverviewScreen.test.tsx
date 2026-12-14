@@ -63,11 +63,9 @@ describe("LobbyOverviewScreen", () => {
     snapshot?: GameReadResponse
     identity?: { playerId: string; name: string; teamId: string | null } | null
     availableNames?: string[]
-    countdown?: number | null
     mutationError?: string | null
   }) {
     const onCreateTeam = vi.fn()
-    const onLeaveGame = vi.fn()
     const onSelectTeam = vi.fn()
     const onSelectPlayer = vi.fn()
     const onJoinTeam = vi.fn()
@@ -89,19 +87,17 @@ describe("LobbyOverviewScreen", () => {
         canClaimName={true}
         mutationError={options?.mutationError ?? null}
         inFlight={false}
-        countdown={options?.countdown ?? null}
-        countdownAnnouncement="Game starts in 15 seconds."
+        countdown={null}
+        countdownAnnouncement=""
         onCreateTeam={onCreateTeam}
         onSelectTeam={onSelectTeam}
         onSelectPlayer={onSelectPlayer}
         onJoinTeam={onJoinTeam}
         onClaim={onClaim}
-        onLeaveGame={onLeaveGame}
       />
     )
     return {
       onCreateTeam,
-      onLeaveGame,
       onSelectTeam,
       onSelectPlayer,
       onJoinTeam,
@@ -131,19 +127,6 @@ describe("LobbyOverviewScreen", () => {
 
     it("calls the create-team action", () => {
       expect(actions.onCreateTeam).toHaveBeenCalledOnce()
-    })
-  })
-
-  describe("when leave-game is requested", () => {
-    let actions: ReturnType<typeof renderOverview>
-
-    beforeEach(() => {
-      actions = renderOverview()
-      fireEvent.click(screen.getByRole("button", { name: "Leave game" }))
-    })
-
-    it("calls the leave-game action", () => {
-      expect(actions.onLeaveGame).toHaveBeenCalledOnce()
     })
   })
 
@@ -177,22 +160,6 @@ describe("LobbyOverviewScreen", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Claim name: Sam" }))
     expect(actions.onClaim).toHaveBeenCalledWith("Sam")
-  })
-
-  describe("when the countdown is active", () => {
-    beforeEach(() => {
-      renderOverview({ countdown: 15 })
-    })
-
-    it("renders the countdown value", () => {
-      expect(screen.getByText("15")).toBeTruthy()
-    })
-
-    it("announces the countdown", () => {
-      expect(screen.getByRole("status").textContent).toBe(
-        "Game starts in 15 seconds."
-      )
-    })
   })
 
   describe("when a local identity is present", () => {

@@ -63,6 +63,27 @@ describe("LobbyTeamCard", () => {
     })
   })
 
+  describe("when the local player is already on a team", () => {
+    beforeEach(() => {
+      render(
+        <LobbyTeamCard
+          team={TEST_FIXTURES.team}
+          players={[TEST_FIXTURES.localPlayer]}
+          localPlayerId={TEST_FIXTURES.localPlayer.playerId}
+          localTeamId="team-1"
+          joinDisabled={false}
+          onOpen={vi.fn()}
+          onPlayer={vi.fn()}
+          onJoin={vi.fn()}
+        />
+      )
+    })
+
+    it("hides the join-team button", () => {
+      expect(screen.queryByRole("button", { name: /Join team/ })).toBeNull()
+    })
+  })
+
   describe("when a player is selected", () => {
     let onPlayer: (id: string) => void
 

@@ -67,6 +67,7 @@ describe("LobbyReadyScreen", () => {
           teamName="North"
           teamColor="#991b1b"
           onReadiness={vi.fn()}
+          onOpenLeaveGame={vi.fn()}
           onCloseWaiting={vi.fn()}
           onClearReadiness={vi.fn()}
           onCloseCreateTeam={vi.fn()}

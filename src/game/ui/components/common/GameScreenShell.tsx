@@ -12,6 +12,10 @@ export function GameScreenShell({
   onReadiness,
   readinessDisabled = false,
   readinessLabel = { ready: "READY!", waiting: "WAITING…" },
+  identityLabel,
+  hideTitle = false,
+  leaveLabel,
+  onLeave,
   children,
 }: {
   title: string
@@ -20,30 +24,96 @@ export function GameScreenShell({
   readinessLabel?: { ready: string; waiting: string }
   onReadiness?: () => void
   readinessDisabled?: boolean
+  identityLabel?: string
+  hideTitle?: boolean
+  leaveLabel?: string
+  onLeave?: () => void
   children: ReactNode
 }) {
   return (
     <main className="min-h-dvh bg-background text-foreground">
       <header className="sticky top-0 z-40 border-b-2 bg-background/95 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            {readiness && (
-              <Button
-                className="min-h-12 px-5 text-base font-black"
-                onClick={onReadiness}
-                disabled={readinessDisabled}
-              >
-                {readiness === "ready"
-                  ? readinessLabel.ready
-                  : readinessLabel.waiting}
-              </Button>
-            )}
-            <h1 className="text-lg font-bold sm:text-2xl">{title}</h1>
-          </div>
-          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-3">
-            {headerStatus}
-            <AccessibilityToggle />
-          </div>
+          {hideTitle ? (
+            <>
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:gap-3">
+                {readiness && (
+                  <Button
+                    variant={readiness === "ready" ? "outline" : "default"}
+                    className={`min-h-12 px-5 text-base font-black ${
+                      readiness === "ready"
+                        ? "border-green-800 bg-green-100 text-green-950 hover:bg-green-200 dark:border-green-200 dark:bg-green-950 dark:text-green-100 dark:hover:bg-green-900"
+                        : ""
+                    }`}
+                    onClick={onReadiness}
+                    disabled={readinessDisabled}
+                  >
+                    {readiness === "ready"
+                      ? readinessLabel.ready
+                      : readinessLabel.waiting}
+                  </Button>
+                )}
+                <AccessibilityToggle />
+                {identityLabel && (
+                  <span className="min-w-0 truncate rounded-lg border px-3 py-2 text-sm font-bold">
+                    Playing as: {identityLabel}
+                  </span>
+                )}
+              </div>
+              <div className="ml-auto flex items-center gap-3">
+                {headerStatus}
+                {leaveLabel && onLeave && (
+                  <Button
+                    variant="outline"
+                    className="min-h-12 border-red-800 bg-red-100 text-red-950 hover:bg-red-200 dark:border-red-200 dark:bg-red-950 dark:text-red-100 dark:hover:bg-red-900"
+                    onClick={onLeave}
+                  >
+                    {leaveLabel}
+                  </Button>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <h1 className="text-lg font-bold sm:text-2xl">{title}</h1>
+                {identityLabel && (
+                  <span className="min-w-0 truncate rounded-lg border px-3 py-2 text-sm font-bold">
+                    Playing as: {identityLabel}
+                  </span>
+                )}
+              </div>
+              <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 sm:gap-3">
+                {readiness && (
+                  <Button
+                    variant={readiness === "ready" ? "outline" : "default"}
+                    className={`min-h-12 px-5 text-base font-black ${
+                      readiness === "ready"
+                        ? "border-green-800 bg-green-100 text-green-950 hover:bg-green-200 dark:border-green-200 dark:bg-green-950 dark:text-green-100 dark:hover:bg-green-900"
+                        : ""
+                    }`}
+                    onClick={onReadiness}
+                    disabled={readinessDisabled}
+                  >
+                    {readiness === "ready"
+                      ? readinessLabel.ready
+                      : readinessLabel.waiting}
+                  </Button>
+                )}
+                {headerStatus}
+                <AccessibilityToggle />
+                {leaveLabel && onLeave && (
+                  <Button
+                    variant="outline"
+                    className="min-h-12 border-red-800 bg-red-100 text-red-950 hover:bg-red-200 dark:border-red-200 dark:bg-red-950 dark:text-red-100 dark:hover:bg-red-900"
+                    onClick={onLeave}
+                  >
+                    {leaveLabel}
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </header>
       <div className="mx-auto max-w-5xl p-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:p-6">

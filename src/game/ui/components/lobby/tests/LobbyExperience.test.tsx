@@ -110,21 +110,22 @@ vi.mock("@/game/ui/components/lobby/screens/LobbyReadyScreen", () => ({
   LobbyReadyScreen: ({
     overview,
     onReadiness,
+    onOpenLeaveGame,
     onConfirmLeaveGame,
   }: {
     overview: {
       onCreateTeam: () => void
-      onLeaveGame: () => void
       onJoinTeam: (id: string) => void
       onClaim: (name: string) => void
     }
     onReadiness: () => void
+    onOpenLeaveGame: () => void
     onConfirmLeaveGame: () => void
   }) => (
     <div data-testid="ready">
       <button onClick={onReadiness}>Readiness</button>
       <button onClick={overview.onCreateTeam}>Create team overview</button>
-      <button onClick={overview.onLeaveGame}>Leave game overview</button>
+      <button onClick={onOpenLeaveGame}>Leave game overview</button>
       <button onClick={() => overview.onJoinTeam("team-1")}>
         Join team overview
       </button>

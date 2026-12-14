@@ -25,7 +25,6 @@ export type LobbyOverviewScreenProps = {
   onSelectPlayer: (playerId: string) => void
   onJoinTeam: (teamId: string) => void
   onClaim: (name: string) => void
-  onLeaveGame: () => void
 }
 
 export function LobbyOverviewScreen({
@@ -36,14 +35,11 @@ export function LobbyOverviewScreen({
   canClaimName,
   mutationError,
   inFlight,
-  countdown,
-  countdownAnnouncement,
   onCreateTeam,
   onSelectTeam,
   onSelectPlayer,
   onJoinTeam,
   onClaim,
-  onLeaveGame,
 }: LobbyOverviewScreenProps) {
   const displayPlayers = getLobbyDisplayPlayers(snapshot)
   return (
@@ -79,6 +75,7 @@ export function LobbyOverviewScreen({
                   )}
                   localPlayerId={identity?.playerId}
                   joinDisabled={inFlight}
+                  localTeamId={identity?.teamId}
                   onOpen={() => onSelectTeam(team.teamId)}
                   onPlayer={onSelectPlayer}
                   onJoin={() => onJoinTeam(team.teamId)}
@@ -110,55 +107,17 @@ export function LobbyOverviewScreen({
             </div>
           </section>
         </div>
-        <aside className="rounded-xl border-2 p-4">
-          {identity ? (
-            <>
-              <p className="text-sm font-semibold">{lobbyCopy.identityLabel}</p>
-              <button
-                className="mt-1 min-h-12 w-full rounded-lg border px-3 text-left text-lg font-bold"
-                onClick={() => onSelectPlayer(identity.playerId)}
-              >
-                {identity.name}{" "}
-                <span className="block text-sm">
-                  ({lobbyCopy.localIdentity})
-                </span>
-              </button>
-              <Button
-                variant="outline"
-                className="mt-3 min-h-12 w-full"
-                onClick={onLeaveGame}
-              >
-                {lobbyCopy.leaveGame}
-              </Button>
-            </>
-          ) : null}
-          {availableNames.length > 0 && canClaimName && !identity && (
+        {!identity && availableNames.length > 0 && canClaimName && (
+          <aside className="rounded-xl border-2 p-4">
             <LobbyClaimOptions
               names={availableNames}
               onClaim={onClaim}
               error={mutationError}
               inFlight={inFlight}
             />
-          )}
-        </aside>
+          </aside>
+        )}
       </div>
-      {countdown !== null && countdown > 0 && (
-        <div className="fixed inset-x-4 top-20 z-[60] mx-auto max-w-lg rounded-2xl border-4 border-amber-950 bg-amber-100 p-5 text-center text-amber-950 shadow-2xl sm:top-24 sm:p-7">
-          <p className="text-xl font-black sm:text-2xl">
-            {lobbyCopy.countdownPrefix}
-          </p>
-          <p
-            className="mt-1 text-5xl font-black tabular-nums sm:text-6xl"
-            aria-hidden="true"
-          >
-            {countdown}
-          </p>
-          <p className="text-lg font-bold">{lobbyCopy.countdownSecondsLabel}</p>
-          <p className="sr-only" role="status" aria-live="polite">
-            {countdownAnnouncement}
-          </p>
-        </div>
-      )}
       {identity && <GameMessagingPanel gameId={gameId} hasPlayerIdentity />}
     </>
   )

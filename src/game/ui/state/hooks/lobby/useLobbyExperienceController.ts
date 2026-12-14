@@ -1,6 +1,6 @@
 "use client"
 
-import type { FormEvent } from "react"
+import { useState, type FormEvent } from "react"
 import { useLobbyController } from "@/game/ui/state/hooks/lobby/useLobbyController"
 import { useLobbyStateAction } from "@/game/ui/state/hooks/lobby/useLobbyStateAction"
 import { useLobbyStateGame } from "@/game/ui/state/hooks/lobby/useLobbyStateGame"
@@ -18,6 +18,9 @@ export function useLobbyExperienceController(
   const teamState = useLobbyStateTeam(controller.snapshot)
   const playerState = useLobbyStatePlayer(controller.snapshot)
   const action = useLobbyStateAction()
+  const [readinessOverride, setReadinessOverride] = useState<boolean | null>(
+    null
+  )
   const identity = controller.identity
   const snapshot = controller.snapshot
   const removalVote = useLobbyStateRemovalVote({
@@ -77,14 +80,18 @@ export function useLobbyExperienceController(
   }
 
   function handleReadiness() {
-    if (localPlayer?.ready) {
+    const ready = readinessOverride ?? localPlayer?.ready ?? false
+    if (ready) {
       gameState.setWaitingOpen(true)
-    } else {
-      void action.run(async () => {
-        const result = await controller.setReady(true)
-        if (result !== null) gameState.setWaitingOpen(true)
-      })
+      return
     }
+
+    setReadinessOverride(true)
+    gameState.setWaitingOpen(true)
+    void action.run(async () => {
+      const result = await controller.setReady(true)
+      if (result === null) setReadinessOverride(false)
+    })
   }
 
   function submitCreateTeam(event: FormEvent) {
@@ -117,10 +124,11 @@ export function useLobbyExperienceController(
   }
 
   async function clearReadiness() {
+    setReadinessOverride(false)
+    gameState.setWaitingOpen(false)
     await action.run(async () => {
       const result = await controller.setReady(false)
-      if (result === null) return
-      gameState.setWaitingOpen(false)
+      if (result === null) setReadinessOverride(true)
     })
   }
 
@@ -138,6 +146,7 @@ export function useLobbyExperienceController(
     selectedPlayer,
     localTeam,
     localPlayer,
+    readinessOverride,
     approveSelectedRemoval,
     retractSelectedRemoval,
     submitPassword,

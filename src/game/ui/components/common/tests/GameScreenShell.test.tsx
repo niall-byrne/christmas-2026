@@ -51,6 +51,12 @@ describe("GameScreenShell", () => {
     it("calls the readiness callback", () => {
       expect(onReadiness).toHaveBeenCalledOnce()
     })
+
+    it("styles the ready action as green", () => {
+      expect(
+        screen.getByRole("button", { name: "READY!" }).className
+      ).toContain("bg-green-100")
+    })
   })
 
   describe("with header status on a narrow large-text layout", () => {

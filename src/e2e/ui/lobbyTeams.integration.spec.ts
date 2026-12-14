@@ -40,12 +40,12 @@ test.describe("Lobby team UI", () => {
     await ui.readinessButton.click()
     expect((await readinessResponse).status()).toBe(200)
 
-    const waitingDialog = ui.dialog("Waiting for others...")
+    const waitingDialog = ui.dialog("Waiting for other players...")
     await expect(waitingDialog).toBeVisible()
     await expect(ui.teamCard("North")).toContainText("Ready")
 
     await ui
-      .dialogAction("Waiting for others...", "WAIT ... I'm not ready yet!")
+      .dialogAction("Waiting for other players...", "I'm not ready yet.")
       .click()
 
     await expect(waitingDialog).toBeHidden()
@@ -67,14 +67,14 @@ test.describe("Lobby team UI", () => {
     test("keeps the readiness control available and shows the error", async () => {
       await expect(ui.alert("Readiness could not be updated.")).toBeVisible()
       await expect(ui.readinessButton).toBeEnabled()
-      await expect(ui.dialog("Waiting for others...")).toBeHidden()
+      await expect(ui.dialog("Waiting for other players...")).toBeHidden()
     })
   })
 
   test.describe("when withdrawing readiness fails", () => {
     test.beforeEach(async ({ page }) => {
       await ui.readinessButton.click()
-      await expect(ui.dialog("Waiting for others...")).toBeVisible()
+      await expect(ui.dialog("Waiting for other players...")).toBeVisible()
       await page.route("**/api/v1/games/*/players/ready", async (route) => {
         if (route.request().method() === "DELETE") {
           await route.fulfill({
@@ -89,12 +89,12 @@ test.describe("Lobby team UI", () => {
         }
       })
       await ui
-        .dialogAction("Waiting for others...", "WAIT ... I'm not ready yet!")
+        .dialogAction("Waiting for other players...", "I'm not ready yet.")
         .click()
     })
 
     test("keeps the waiting dialog open and shows the error", async () => {
-      const dialog = ui.dialog("Waiting for others...")
+      const dialog = ui.dialog("Waiting for other players...")
       await expect(dialog).toBeVisible()
       await expect(ui.alert("Readiness could not be withdrawn.")).toBeVisible()
     })

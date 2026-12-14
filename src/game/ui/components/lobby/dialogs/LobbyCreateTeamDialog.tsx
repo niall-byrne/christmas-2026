@@ -77,7 +77,7 @@ export function LobbyCreateTeamDialog({
           <Button
             type="button"
             variant="outline"
-            className="min-h-12"
+            className="min-h-12 border-red-800 bg-red-100 text-red-950 hover:bg-red-200 dark:border-red-200 dark:bg-red-950 dark:text-red-100 dark:hover:bg-red-900"
             onClick={onClose}
           >
             {lobbyCopy.teamCancel}

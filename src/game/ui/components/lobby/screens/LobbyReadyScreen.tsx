@@ -28,6 +28,7 @@ export function LobbyReadyScreen({
   onTeamNameChange,
   onTeamColorChange,
   onSubmitCreateTeam,
+  onOpenLeaveGame,
   onCloseLeaveGame,
   onConfirmLeaveGame,
 }: {
@@ -47,16 +48,21 @@ export function LobbyReadyScreen({
   onTeamNameChange: (name: string) => void
   onTeamColorChange: (color: string) => void
   onSubmitCreateTeam: (event: FormEvent) => void
+  onOpenLeaveGame: () => void
   onCloseLeaveGame: () => void
   onConfirmLeaveGame: () => void
 }) {
   return (
     <GameScreenShell
       title={lobbyCopy.title}
+      hideTitle
       readiness={readiness}
       readinessDisabled={inFlight}
       onReadiness={onReadiness}
       readinessLabel={{ ready: lobbyCopy.ready, waiting: lobbyCopy.waiting }}
+      identityLabel={overview.identity?.name}
+      leaveLabel={lobbyCopy.leaveGame}
+      onLeave={onOpenLeaveGame}
     >
       <LobbyOverviewScreen {...overview} />
       {waitingOpen && (
@@ -65,6 +71,8 @@ export function LobbyReadyScreen({
           inFlight={inFlight}
           onClose={onCloseWaiting}
           onClearReadiness={onClearReadiness}
+          countdown={overview.countdown}
+          countdownAnnouncement={overview.countdownAnnouncement}
         />
       )}
       {createTeamOpen && (

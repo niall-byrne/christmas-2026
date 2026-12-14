@@ -12,6 +12,7 @@ export function LobbyTeamCard({
   players,
   localPlayerId,
   joinDisabled,
+  localTeamId,
   onOpen,
   onPlayer,
   onJoin,
@@ -20,6 +21,7 @@ export function LobbyTeamCard({
   players: LobbyDisplayPlayer[]
   localPlayerId: string | undefined
   joinDisabled: boolean
+  localTeamId?: string | null
   onOpen: () => void
   onPlayer: (playerId: string) => void
   onJoin: () => void
@@ -52,7 +54,7 @@ export function LobbyTeamCard({
           }}
         />
       </div>
-      {openSlot && (
+      {openSlot && !localTeamId && (
         <Button
           className="mt-3 min-h-12 w-full"
           onClick={onJoin}

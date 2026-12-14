@@ -148,12 +148,11 @@ export function LobbyExperience({
     onSelectPlayer: playerState.setSelectedPlayerId,
     onJoinTeam: (teamId) => void action.run(() => controller.joinTeam(teamId)),
     onClaim: (name) => void action.run(() => controller.claimName(name)),
-    onLeaveGame: () => gameState.setConfirmLeaveGame(true),
   }
 
   const readiness = lobby.identity
     ? lobby.localTeam
-      ? lobby.localPlayer?.ready
+      ? (lobby.readinessOverride ?? lobby.localPlayer?.ready)
         ? "waiting"
         : "ready"
       : null
@@ -177,6 +176,7 @@ export function LobbyExperience({
       onTeamNameChange={teamState.setTeamName}
       onTeamColorChange={teamState.setTeamColor}
       onSubmitCreateTeam={lobby.submitCreateTeam}
+      onOpenLeaveGame={() => gameState.setConfirmLeaveGame(true)}
       onCloseLeaveGame={() => gameState.setConfirmLeaveGame(false)}
       onConfirmLeaveGame={() => void lobby.leaveGame()}
     />
