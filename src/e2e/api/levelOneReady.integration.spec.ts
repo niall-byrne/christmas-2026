@@ -131,12 +131,12 @@ test.describe("Level One readiness", () => {
       state = await gameRead(scenario.roomSession, scenario.gameId)
     })
 
-    test("starts the 120-second round exactly once", () => {
+    test("starts the 15-second countdown exactly once", () => {
       expect(responseStatus).toBe(200)
       const level = state.levels[1]!
-      expect(level.roundStatus).toBe("level_in_progress")
+      expect(level.roundStatus).toBe("level_countdown")
       expect(new Date(level.roundEndsAt!).getTime()).toBe(
-        new Date(level.roundStartedAt!).getTime() + 120_000
+        new Date(level.roundStartedAt!).getTime() + 15_000
       )
     })
   })
@@ -156,7 +156,7 @@ test.describe("Level One readiness", () => {
       })
 
       test("exposes false readiness for every player", () => {
-        expect(state.levels[1]!.roundStatus).toBe("level_in_progress")
+        expect(state.levels[1]!.roundStatus).toBe("level_countdown")
         expect(state.levels[1]!.readinessByPlayerId).toEqual({
           [scenario.alicePlayerId]: false,
           [scenario.bobPlayerId]: false,
@@ -248,6 +248,43 @@ test.describe("Level One readiness", () => {
     })
   })
 
+  test.describe("when readiness is cancelled after countdown expires", () => {
+    let cancelStatus: number
+    let state: Awaited<ReturnType<typeof gameRead>>
+
+    test.beforeEach(async () => {
+      await scenario.aliceSession.post(
+        gameApiPaths.levelOneReady(scenario.gameId)
+      )
+      await scenario.bobSession.post(
+        gameApiPaths.levelOneReady(scenario.gameId)
+      )
+
+      const levelKey = redisKeys.levelOne(scenario.gameId)
+      const now = Date.now()
+      await redis.hset(
+        levelKey,
+        "roundStartedAt",
+        new Date(now - 16_000).toISOString(),
+        "roundEndsAt",
+        new Date(now - 1_000).toISOString()
+      )
+
+      cancelStatus = (
+        await scenario.aliceSession.delete(
+          gameApiPaths.levelOneReady(scenario.gameId)
+        )
+      ).status()
+      state = await gameRead(scenario.roomSession, scenario.gameId)
+    })
+
+    test("does not revert expired countdown to instructions", () => {
+      expect(cancelStatus).toBe(409)
+      expect(state.levels[1]!.roundStatus).toBe("level_in_progress")
+      expect(state.levels[1]!.completedAt).toBeNull()
+    })
+  })
+
   test.describe("when the final ready confirmation races a draw", () => {
     let readyStatus: number
     let drawStatus: number
@@ -272,8 +309,14 @@ test.describe("Level One readiness", () => {
 
     test("starts the round without prematurely expiring it", () => {
       expect(readyStatus).toBe(200)
-      expect([200, 409]).toContain(drawStatus)
-      expect(state.levels[1]!.roundStatus).toBe("level_in_progress")
+      expect(drawStatus).toBe(409)
+      expect(state.levels[1]!.roundStatus).toBe("level_countdown")
+      expect(
+        state.levels[1]!.players[scenario.alicePlayerId]!.activeLyric
+      ).not.toBeNull()
+      expect(
+        state.levels[1]!.players[scenario.bobPlayerId]!.activeLyric
+      ).not.toBeNull()
       expect(state.levels[1]!.completedAt).toBeNull()
     })
   })

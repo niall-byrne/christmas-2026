@@ -17,9 +17,15 @@ export const levelOneValidation = `
 
     local startedMs = levelOneDeadline(startedRaw)
     local endsMs = levelOneDeadline(endsRaw)
-    if not startedMs or not endsMs or endsMs ~= startedMs + 120000 then
-      return nil
+    if not startedMs or not endsMs then return nil end
+
+    if status == "level_countdown" then
+      if endsMs ~= startedMs + 15000 or
+        (completedRaw and completedRaw ~= "") then return nil end
+      return status, startedMs, endsMs
     end
+
+    if endsMs ~= startedMs + 120000 then return nil end
 
     if status == "level_in_progress" then
       if completedRaw and completedRaw ~= "" then return nil end
@@ -34,6 +40,20 @@ export const levelOneValidation = `
 
     return nil
   end
+
+  local function normalizeLevelOneCountdown(gameKey, levelOneKey, status, startedMs, endsMs)
+    if status ~= "level_countdown" then return status, startedMs, endsMs end
+    local nowMs = levelOneNow()
+    if nowMs < endsMs then return status, startedMs, endsMs end
+
+    local roundStartedMs = endsMs
+    redis.call("HSET", levelOneKey,
+      "roundStatus", "level_in_progress",
+      "roundStartedAt", levelOneIso(roundStartedMs),
+      "roundEndsAt", levelOneIso(roundStartedMs + 120000),
+      "completedAt", "")
+    redis.call("HINCRBY", gameKey, "revision", 1)
+    return "level_in_progress", roundStartedMs, roundStartedMs + 120000  end
 
   local function validInteger(value, minimum)
     if not value or not string.match(value, "^%-?%d+$") then return false end

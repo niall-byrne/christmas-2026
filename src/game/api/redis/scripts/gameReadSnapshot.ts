@@ -27,10 +27,22 @@ export const gameReadSnapshotScript = `
       local phaseStartedMs
       levelOnePhase, phaseStartedMs, levelOneDeadlineMs = levelOnePhaseState(levelOneKey)
       if not levelOnePhase then return { "INVALID_GAME_STATE" } end
+      levelOnePhase, phaseStartedMs, levelOneDeadlineMs = normalizeLevelOneCountdown(KEYS[1], levelOneKey, levelOnePhase, phaseStartedMs, levelOneDeadlineMs)
     elseif levelOneType ~= "none" then
       return { "INVALID_GAME_STATE" }
     end
-    if level == "1" and levelOnePhase == "level_in_progress" then
+    if level == "1" and levelOnePhase == "level_countdown" then
+      local nowMs = levelOneNow()
+      if nowMs >= levelOneDeadlineMs then
+        redis.call("HSET", levelOneKey,
+          "roundStatus", "level_in_progress",
+          "roundStartedAt", levelOneIso(levelOneDeadlineMs),
+          "roundEndsAt", levelOneIso(levelOneDeadlineMs + 120000),
+          "completedAt", "")
+        redis.call("HINCRBY", KEYS[1], "revision", 1)
+        gameHash = redis.call("HGETALL", KEYS[1])
+      end
+    elseif level == "1" and levelOnePhase == "level_in_progress" then
       local nowMs = levelOneNow()
       if nowMs >= levelOneDeadlineMs then
         redis.call("HSET", levelOneKey,

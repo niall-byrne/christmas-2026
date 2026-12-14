@@ -74,8 +74,6 @@ export const LEVEL_ONE_LYRICS: LevelOneLyric[] = catalogue.lyrics.map(
   })
 )
 
-export const LEVEL_ONE_LYRIC_IDS = LEVEL_ONE_LYRICS.map((lyric) => lyric.id)
-
 export function levelOneAnswerMatches(
   lyric: LevelOneLyric,
   answer: string

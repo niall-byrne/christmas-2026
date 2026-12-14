@@ -11,7 +11,7 @@ import { executeGameScript } from "@/game/api/redis/scripts/execute"
 import { levelOneReadyScript } from "@/game/api/redis/scripts/levelOneReady"
 import { RedisClient } from "@/redis/api/client"
 import { GameStatePublishService } from "@/game/api/services/gameStatePublish"
-import { LEVEL_ONE_LYRIC_IDS } from "@/game/api/levelOne/levelOneCatalogue"
+import { LEVEL_ONE_LYRICS } from "@/game/api/levelOne/levelOneCatalogue"
 
 export interface LevelOneReadyInput {
   gameId: string
@@ -34,12 +34,21 @@ export class LevelOneReadyService {
   ) {}
 
   async execute(input: LevelOneReadyInput): Promise<LevelOneReadyResponse> {
-    const result = await executeGameScript(
-      this.client,
-      levelOneReadyScript,
-      this.getKeys(input),
-      this.getArguments(input)
-    )
+    let result: Array<string | number>
+    try {
+      result = await executeGameScript(
+        this.client,
+        levelOneReadyScript,
+        this.getKeys(input),
+        this.getArguments(input)
+      )
+    } catch (error) {
+      await this.publishState.execute({
+        gameId: input.gameId,
+        logger: input.logger,
+      })
+      throw error
+    }
     await this.publishState.execute({
       gameId: input.gameId,
       logger: input.logger,
@@ -67,7 +76,12 @@ export class LevelOneReadyService {
           .split("")
           .reduce((sum, char) => sum + char.charCodeAt(0), 0)
       )
-    return [input.ready ? "1" : "0", String(seed), ...LEVEL_ONE_LYRIC_IDS]
+    const catalogueArgs = LEVEL_ONE_LYRICS.flatMap((lyric) => [
+      lyric.id,
+      lyric.title,
+      lyric.prompt,
+    ])
+    return [input.ready ? "1" : "0", String(seed), ...catalogueArgs]
   }
 
   private parseResponse(
@@ -75,11 +89,13 @@ export class LevelOneReadyService {
     result: Array<string | number>
   ): LevelOneReadyResponse {
     const status: LevelOneRoundStatus =
-      result[1] === "level_in_progress"
-        ? "level_in_progress"
-        : "level_instructions"
+      result[1] === "level_countdown"
+        ? "level_countdown"
+        : result[1] === "level_in_progress"
+          ? "level_in_progress"
+          : "level_instructions"
     if (
-      status === "level_in_progress" &&
+      (status === "level_in_progress" || status === "level_countdown") &&
       (typeof result[2] !== "string" || typeof result[3] !== "string")
     ) {
       throw new Error("Redis game script returned invalid round timestamps")
@@ -87,8 +103,14 @@ export class LevelOneReadyService {
     return {
       roundStatus: status,
       ready: input.ready,
-      roundStartedAt: status === "level_in_progress" ? String(result[2]) : null,
-      roundEndsAt: status === "level_in_progress" ? String(result[3]) : null,
+      roundStartedAt:
+        status === "level_in_progress" || status === "level_countdown"
+          ? String(result[2])
+          : null,
+      roundEndsAt:
+        status === "level_in_progress" || status === "level_countdown"
+          ? String(result[3])
+          : null,
     }
   }
 }

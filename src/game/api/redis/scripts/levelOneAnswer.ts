@@ -28,6 +28,7 @@ export const levelOneAnswerScript = `
   end
 
   local status, phaseStartedMs, expiryMs = levelOnePhaseState(levelOneKey)
+  status, phaseStartedMs, expiryMs = normalizeLevelOneCountdown(gameKey, levelOneKey, status, phaseStartedMs, expiryMs)
   if not status then return { "${ApiErrorCode.INVALID_GAME_STATE}" } end
   if status == "level_complete" then
     return { "${ApiErrorCode.ROUND_EXPIRED}" }
@@ -183,6 +184,9 @@ export const levelOneAnswerScript = `
     if candidateTeamId == teamId then responseAward = responseAward + 500 end
   end
 
+  if allPlayersComplete then
+    redis.call("HSET", levelOneKey, "roundStatus", "level_complete", "completedAt", levelOneIso(nowMs))
+  end
   redis.call("HINCRBY", gameKey, "revision", 1)
   return { "${GAME_SCRIPT_RESULT.SUCCESS}", "1", tostring(responseAward), tostring(scoresByTeam[teamId]), tier }
 `

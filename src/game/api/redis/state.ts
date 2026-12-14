@@ -481,6 +481,7 @@ export class GameState {
     const roundStatus = levelHash.roundStatus
     if (
       roundStatus !== "level_instructions" &&
+      roundStatus !== "level_countdown" &&
       Object.values(readinessByPlayerId).some((ready) => ready)
     ) {
       throw new InvalidGameStateError(

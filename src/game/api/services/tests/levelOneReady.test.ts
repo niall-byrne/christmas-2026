@@ -6,7 +6,7 @@ import { levelOneReadyScript } from "@/game/api/redis/scripts/levelOneReady"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { LevelOneReadyService } from "@/game/api/services/levelOneReady"
 import type { GameStatePublishInput } from "@/game/api/services/gameStatePublish"
-import { LEVEL_ONE_LYRIC_IDS } from "@/game/api/levelOne/levelOneCatalogue"
+import { LEVEL_ONE_LYRICS } from "@/game/api/levelOne/levelOneCatalogue"
 
 vi.mock("@/game/api/redis/scripts/execute", () => ({
   executeGameScript: vi.fn(),
@@ -39,9 +39,9 @@ describe("LevelOneReadyService", () => {
     beforeEach(async () => {
       vi.mocked(executeGameScript).mockResolvedValue([
         "1",
-        "level_in_progress",
+        "level_countdown",
         "2026-12-12T19:00:00.000Z",
-        "2026-12-12T19:02:00.000Z",
+        "2026-12-12T19:00:15.000Z",
       ])
       response = await new LevelOneReadyService(
         client,
@@ -57,10 +57,10 @@ describe("LevelOneReadyService", () => {
 
     it("returns the authoritative round start timestamps", () => {
       expect(response).toEqual({
-        roundStatus: "level_in_progress",
+        roundStatus: "level_countdown",
         ready: true,
         roundStartedAt: "2026-12-12T19:00:00.000Z",
-        roundEndsAt: "2026-12-12T19:02:00.000Z",
+        roundEndsAt: "2026-12-12T19:00:15.000Z",
       })
     })
 
@@ -84,8 +84,41 @@ describe("LevelOneReadyService", () => {
           redisKeys.levelOne(TEST_FIXTURES.gameId),
           redisKeys.levelOneReady(TEST_FIXTURES.gameId),
         ],
-        ["1", String(seed), ...LEVEL_ONE_LYRIC_IDS]
+        [
+          "1",
+          String(seed),
+          ...LEVEL_ONE_LYRICS.flatMap((lyric) => [
+            lyric.id,
+            lyric.title,
+            lyric.prompt,
+          ]),
+        ]
       )
+    })
+  })
+
+  describe("when a Redis readiness mutation commits and then returns an error", () => {
+    it("publishes the refreshed snapshot before rethrowing", async () => {
+      const error = new Error("countdown expired")
+      vi.mocked(executeGameScript).mockRejectedValue(error)
+
+      await expect(
+        new LevelOneReadyService(
+          client,
+          { execute: publishExecute },
+          () => TEST_FIXTURES.now
+        ).execute({
+          gameId: TEST_FIXTURES.gameId,
+          player: TEST_FIXTURES.player,
+          ready: false,
+          logger: TEST_FIXTURES.logger,
+        })
+      ).rejects.toBe(error)
+
+      expect(publishExecute).toHaveBeenCalledWith({
+        gameId: TEST_FIXTURES.gameId,
+        logger: TEST_FIXTURES.logger,
+      })
     })
   })
 

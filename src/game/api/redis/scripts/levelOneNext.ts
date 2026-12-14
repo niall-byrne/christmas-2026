@@ -26,6 +26,7 @@ export const levelOneNextScript = `
   end
 
   local status, startedMs, expiryMs = levelOnePhaseState(levelOneKey)
+  status, startedMs, expiryMs = normalizeLevelOneCountdown(gameKey, levelOneKey, status, startedMs, expiryMs)
   if not status or not startedMs then
     if status == "level_instructions" then return { "${ApiErrorCode.ROUND_INACTIVE}" } end
     return { "${ApiErrorCode.INVALID_GAME_STATE}" }
@@ -64,7 +65,13 @@ export const levelOneNextScript = `
     if not validLevelOneActiveSlot(activeKey) then
       return { "${ApiErrorCode.INVALID_GAME_STATE}" }
     end
-    return { "${ApiErrorCode.SLOT_OCCUPIED}" }
+    return {
+      "${GAME_SCRIPT_RESULT.SUCCESS}",
+      redis.call("HGET", activeKey, "id"),
+      redis.call("HGET", activeKey, "title"),
+      redis.call("HGET", activeKey, "prompt"),
+      redis.call("HGET", activeKey, "drawnAt")
+    }
   end
 
   local catalogue = {}

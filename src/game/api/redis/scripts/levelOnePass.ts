@@ -26,6 +26,7 @@ export const levelOnePassScript = `
   end
 
   local status, phaseStartedMs, expiryMs = levelOnePhaseState(levelOneKey)
+  status, phaseStartedMs, expiryMs = normalizeLevelOneCountdown(gameKey, levelOneKey, status, phaseStartedMs, expiryMs)
   if not status then return { "${ApiErrorCode.INVALID_GAME_STATE}" } end
   if status == "level_complete" then
     return { "${ApiErrorCode.ROUND_EXPIRED}" }

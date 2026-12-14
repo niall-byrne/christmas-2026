@@ -1,5 +1,8 @@
 export type LevelOneRoundStatus =
-  "level_instructions" | "level_in_progress" | "level_complete"
+  | "level_instructions"
+  | "level_countdown"
+  | "level_in_progress"
+  | "level_complete"
 
 export interface LevelOneActiveLyric {
   id: string

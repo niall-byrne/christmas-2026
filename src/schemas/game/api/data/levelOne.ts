@@ -12,6 +12,7 @@ const LevelOneActiveLyricSchema = z
 
 const LevelOneRoundStatusSchema = z.enum([
   "level_instructions",
+  "level_countdown",
   "level_in_progress",
   "level_complete",
 ])
@@ -105,19 +106,27 @@ export const LevelOneSnapshotSchema = z
           message:
             "started and ended timestamps are required after round start",
         })
-      } else if (
-        new Date(snapshot.roundEndsAt).getTime() !==
-        new Date(snapshot.roundStartedAt).getTime() + 120_000
-      ) {
-        context.addIssue({
-          code: "custom",
-          message: "roundEndsAt must be 120 seconds after roundStartedAt",
-          path: ["roundEndsAt"],
-        })
+      } else {
+        const expectedDuration =
+          snapshot.roundStatus === "level_countdown" ? 15_000 : 120_000
+        if (
+          new Date(snapshot.roundEndsAt).getTime() !==
+          new Date(snapshot.roundStartedAt).getTime() + expectedDuration
+        ) {
+          context.addIssue({
+            code: "custom",
+            message:
+              snapshot.roundStatus === "level_countdown"
+                ? "roundEndsAt must be 15 seconds after roundStartedAt"
+                : "roundEndsAt must be 120 seconds after roundStartedAt",
+            path: ["roundEndsAt"],
+          })
+        }
       }
 
       if (
-        snapshot.roundStatus === "level_in_progress" &&
+        (snapshot.roundStatus === "level_in_progress" ||
+          snapshot.roundStatus === "level_countdown") &&
         snapshot.completedAt !== null
       ) {
         context.addIssue({

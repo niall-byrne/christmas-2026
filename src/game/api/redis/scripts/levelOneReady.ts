@@ -37,9 +37,11 @@ export const levelOneReadyScript = `
     or not keyHasType(readyKey, "set") then
     return { "${ApiErrorCode.INVALID_GAME_STATE}" }
   end
-  local roundStatus = levelOnePhaseState(levelOneKey)
+  local roundStatus, roundStartedMs, roundEndsMs = levelOnePhaseState(levelOneKey)
   if not roundStatus then return { "${ApiErrorCode.INVALID_GAME_STATE}" } end
-  if roundStatus ~= "level_instructions" then
+  roundStatus = normalizeLevelOneCountdown(gameKey, levelOneKey, roundStatus, roundStartedMs, roundEndsMs)
+  if roundStatus == "level_in_progress" then return { "${ApiErrorCode.ROUND_INACTIVE}" } end
+  if roundStatus ~= "level_instructions" and roundStatus ~= "level_countdown" then
     return { "${ApiErrorCode.ROUND_INACTIVE}" }
   end
 
@@ -58,7 +60,48 @@ export const levelOneReadyScript = `
     return { "${ApiErrorCode.INVALID_GAME_STATE}" }
   end
 
+  if action == "1" and roundStatus == "level_countdown" then
+    return {
+      "${GAME_SCRIPT_RESULT.NO_OP}",
+      "1",
+      "level_countdown",
+      redis.call("HGET", levelOneKey, "roundStartedAt"),
+      redis.call("HGET", levelOneKey, "roundEndsAt")
+    }
+  end
+
   if action == "0" then
+    if roundStatus == "level_countdown" then
+      redis.call("DEL", readyKey)
+      redis.call("HSET", levelOneKey,
+        "roundStatus", "level_instructions",
+        "roundStartedAt", "",
+        "roundEndsAt", "",
+        "completedAt", "")
+      for _, claimedPlayerId in ipairs(redis.call("SMEMBERS", playersKey)) do
+        local claimedLevelKey = levelOneKey .. ":player:" .. claimedPlayerId
+        redis.call("DEL", claimedLevelKey .. ":active",
+          claimedLevelKey .. ":queue",
+          claimedLevelKey .. ":answered",
+          claimedLevelKey .. ":permutation")
+        local playerSeed = seed or 1
+        for index = 1, #claimedPlayerId do
+          playerSeed = playerSeed + string.byte(claimedPlayerId, index) * index
+        end
+        math.randomseed(playerSeed)
+        local permutation = {}
+        for index = 3, #ARGV, 3 do table.insert(permutation, ARGV[index]) end
+        for index = #permutation, 2, -1 do
+          local swapIndex = math.random(index)
+          permutation[index], permutation[swapIndex] = permutation[swapIndex], permutation[index]
+        end
+        for _, lyricId in ipairs(permutation) do
+          redis.call("RPUSH", claimedLevelKey .. ":permutation", lyricId)
+        end
+      end
+      redis.call("HINCRBY", gameKey, "revision", 1)
+      return { "${GAME_SCRIPT_RESULT.SUCCESS}", "0", "level_instructions" }
+    end
     if redis.call("SISMEMBER", readyKey, playerId) == 1 then
       redis.call("SREM", readyKey, playerId)
       redis.call("HINCRBY", gameKey, "revision", 1)
@@ -93,16 +136,17 @@ export const levelOneReadyScript = `
   end
 
   local lyricIds = {}
-  for index = 3, #ARGV do
-    if not ARGV[index] or ARGV[index] == "" then
+  local catalogue = {}
+  for index = 3, #ARGV, 3 do
+    local lyricId = ARGV[index]
+    local title = ARGV[index + 1]
+    local prompt = ARGV[index + 2]
+    if not lyricId or lyricId == "" or not title or title == ""
+      or not prompt or prompt == "" or catalogue[lyricId] then
       return { "${ApiErrorCode.INVALID_GAME_STATE}" }
     end
-    local duplicate = false
-    for _, existingId in ipairs(lyricIds) do
-      if existingId == ARGV[index] then duplicate = true break end
-    end
-    if duplicate then return { "${ApiErrorCode.INVALID_GAME_STATE}" } end
-    table.insert(lyricIds, ARGV[index])
+    table.insert(lyricIds, lyricId)
+    catalogue[lyricId] = { title = title, prompt = prompt }
   end
   if #lyricIds == 0 or not seed then
     return { "${ApiErrorCode.INVALID_GAME_STATE}" }
@@ -136,10 +180,10 @@ export const levelOneReadyScript = `
 
   local nowMs = levelOneNow()
   local nowIso = levelOneIso(nowMs)
-  local endsIso = levelOneIso(nowMs + 120000)
+  local endsIso = levelOneIso(nowMs + 15000)
   redis.call("DEL", readyKey)
   redis.call("HSET", levelOneKey,
-    "roundStatus", "level_in_progress",
+    "roundStatus", "level_countdown",
     "roundStartedAt", nowIso,
     "roundEndsAt", endsIso,
     "completedAt", "")
@@ -164,8 +208,18 @@ export const levelOneReadyScript = `
       playerLevelKey .. ":queue",
       playerLevelKey .. ":answered",
       playerLevelKey .. ":permutation")
-    for _, lyricId in ipairs(permutation) do
-      redis.call("RPUSH", playerLevelKey .. ":permutation", lyricId)
+    local firstLyricId = permutation[1]
+    if not firstLyricId or not catalogue[firstLyricId] then
+      return { "${ApiErrorCode.INVALID_GAME_STATE}" }
+    end
+    redis.call("HSET", playerLevelKey .. ":active",
+      "id", firstLyricId,
+      "title", catalogue[firstLyricId].title,
+      "prompt", catalogue[firstLyricId].prompt,
+      "drawnAt", levelOneIso(nowMs + 15000),
+      "drawnAtMs", tostring(nowMs + 15000))
+    for index = 2, #permutation do
+      redis.call("RPUSH", playerLevelKey .. ":permutation", permutation[index])
     end
   end
 
@@ -178,5 +232,5 @@ export const levelOneReadyScript = `
   end
 
   redis.call("HINCRBY", gameKey, "revision", 1)
-  return { "${GAME_SCRIPT_RESULT.SUCCESS}", "1", "level_in_progress", nowIso, endsIso }
+  return { "${GAME_SCRIPT_RESULT.SUCCESS}", "1", "level_countdown", nowIso, endsIso }
 `
