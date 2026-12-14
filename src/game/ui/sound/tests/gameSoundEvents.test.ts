@@ -27,6 +27,12 @@ describe("game sound events", () => {
   it("publishes each semantic event to subscribed listeners", () => {
     gameSoundEvents.messageReceived(TEST_FIXTURES.gameId)
     gameSoundEvents.error(TEST_FIXTURES.gameId)
+    gameSoundEvents.roundStarted(TEST_FIXTURES.gameId)
+    gameSoundEvents.success(TEST_FIXTURES.gameId)
+    gameSoundEvents.failure(TEST_FIXTURES.gameId)
+    gameSoundEvents.passed(TEST_FIXTURES.gameId)
+    gameSoundEvents.bonus(TEST_FIXTURES.gameId)
+    gameSoundEvents.roundEnded(TEST_FIXTURES.gameId)
     gameSoundEvents.countdownTick(
       TEST_FIXTURES.gameId,
       TEST_FIXTURES.secondsRemaining
@@ -35,6 +41,12 @@ describe("game sound events", () => {
     expect(events).toEqual([
       { type: "message-received", gameId: TEST_FIXTURES.gameId },
       { type: "error", gameId: TEST_FIXTURES.gameId },
+      { type: "round-started", gameId: TEST_FIXTURES.gameId },
+      { type: "success", gameId: TEST_FIXTURES.gameId },
+      { type: "failure", gameId: TEST_FIXTURES.gameId },
+      { type: "passed", gameId: TEST_FIXTURES.gameId },
+      { type: "bonus", gameId: TEST_FIXTURES.gameId },
+      { type: "round-ended", gameId: TEST_FIXTURES.gameId },
       {
         type: "countdown-tick",
         gameId: TEST_FIXTURES.gameId,

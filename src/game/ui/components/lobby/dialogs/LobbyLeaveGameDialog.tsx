@@ -25,7 +25,9 @@ export function LobbyLeaveGameDialog({
       confirmVariant="destructive"
       inFlight={inFlight}
       error={
-        mutationError ? <LobbyMutationError message={mutationError} /> : null
+        mutationError ? (
+          <LobbyMutationError message={mutationError} announce={false} />
+        ) : null
       }
       onClose={onClose}
       onConfirm={onConfirm}

@@ -41,7 +41,11 @@ export function GameConfirmationDialog({
           {cancelLabel}
         </Button>
       </div>
-      {error}
+      {error && (
+        <div role="alert" aria-atomic="true" className="mt-3">
+          {error}
+        </div>
+      )}
     </GameModal>
   )
 }

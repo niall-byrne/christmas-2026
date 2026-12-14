@@ -37,7 +37,9 @@ export function LobbyRemovalVoteDialog({
       confirmVariant={isApproval ? "destructive" : "default"}
       inFlight={inFlight}
       error={
-        mutationError ? <LobbyMutationError message={mutationError} /> : null
+        mutationError ? (
+          <LobbyMutationError message={mutationError} announce={false} />
+        ) : null
       }
       onClose={onClose}
       onConfirm={onConfirm}

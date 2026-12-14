@@ -48,10 +48,15 @@ describe("game client state", () => {
 
   describe("when no snapshot is stored for a game", () => {
     let incoming: GameReadResponse
+    let applyResult: ReturnType<typeof gameClientState.applySnapshot>
 
     beforeEach(() => {
       incoming = activeSnapshot()
-      gameClientState.applySnapshot(incoming)
+      applyResult = gameClientState.applySnapshot(incoming)
+    })
+
+    it("returns applied for the first valid complete snapshot", () => {
+      expect(applyResult).toBe("applied")
     })
 
     it("stores the first valid complete snapshot", () => {
@@ -87,7 +92,7 @@ describe("game client state", () => {
     })
   })
 
-  describe("when a stale or equal snapshot arrives after a newer snapshot", () => {
+  describe("when invalid and stale snapshots are applied", () => {
     let accepted: GameReadResponse
 
     beforeEach(() => {
@@ -95,12 +100,16 @@ describe("game client state", () => {
       gameClientState.applySnapshot(accepted)
     })
 
+    it("returns invalid for an invalid snapshot", () => {
+      expect(gameClientState.applySnapshot({ invalid: true })).toBe("invalid")
+    })
+
     it("ignores a lower revision without changing visible state", () => {
       expect(
         gameClientState.applySnapshot(
           activeSnapshot(TEST_FIXTURES.gameIds.first, 3, "Old")
         )
-      ).toBe(false)
+      ).toBe("stale")
       expect(gameClientState.getSnapshot(TEST_FIXTURES.gameIds.first)).toEqual(
         accepted
       )
@@ -111,7 +120,7 @@ describe("game client state", () => {
         gameClientState.applySnapshot(
           activeSnapshot(TEST_FIXTURES.gameIds.first, 4, "Equal")
         )
-      ).toBe(false)
+      ).toBe("stale")
       expect(gameClientState.getSnapshot(TEST_FIXTURES.gameIds.first)).toEqual(
         accepted
       )

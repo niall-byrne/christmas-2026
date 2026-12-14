@@ -417,7 +417,7 @@ describe("GameState", () => {
 
     describe("when the Level One readiness projection contains duplicate player rows", () => {
       it("rejects the malformed snapshot", async () => {
-        const client = mockRedisClient(
+        mockRedisClient(
           successSnapshot({
             game: {
               level: "1",

@@ -1,0 +1,226 @@
+"use client"
+
+import { useLevelOneAnswer } from "@/game/ui/state/hooks/levelOne/useLevelOneAnswer"
+import { useLevelOnePass } from "@/game/ui/state/hooks/levelOne/useLevelOnePass"
+import { useLevelOneTimer } from "@/game/ui/state/hooks/levelOne/useLevelOneTimer"
+import type { GameReadResponse } from "@/contracts/game/api/data/game"
+import type { LevelOnePassResponse } from "@/contracts/game/api/data/levelOne"
+import type { LobbyIdentity } from "@/game/ui/state/hooks/lobby/useLobbyController"
+import { Button } from "@/ui/components/primitives/button"
+import { Input } from "@/ui/components/primitives/input"
+import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
+import { GameConfirmationDialog } from "@/game/ui/components/common/GameConfirmationDialog"
+import { levelOneCopy, levelOneSpeedTier } from "@/game/ui/strings/levelOne"
+
+export function LevelOneGameplayScreen({
+  gameId,
+  snapshot,
+  identity,
+  serverOffsetMs,
+  inFlight,
+  mutationError,
+  onDraw,
+  onPass,
+  onAnswer,
+}: {
+  gameId: string
+  snapshot: GameReadResponse
+  identity: LobbyIdentity
+  serverOffsetMs: number
+  inFlight: boolean
+  mutationError: string | null
+  onDraw: () => Promise<unknown>
+  onPass: () => Promise<LevelOnePassResponse | null>
+  onAnswer: (answer: string) => Promise<{
+    correct: boolean
+    award: number
+    teamScore: number
+    tier: string | null
+  } | null>
+}) {
+  const levelOne = snapshot.levels[1]
+  const localPlayer = levelOne?.players[identity.playerId]
+  const localTeam = identity.teamId
+    ? snapshot.teams.find((team) => team.teamId === identity.teamId)
+    : null
+  const teammates = snapshot.players.filter(
+    (player) =>
+      player.playerId !== identity.playerId && player.teamId === identity.teamId
+  )
+  const timer = useLevelOneTimer(snapshot, serverOffsetMs)
+  const answerState = useLevelOneAnswer(gameId, onAnswer)
+  const passState = useLevelOnePass(onPass)
+  const { answer, setAnswer, answerError, feedback, submitAnswer } = answerState
+
+  const activeLyric = localPlayer?.activeLyric ?? null
+  const elapsedSeconds = activeLyric
+    ? Math.max(0, (timer.nowMs - Date.parse(activeLyric.drawnAt)) / 1000)
+    : 0
+  const tier = activeLyric ? levelOneSpeedTier(elapsedSeconds) : null
+
+  const countdown = (
+    <div
+      aria-live="polite"
+      className={
+        timer.countdownVariant === "urgent"
+          ? "rounded-lg border-2 border-red-950 bg-red-100 px-3 py-2 text-base font-black text-red-950"
+          : "rounded-lg border-2 border-foreground px-3 py-2 text-base font-black"
+      }
+    >
+      {timer.countdownText}
+    </div>
+  )
+
+  const teammateStatus = (
+    <div
+      aria-label={levelOneCopy.teammatesTitle}
+      className="max-w-full text-left text-xs font-bold sm:max-w-48 sm:text-right sm:text-sm"
+    >
+      {teammates.map((player) => {
+        const state = levelOne?.players[player.playerId]
+        const status = state?.activeLyric
+          ? levelOneCopy.teammateActive
+          : state?.passedQueue.length
+            ? levelOneCopy.teammateQueued
+            : levelOneCopy.teammateWaiting
+        return (
+          <p key={player.playerId} className="text-xs font-bold sm:text-sm">
+            {player.name}:{" "}
+            {levelOneCopy.solvedCount(state?.answeredLyricIds.length ?? 0)} ·{" "}
+            {status}
+          </p>
+        )
+      })}
+    </div>
+  )
+
+  return (
+    <GameScreenShell
+      title={levelOneCopy.title}
+      headerStatus={
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+          {teammateStatus}
+          {countdown}
+        </div>
+      }
+    >
+      <section className="mx-auto max-w-2xl">
+        <div className="mb-4 flex items-center justify-between rounded-lg border-2 px-4 py-3">
+          <span className="font-bold">{levelOneCopy.teamScore}</span>
+          <strong className="text-xl">{localTeam?.score ?? 0}</strong>
+        </div>
+
+        {feedback && (
+          <p
+            role="status"
+            className="mb-4 rounded-lg border-2 border-emerald-950 bg-emerald-100 px-4 py-3 text-center font-black text-emerald-950"
+          >
+            {feedback}
+          </p>
+        )}
+
+        {activeLyric ? (
+          <div className="rounded-xl border-2 p-4 sm:p-6">
+            {tier && (
+              <div
+                className={`mb-4 inline-flex rounded-lg border-2 px-3 py-2 text-sm font-black ${tier.swatchClassName}`}
+              >
+                {tier.label}
+              </div>
+            )}
+            <p className="text-sm font-bold">{activeLyric.title}</p>
+            <h2 className="mt-3 text-2xl leading-snug font-black sm:text-3xl">
+              {activeLyric.prompt}
+            </h2>
+            <form className="mt-6 space-y-4" onSubmit={submitAnswer}>
+              <div>
+                <label
+                  htmlFor="level-one-answer"
+                  className="mb-1 block font-bold"
+                >
+                  {levelOneCopy.answerLabel}
+                </label>
+                <Input
+                  id="level-one-answer"
+                  value={answer}
+                  onChange={(event) => setAnswer(event.target.value)}
+                  placeholder={levelOneCopy.answerPlaceholder}
+                  disabled={inFlight}
+                  className="min-h-12 text-lg"
+                  aria-describedby={
+                    answerError || mutationError
+                      ? "level-one-answer-error"
+                      : undefined
+                  }
+                />
+              </div>
+              {(answerError || mutationError) && (
+                <p
+                  id="level-one-answer-error"
+                  role="alert"
+                  className="font-semibold text-red-900 dark:text-red-100"
+                >
+                  {answerError ?? mutationError}
+                </p>
+              )}
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Button
+                  type="submit"
+                  className="min-h-12 flex-1 text-base font-black"
+                  disabled={inFlight}
+                >
+                  {inFlight ? levelOneCopy.answering : levelOneCopy.answer}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-12 flex-1 text-base font-black"
+                  disabled={inFlight}
+                  onClick={() => passState.setPassOpen(true)}
+                >
+                  {levelOneCopy.pass}
+                </Button>
+              </div>
+            </form>
+          </div>
+        ) : (
+          <div className="rounded-xl border-2 p-6 text-center">
+            <p className="text-lg font-bold">
+              {feedback ?? levelOneCopy.noActiveLyric}
+            </p>
+            {mutationError && (
+              <p
+                role="alert"
+                className="mt-4 font-semibold text-red-900 dark:text-red-100"
+              >
+                {mutationError}
+              </p>
+            )}
+            <Button
+              className="mt-5 min-h-12 w-full text-base font-black sm:w-auto"
+              disabled={inFlight}
+              onClick={() => void onDraw()}
+            >
+              {inFlight ? levelOneCopy.drawing : levelOneCopy.drawNext}
+            </Button>
+          </div>
+        )}
+      </section>
+
+      {passState.passOpen && (
+        <GameConfirmationDialog
+          title={levelOneCopy.passConfirmTitle}
+          confirmLabel={levelOneCopy.passConfirmAction}
+          cancelLabel={levelOneCopy.passCancel}
+          confirmVariant="destructive"
+          inFlight={inFlight}
+          error={mutationError}
+          onClose={() => passState.setPassOpen(false)}
+          onConfirm={() => void passState.confirmPass()}
+        >
+          <p>{levelOneCopy.passConfirmBody}</p>
+        </GameConfirmationDialog>
+      )}
+    </GameScreenShell>
+  )
+}

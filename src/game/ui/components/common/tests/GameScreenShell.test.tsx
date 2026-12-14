@@ -53,6 +53,34 @@ describe("GameScreenShell", () => {
     })
   })
 
+  describe("with header status on a narrow large-text layout", () => {
+    beforeEach(() => {
+      render(
+        <GameScreenShell
+          title="Architect Level 1"
+          headerStatus={
+            <div>
+              <span>Teammate: 2 solved · Active lyric</span>
+              <strong>30 seconds remaining!</strong>
+            </div>
+          }
+        >
+          <p>Content</p>
+        </GameScreenShell>
+      )
+      document.documentElement.classList.add("accessibility-large")
+    })
+
+    afterEach(() => {
+      document.documentElement.classList.remove("accessibility-large")
+    })
+
+    it("keeps header status visible", () => {
+      expect(screen.getByText("Teammate: 2 solved · Active lyric")).toBeTruthy()
+      expect(screen.getByText("30 seconds remaining!")).toBeTruthy()
+    })
+  })
+
   describe("with the waiting readiness state", () => {
     beforeEach(() => {
       render(
@@ -136,7 +164,7 @@ describe("GameConfirmationDialog", () => {
           cancelLabel="Cancel"
           onClose={vi.fn()}
           onConfirm={vi.fn()}
-          error={<p role="alert">Try again</p>}
+          error="Try again"
         >
           <p>Are you sure?</p>
         </GameConfirmationDialog>

@@ -121,6 +121,30 @@ describe("game client state system messages", () => {
     }
     const teamId = "b9c8d7e6f5g4h3i2j1k0l9m8"
 
+    it("emits round-started when instructions become active", () => {
+      gameClientState.applySnapshot({
+        ...snapshot(3, 1),
+        levels: {
+          1: {
+            ...round,
+            roundStatus: "level_instructions",
+            roundStartedAt: null,
+            roundEndsAt: null,
+            completedAt: null,
+          },
+        },
+      })
+      gameClientState.applySnapshot({
+        ...snapshot(4, 1),
+        levels: { 1: round },
+      })
+
+      expect(events).toContainEqual({
+        type: "round-started",
+        gameId: TEST_FIXTURES.gameId,
+      })
+    })
+
     it("announces round completion exactly once", () => {
       gameClientState.applySnapshot({
         ...snapshot(3, 1),
@@ -140,6 +164,10 @@ describe("game client state system messages", () => {
       expect(gameMessageState.getSnapshot(TEST_FIXTURES.gameId)[0]?.text).toBe(
         "The Level One round has ended."
       )
+      expect(events).toContainEqual({
+        type: "round-ended",
+        gameId: TEST_FIXTURES.gameId,
+      })
     })
 
     it("announces a score award with the committed total", () => {
@@ -204,6 +232,10 @@ describe("game client state system messages", () => {
       expect(gameMessageState.getSnapshot(TEST_FIXTURES.gameId)[0]?.text).toBe(
         "Team Holly earned 150 Level One points. Team Holly received the 500-point Level One completion bonus. Its score is now 650."
       )
+      expect(events).toContainEqual({
+        type: "bonus",
+        gameId: TEST_FIXTURES.gameId,
+      })
     })
 
     it("announces a pass from persisted Level One state", () => {
@@ -236,6 +268,10 @@ describe("game client state system messages", () => {
       expect(gameMessageState.getSnapshot(TEST_FIXTURES.gameId)[0]?.text).toBe(
         "A Level One lyric was passed on Team Holly."
       )
+      expect(events).toContainEqual({
+        type: "passed",
+        gameId: TEST_FIXTURES.gameId,
+      })
     })
   })
 })

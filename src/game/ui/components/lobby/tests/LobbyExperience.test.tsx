@@ -60,6 +60,9 @@ vi.mock("@/game/ui/components/lobby/screens/LobbyRecoveryScreen", () => ({
 vi.mock("@/game/ui/components/lobby/screens/LobbyStartedScreen", () => ({
   LobbyStartedScreen: () => <div data-testid="started" />,
 }))
+vi.mock("@/game/ui/components/levelOne/LevelOneExperience", () => ({
+  LevelOneExperience: () => <div data-testid="level-one" />,
+}))
 vi.mock("@/game/ui/components/lobby/screens/LobbyClaimScreen", () => ({
   LobbyClaimScreen: ({ onClaim }: { onClaim: (name: string) => void }) => (
     <div data-testid="claim">
@@ -314,14 +317,14 @@ describe("LobbyExperience", () => {
     expect(screen.getByTestId("recovery")).toBeTruthy()
   })
 
-  it("renders the started screen after the lobby advances", () => {
+  it("renders the Level One experience after the lobby advances", () => {
     useLobbyExperienceControllerMock.mockReturnValue(
       lobbyResult({ snapshot: snapshot({ currentLevel: 1 }) })
     )
     render(
       <LobbyExperience gameId={TEST_FIXTURES.gameId} initialPassword={null} />
     )
-    expect(screen.getByTestId("started")).toBeTruthy()
+    expect(screen.getByTestId("level-one")).toBeTruthy()
   })
 
   it("renders the claim screen for an unclaimed player", () => {
