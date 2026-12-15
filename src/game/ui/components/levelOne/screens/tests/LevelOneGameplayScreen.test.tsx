@@ -305,7 +305,8 @@ describe("LevelOneGameplayScreen", () => {
     })
 
     it("shows solved and active status", () => {
-      expect(screen.getByText(/Sam: 2 solved/)).toBeTruthy()
+      expect(screen.getByText(/Partner: 2 solved/)).toBeTruthy()
+      expect(screen.queryByText(/Sam:/)).toBeNull()
     })
   })
 })

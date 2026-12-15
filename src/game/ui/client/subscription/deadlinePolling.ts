@@ -22,7 +22,8 @@ export class DeadlinePolling {
     const level = snapshot?.levels[1]
     const deadline =
       snapshot?.game.currentLevel === 1 &&
-      level?.roundStatus === "level_in_progress"
+      (level?.roundStatus === "level_in_progress" ||
+        level?.roundStatus === "level_countdown")
         ? (level.roundEndsAt ?? undefined)
         : undefined
 

@@ -48,8 +48,8 @@ export function LevelOneGameplayScreen({
       player.playerId !== identity.playerId && player.teamId === identity.teamId
   )
   const timer = useLevelOneTimer(snapshot, serverOffsetMs)
-  const answerState = useLevelOneAnswer(gameId, onAnswer)
-  const passState = useLevelOnePass(onPass)
+  const answerState = useLevelOneAnswer(gameId, onAnswer, onDraw)
+  const passState = useLevelOnePass(onPass, onDraw)
   const { answer, setAnswer, answerError, feedback, submitAnswer } = answerState
 
   const activeLyric = localPlayer?.activeLyric ?? null
@@ -85,7 +85,7 @@ export function LevelOneGameplayScreen({
             : levelOneCopy.teammateWaiting
         return (
           <p key={player.playerId} className="text-xs font-bold sm:text-sm">
-            {player.name}:{" "}
+            Partner:{" "}
             {levelOneCopy.solvedCount(state?.answeredLyricIds.length ?? 0)} ·{" "}
             {status}
           </p>
@@ -97,6 +97,7 @@ export function LevelOneGameplayScreen({
   return (
     <GameScreenShell
       title={levelOneCopy.title}
+      hideTitle
       headerStatus={
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
           {teammateStatus}
@@ -105,6 +106,15 @@ export function LevelOneGameplayScreen({
       }
     >
       <section className="mx-auto max-w-2xl">
+        {inFlight && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="mb-4 rounded-lg border-2 border-amber-950 bg-amber-100 px-4 py-3 text-center font-black text-amber-950"
+          >
+            Updating game…
+          </p>
+        )}
         <div className="mb-4 flex items-center justify-between rounded-lg border-2 px-4 py-3">
           <span className="font-bold">{levelOneCopy.teamScore}</span>
           <strong className="text-xl">{localTeam?.score ?? 0}</strong>
@@ -210,7 +220,9 @@ export function LevelOneGameplayScreen({
       {passState.passOpen && (
         <GameConfirmationDialog
           title={levelOneCopy.passConfirmTitle}
-          confirmLabel={levelOneCopy.passConfirmAction}
+          confirmLabel={
+            inFlight ? levelOneCopy.passing : levelOneCopy.passConfirmAction
+          }
           cancelLabel={levelOneCopy.passCancel}
           confirmVariant="destructive"
           inFlight={inFlight}

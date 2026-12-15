@@ -1,9 +1,11 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import { Button } from "@/ui/components/primitives/button"
 import { ScrollArea } from "@/ui/components/primitives/scrollArea"
 import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
+import { GameCountdown } from "@/game/ui/components/common/GameCountdown"
+import { useCountdownTimer } from "@/game/ui/state/hooks/useCountdownTimer"
 
 export function LevelInstructionsScreen({
   title,
@@ -16,6 +18,8 @@ export function LevelInstructionsScreen({
   waitingLabel,
   workingLabel,
   loadingLabel = workingLabel,
+  countdownEndsAt,
+  serverOffsetMs = 0,
   onReady,
   onWait,
   children,
@@ -30,21 +34,64 @@ export function LevelInstructionsScreen({
   waitingLabel: string
   workingLabel: string
   loadingLabel?: string
+  countdownEndsAt?: string | null
+  serverOffsetMs?: number
   onReady: () => void
   onWait: () => void
   children: ReactNode
 }) {
+  const waiting = ready === true || countdownEndsAt != null
+  const instructionsRef = useRef<HTMLDivElement>(null)
+  const sectionRef = useRef<HTMLElement>(null)
+  const countdown = useCountdownTimer(
+    countdownEndsAt !== null && countdownEndsAt !== undefined,
+    15,
+    countdownEndsAt,
+    serverOffsetMs
+  )
+
+  useEffect(() => {
+    if (countdownEndsAt == null) return
+    if (instructionsRef.current) {
+      instructionsRef.current.scrollTop = instructionsRef.current.scrollHeight
+    }
+    sectionRef.current?.scrollIntoView?.({ block: "end", behavior: "smooth" })
+  }, [countdownEndsAt])
+
   return (
-    <GameScreenShell title={title}>
-      <section className="mx-auto max-w-2xl rounded-xl border-2 p-4 sm:p-6">
-        <h2 className="text-2xl font-bold">{instructionsTitle}</h2>
+    <GameScreenShell title={title} hideTitle>
+      <section
+        ref={sectionRef}
+        className="mx-auto max-w-2xl rounded-xl border-2 p-4 sm:p-6"
+      >
+        {instructionsTitle && (
+          <h2 className="text-2xl font-bold">{instructionsTitle}</h2>
+        )}
         <ScrollArea
+          ref={instructionsRef}
           label={instructionsLabel}
           maxHeight="50dvh"
           className="mt-4 pr-2"
         >
           <div className="space-y-4 text-base leading-relaxed">{children}</div>
         </ScrollArea>
+        {waiting && countdownEndsAt == null && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="mt-5 rounded-lg border-2 border-amber-950 bg-amber-100 px-4 py-3 text-center font-black text-amber-950"
+          >
+            Waiting for other players...
+          </p>
+        )}
+        {countdown !== null && countdown > 0 && (
+          <GameCountdown
+            countdown={countdown}
+            prefix="Game starts in"
+            secondsLabel="seconds"
+            announcement={`Game starts in ${countdown} seconds.`}
+          />
+        )}
         {mutationError && (
           <p
             role="alert"
@@ -54,15 +101,20 @@ export function LevelInstructionsScreen({
           </p>
         )}
         <Button
-          className="mt-6 min-h-12 w-full text-base font-black"
-          onClick={ready === true ? onWait : onReady}
+          variant={waiting ? "outline" : "default"}
+          className={`mt-6 min-h-12 w-full text-base font-black ${
+            waiting
+              ? "border-red-800 bg-red-100 text-red-950 hover:bg-red-200 dark:border-red-200 dark:bg-red-950 dark:text-red-100 dark:hover:bg-red-900"
+              : "border-green-800 bg-green-100 text-green-950 hover:bg-green-200 dark:border-green-200 dark:bg-green-950 dark:text-green-100 dark:hover:bg-green-900"
+          }`}
+          onClick={waiting ? onWait : onReady}
           disabled={inFlight || ready === null}
         >
           {inFlight
             ? workingLabel
             : ready === null
               ? loadingLabel
-              : ready
+              : waiting
                 ? waitingLabel
                 : readyLabel}
         </Button>

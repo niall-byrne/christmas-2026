@@ -1,5 +1,5 @@
 import { expect, test } from "@/e2e/resources/test"
-import type { Page } from "@playwright/test"
+import type { BrowserContext, Page } from "@playwright/test"
 import { createLevelOneScenario } from "@/e2e/resources/levelOneTestHelpers"
 import { TEST_FIXTURES } from "@/e2e/resources/fixtures"
 import { gameRead } from "@/e2e/resources/games"
@@ -9,15 +9,18 @@ import { E2E_BASE_URL } from "@/e2e/resources/api"
 import { createTestRedisClient } from "@/e2e/resources/redis"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 
-async function installAliceIdentity(
+async function installPlayerIdentity(
   page: Page,
-  scenario: Awaited<ReturnType<typeof createLevelOneScenario>>
+  scenario: Awaited<ReturnType<typeof createLevelOneScenario>>,
+  player: "alice" | "bob"
 ) {
-  const storage = await scenario.aliceSession.storageState()
+  const session =
+    player === "alice" ? scenario.aliceSession : scenario.bobSession
+  const storage = await session.storageState()
   const cookie = storage.cookies.find(
     (entry) => entry.name === `game_player_${scenario.gameId}`
   )
-  if (!cookie) throw new Error("Expected the Alice player identity cookie")
+  if (!cookie) throw new Error(`Expected the ${player} player identity cookie`)
   await page
     .context()
     .addCookies([{ name: cookie.name, value: cookie.value, url: E2E_BASE_URL }])
@@ -28,7 +31,7 @@ test.describe("Level One UI", () => {
 
   test.beforeEach(async ({ page, playwright }) => {
     scenario = await createLevelOneScenario(playwright)
-    await installAliceIdentity(page, scenario)
+    await installPlayerIdentity(page, scenario, "alice")
     const url = new URL(
       `/play/game/${encodeURIComponent(scenario.gameId)}`,
       E2E_BASE_URL
@@ -53,27 +56,85 @@ test.describe("Level One UI", () => {
       await page.reload()
     })
 
-    test("shows Wait, I need more time after reconciliation", async ({
-      page,
-    }) => {
+    test("shows I'm not ready yet. after reconciliation", async ({ page }) => {
       await expect(
         page.getByRole("button", {
-          name: "Wait, I need more time",
+          name: "I'm not ready yet.",
           exact: true,
         })
       ).toBeVisible()
     })
   })
 
-  test.describe("when both players start and Alice draws", () => {
+  test.describe("when both players start the countdown", () => {
+    let bobContext: BrowserContext
+    let bobPage: Page
+    let aliceValue: number
+    let bobValue: number
+
+    test.beforeEach(async ({ page, browser }) => {
+      await page.getByRole("button", { name: "Ready", exact: true }).click()
+
+      bobContext = await browser.newContext()
+      bobPage = await bobContext.newPage()
+      await installPlayerIdentity(bobPage, scenario, "bob")
+      const url = new URL(
+        `/play/game/${encodeURIComponent(scenario.gameId)}`,
+        E2E_BASE_URL
+      )
+      url.searchParams.set("password", TEST_FIXTURES.game.password)
+      await bobPage.goto(url.toString())
+
+      await scenario.bobSession.post(
+        gameApiPaths.levelOneReady(scenario.gameId)
+      )
+
+      await expect(
+        page.getByText("Game starts in", { exact: true })
+      ).toBeVisible()
+      await expect(
+        bobPage.getByText("Game starts in", { exact: true })
+      ).toBeVisible()
+
+      const aliceValueText = await page
+        .locator("p[aria-hidden='true']")
+        .filter({ hasText: /^\d+$/ })
+        .textContent()
+      const bobValueText = await bobPage
+        .locator("p[aria-hidden='true']")
+        .filter({ hasText: /^\d+$/ })
+        .textContent()
+      aliceValue = Number(aliceValueText)
+      bobValue = Number(bobValueText)
+
+      await expect(
+        page.getByRole("textbox", { name: "Your answer" })
+      ).toBeVisible({ timeout: 20_000 })
+      await expect(
+        bobPage.getByRole("textbox", { name: "Your answer" })
+      ).toBeVisible({ timeout: 20_000 })
+    })
+
+    test.afterEach(async () => {
+      await bobContext?.close()
+    })
+
+    test("shows the countdown on both clients", async () => {
+      expect(aliceValue).toBeGreaterThanOrEqual(1)
+      expect(bobValue).toBeGreaterThanOrEqual(1)
+    })
+
+    test("keeps countdown values within one second", async () => {
+      expect(Math.abs(aliceValue - bobValue)).toBeLessThanOrEqual(1)
+    })
+  })
+
+  test.describe("when both players start with prefetched lyrics", () => {
     test.beforeEach(async ({ page }) => {
       await page.getByRole("button", { name: "Ready", exact: true }).click()
       await scenario.bobSession.post(
         gameApiPaths.levelOneReady(scenario.gameId)
       )
-      await page
-        .getByRole("button", { name: "Draw next lyric", exact: true })
-        .click()
       await expect(
         page.getByRole("textbox", { name: "Your answer" })
       ).toBeVisible()
@@ -126,7 +187,7 @@ test.describe("Level One UI", () => {
 
     test.describe("after opening pass confirmation", () => {
       test.beforeEach(async ({ page }) => {
-        await installAliceIdentity(page, scenario)
+        await installPlayerIdentity(page, scenario, "alice")
         await page.getByRole("button", { name: "Pass", exact: true }).click()
       })
 
@@ -139,16 +200,16 @@ test.describe("Level One UI", () => {
 
     test.describe("after confirming pass", () => {
       test.beforeEach(async ({ page }) => {
-        await installAliceIdentity(page, scenario)
+        await installPlayerIdentity(page, scenario, "alice")
         await page.getByRole("button", { name: "Pass", exact: true }).click()
         await page
           .getByRole("button", { name: "Pass lyric", exact: true })
           .click()
       })
 
-      test("returns to the draw-next-lyric state", async ({ page }) => {
+      test("returns to the next prefetched lyric", async ({ page }) => {
         await expect(
-          page.getByRole("button", { name: "Draw next lyric", exact: true })
+          page.getByRole("textbox", { name: "Your answer", exact: true })
         ).toBeVisible()
       })
     })
@@ -163,7 +224,7 @@ test.describe("Level One UI", () => {
         gameApiPaths.levelOneReady(scenario.gameId)
       )
       await page
-        .getByRole("button", { name: "Draw next lyric", exact: true })
+        .getByRole("textbox", { name: "Your answer", exact: true })
         .waitFor({ state: "visible" })
 
       const redis = createTestRedisClient()
@@ -179,7 +240,7 @@ test.describe("Level One UI", () => {
       )
       await redis.quit()
 
-      await installAliceIdentity(page, scenario)
+      await installPlayerIdentity(page, scenario, "alice")
       await page.reload()
     })
 
@@ -187,7 +248,7 @@ test.describe("Level One UI", () => {
       await expect(
         page.getByRole("heading", { name: "Level 1 recap", exact: true })
       ).toBeVisible()
-      await installAliceIdentity(page, scenario)
+      await installPlayerIdentity(page, scenario, "alice")
       await page.getByRole("button", { name: "Done", exact: true }).click()
       await expect(
         page.getByRole("heading", { name: "Game already started", exact: true })

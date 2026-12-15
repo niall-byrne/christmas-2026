@@ -42,7 +42,7 @@ describe("LevelOneInstructionsScreen", () => {
         />
       )
       fireEvent.click(
-        screen.getByRole("button", { name: "Wait, I need more time" })
+        screen.getByRole("button", { name: "I'm not ready yet." })
       )
       void view
     })

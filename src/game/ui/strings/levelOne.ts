@@ -2,11 +2,12 @@ export const LEVEL_ONE_URGENT_SECONDS = 30
 export const LEVEL_ONE_FEEDBACK_DURATION_MS = 2_000
 
 export const levelOneCopy = {
-  title: "Architect Level 1",
-  instructionsTitle: "Architect Level 1",
+  title: "",
+  instructionsTitle: "",
   instructionsIntro:
     "Complete the missing lyrics before the 120-second round ends.",
-  instructionsDraw: "Choose Draw next lyric when you are ready for a prompt.",
+  instructionsDraw:
+    "Your first lyric is ready when the round starts. Choose Draw next lyric after each solved or passed lyric.",
   instructionsScoring:
     "The faster you answer, the more points your team earns: 150, 125, 105, 100, 95, 90, or 75 points per lyric.",
   instructionsPassing:
@@ -14,7 +15,7 @@ export const levelOneCopy = {
   instructionsTeamwork:
     "Each player draws independently, and passing queues a copy for the teammate when a duplicate is not already active.",
   ready: "Ready",
-  waiting: "Wait, I need more time",
+  waiting: "I'm not ready yet.",
   drawNext: "Draw next lyric",
   answer: "Answer",
   pass: "Pass",
@@ -29,7 +30,7 @@ export const levelOneCopy = {
   incorrect: "Not quite. Try again.",
   correct: "Correct!",
   roundComplete: "Round complete",
-  noActiveLyric: "No lyric currently active",
+  noActiveLyric: "No lyric is active. A new lyric will appear when ready.",
   passConfirmTitle: "Pass this lyric?",
   passConfirmBody:
     "Passing sends this lyric to your teammate. It also forfeits the team's +500 zero-pass completion bonus for this round.",

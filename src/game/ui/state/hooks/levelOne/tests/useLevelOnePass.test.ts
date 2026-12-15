@@ -11,6 +11,7 @@ describe("useLevelOnePass", () => {
       queuedForPlayerId: string
       droppedDuplicate: boolean
     } | null>
+    let onPrefetch: () => Promise<unknown>
     let state: ReturnType<typeof useLevelOnePass>
 
     beforeEach(async () => {
@@ -19,7 +20,8 @@ describe("useLevelOnePass", () => {
         queuedForPlayerId: "player-2",
         droppedDuplicate: false,
       })
-      const hook = renderHook(() => useLevelOnePass(onPass))
+      onPrefetch = vi.fn().mockResolvedValue(undefined)
+      const hook = renderHook(() => useLevelOnePass(onPass, onPrefetch))
       act(() => hook.result.current.setPassOpen(true))
       await act(async () => {
         await hook.result.current.confirmPass()
@@ -33,6 +35,10 @@ describe("useLevelOnePass", () => {
 
     it("closes the confirmation", () => {
       expect(state.passOpen).toBe(false)
+    })
+
+    it("prefetches the next lyric after a successful pass", () => {
+      expect(onPrefetch).toHaveBeenCalledOnce()
     })
   })
 

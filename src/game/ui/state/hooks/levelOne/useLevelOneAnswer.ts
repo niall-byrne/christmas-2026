@@ -10,7 +10,8 @@ import {
 
 export function useLevelOneAnswer(
   gameId: string,
-  onAnswer: (answer: string) => Promise<LevelOneAnswerResponse | null>
+  onAnswer: (answer: string) => Promise<LevelOneAnswerResponse | null>,
+  onPrefetch?: () => Promise<unknown>
 ) {
   const [answer, setAnswer] = useState("")
   const [answerError, setAnswerError] = useState<string | null>(null)
@@ -48,6 +49,7 @@ export function useLevelOneAnswer(
       gameSoundEvents.success(gameId)
       setAnswer("")
       setFeedback(levelOneCopy.award(result.award))
+      await onPrefetch?.()
     } else {
       gameSoundEvents.failure(gameId)
       setAnswerError(levelOneCopy.incorrect)

@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type {
   LevelOneAnswerResponse,
   LevelOneDoneResponse,
@@ -11,19 +11,35 @@ import type {
 import { gameClientState } from "@/game/ui/state/clientState"
 import { levelOneCopy } from "@/game/ui/strings/levelOne"
 
-async function readLevelOneError(response: Response): Promise<string> {
+async function readLevelOneError(
+  response: Response
+): Promise<{ message: string; noActiveItem: boolean }> {
   try {
     const body: unknown = await response.clone().json()
+    if (
+      typeof body === "object" &&
+      body !== null &&
+      "code" in body &&
+      body.code === "NO_ACTIVE_ITEM"
+    ) {
+      return {
+        message: "",
+        noActiveItem: true,
+      }
+    }
     if (
       typeof body === "object" &&
       body !== null &&
       "message" in body &&
       typeof body.message === "string"
     ) {
-      return body.message
+      return { message: body.message, noActiveItem: false }
     }
   } catch {}
-  return `Request failed (${response.status}).`
+  return {
+    message: `Request failed (${response.status}).`,
+    noActiveItem: false,
+  }
 }
 
 export function useLevelOneController(gameId: string) {
@@ -34,6 +50,7 @@ export function useLevelOneController(gameId: string) {
   const [terminalError, setTerminalError] = useState<
     "unauthorized" | "not-found" | null
   >(null)
+  const inFlightRef = useRef(false)
 
   const observeServerTime = useCallback((response: Response) => {
     const dateHeader = response.headers.get("Date")
@@ -110,6 +127,8 @@ export function useLevelOneController(gameId: string) {
 
   const mutate = useCallback(
     async <T>(path: string, options?: RequestInit): Promise<T | null> => {
+      if (inFlightRef.current) return null
+      inFlightRef.current = true
       setMutationError(null)
       setInFlight(true)
       try {
@@ -126,7 +145,8 @@ export function useLevelOneController(gameId: string) {
           return null
         }
         if (!response.ok) {
-          setMutationError(await readLevelOneError(response))
+          const error = await readLevelOneError(response)
+          setMutationError(error.message)
           await refreshMutationSnapshot()
           return null
         }
@@ -137,6 +157,7 @@ export function useLevelOneController(gameId: string) {
         setMutationError(levelOneCopy.unexpectedError)
         return null
       } finally {
+        inFlightRef.current = false
         setInFlight(false)
       }
     },

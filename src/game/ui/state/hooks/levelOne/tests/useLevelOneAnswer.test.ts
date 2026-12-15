@@ -61,6 +61,7 @@ describe("useLevelOneAnswer", () => {
       teamScore: number
       tier: string | null
     } | null>
+    let onPrefetch: () => Promise<unknown>
     let state: ReturnType<typeof useLevelOneAnswer>
 
     beforeEach(async () => {
@@ -71,8 +72,9 @@ describe("useLevelOneAnswer", () => {
         tier: "gold",
       })
       vi.spyOn(gameSoundEvents, "success")
+      onPrefetch = vi.fn().mockResolvedValue(undefined)
       const hook = renderHook(() =>
-        useLevelOneAnswer(TEST_FIXTURES.gameId, onAnswer)
+        useLevelOneAnswer(TEST_FIXTURES.gameId, onAnswer, onPrefetch)
       )
       act(() => hook.result.current.setAnswer("  Silent  Night  "))
       await act(async () => {
@@ -92,6 +94,10 @@ describe("useLevelOneAnswer", () => {
 
     it("publishes the correct-answer sound", () => {
       expect(gameSoundEvents.success).toHaveBeenCalledWith(TEST_FIXTURES.gameId)
+    })
+
+    it("prefetches the next lyric after a correct answer", () => {
+      expect(onPrefetch).toHaveBeenCalledOnce()
     })
   })
 

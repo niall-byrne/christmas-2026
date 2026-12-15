@@ -49,11 +49,16 @@ export function LevelOneExperience({
         mutationError={controller.mutationError}
         onReady={() => void readiness.setReadyForRound()}
         onWait={() => void readiness.waitForRound()}
+        countdownEndsAt={null}
+        serverOffsetMs={controller.serverOffsetMs}
       />
     )
   }
 
-  if (levelOne.roundStatus === "level_instructions") {
+  if (
+    levelOne.roundStatus === "level_instructions" ||
+    levelOne.roundStatus === "level_countdown"
+  ) {
     return (
       <LevelOneInstructionsScreen
         ready={readiness.ready}
@@ -61,6 +66,12 @@ export function LevelOneExperience({
         mutationError={controller.mutationError}
         onReady={() => void readiness.setReadyForRound()}
         onWait={() => void readiness.waitForRound()}
+        countdownEndsAt={
+          levelOne.roundStatus === "level_countdown"
+            ? levelOne.roundEndsAt
+            : null
+        }
+        serverOffsetMs={controller.serverOffsetMs}
       />
     )
   }

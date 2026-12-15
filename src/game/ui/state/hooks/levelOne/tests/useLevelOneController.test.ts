@@ -145,7 +145,7 @@ describe("useLevelOneController", () => {
     })
   })
 
-  describe("when a mutation returns a structured error", () => {
+  describe("when a mutation reports no active lyric", () => {
     let state: { current: ReturnType<typeof useLevelOneController> }
 
     beforeEach(async () => {
@@ -171,8 +171,8 @@ describe("useLevelOneController", () => {
       state = hook.result
     })
 
-    it("stores the server mutation message inline", () => {
-      expect(state.current.mutationError).toBe("No active lyric")
+    it("keeps no-active-item out of the mutation error presentation", () => {
+      expect(state.current.mutationError).toBe("")
     })
   })
 

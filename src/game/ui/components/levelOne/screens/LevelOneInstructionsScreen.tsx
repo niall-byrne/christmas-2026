@@ -9,12 +9,16 @@ export function LevelOneInstructionsScreen({
   mutationError,
   onReady,
   onWait,
+  countdownEndsAt,
+  serverOffsetMs,
 }: {
   ready: boolean | null
   inFlight: boolean
   mutationError: string | null
   onReady: () => void
   onWait: () => void
+  countdownEndsAt?: string | null
+  serverOffsetMs?: number
 }) {
   return (
     <LevelInstructionsScreen
@@ -28,6 +32,8 @@ export function LevelOneInstructionsScreen({
       waitingLabel={levelOneCopy.waiting}
       workingLabel={levelOneCopy.advancing}
       loadingLabel={levelOneCopy.loadingReadiness}
+      countdownEndsAt={countdownEndsAt}
+      serverOffsetMs={serverOffsetMs}
       onReady={onReady}
       onWait={onWait}
     >
