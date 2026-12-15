@@ -16,6 +16,7 @@ export interface QrCodeStepOptions {
   readonly width: number
   readonly margin: number
   readonly extension?: string
+  readonly skipWhenOptionKey?: string
 }
 
 export class QrCodeStep extends BaseStep {
@@ -26,6 +27,17 @@ export class QrCodeStep extends BaseStep {
   async run(
     context: Readonly<Record<string, unknown>>
   ): Promise<Record<string, unknown>> {
+    const options = context.options
+    if (
+      this.options.skipWhenOptionKey &&
+      typeof options === "object" &&
+      options !== null &&
+      (options as Record<string, unknown>)[this.options.skipWhenOptionKey] ===
+        true
+    ) {
+      return {}
+    }
+
     const url = context[this.options.urlKey]
     if (!(url instanceof URL)) {
       throw new CliBaseError(

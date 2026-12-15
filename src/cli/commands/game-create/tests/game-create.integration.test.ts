@@ -131,6 +131,19 @@ describe("game-create integration", () => {
     })
   })
 
+  describe("when --json-file provides the input", () => {
+    let exitCode: number
+
+    beforeEach(async () => {
+      exitCode = await command.run(["--json-file", "./games/family.json"])
+    })
+
+    it("uses the named JSON input without prompting", () => {
+      expect(exitCode).toBe(0)
+      expect(readFileMock).toHaveBeenCalledWith("./games/family.json", "utf8")
+    })
+  })
+
   describe("when --url overrides HOST", () => {
     let exitCode: number
 
@@ -213,6 +226,70 @@ describe("game-create integration", () => {
 
     it("does not send a request for invalid game data", () => {
       expect(fetchMock).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("when --json-output is provided without an input file", () => {
+    let exitCode: number
+
+    beforeEach(async () => {
+      inputMock
+        .mockResolvedValueOnce(TEST_FIXTURES.game.name)
+        .mockResolvedValueOnce(TEST_FIXTURES.game.bonusCard)
+        .mockResolvedValueOnce(TEST_FIXTURES.game.cards[0].recipient)
+        .mockResolvedValueOnce(TEST_FIXTURES.game.cards[0].identifier)
+        .mockResolvedValueOnce(TEST_FIXTURES.game.cards[1].recipient)
+        .mockResolvedValueOnce(TEST_FIXTURES.game.cards[1].identifier)
+      passwordMock.mockResolvedValueOnce(TEST_FIXTURES.game.password)
+      confirmMock.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+      exitCode = await command.run(["--json-output"])
+    })
+
+    it("prompts for game data, creates and opens the QR code, and outputs recreation JSON", () => {
+      expect(exitCode).toBe(0)
+      expect(inputMock).toHaveBeenCalled()
+      expect(passwordMock).toHaveBeenCalled()
+      expect(fetchMock).toHaveBeenCalled()
+      expect(openMock).toHaveBeenCalled()
+      expect(mkdtempMock).toHaveBeenCalled()
+      expect(toFileMock).toHaveBeenCalled()
+      const joinUrl = new URL(
+        `/play/game/${TEST_FIXTURES.gameId}`,
+        TEST_FIXTURES.host
+      )
+      joinUrl.searchParams.set("password", TEST_FIXTURES.game.password)
+      expect(consoleLogSpy).toHaveBeenCalledWith(
+        JSON.stringify(TEST_FIXTURES.game)
+      )
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        `Players can join here: ${joinUrl.toString()}`
+      )
+    })
+  })
+
+  describe("when --json-output is provided", () => {
+    let exitCode: number
+
+    beforeEach(async () => {
+      exitCode = await command.run([...TEST_FIXTURES.args, "--json-output"])
+    })
+
+    it("creates and opens the QR code, and outputs recreation JSON", () => {
+      expect(exitCode).toBe(0)
+      expect(openMock).toHaveBeenCalled()
+      expect(mkdtempMock).toHaveBeenCalled()
+      expect(toFileMock).toHaveBeenCalled()
+      const joinUrl = new URL(
+        `/play/game/${TEST_FIXTURES.gameId}`,
+        TEST_FIXTURES.host
+      )
+      joinUrl.searchParams.set("password", TEST_FIXTURES.game.password)
+      expect(consoleLogSpy).toHaveBeenCalledWith(
+        JSON.stringify(TEST_FIXTURES.game)
+      )
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        `Players can join here: ${joinUrl.toString()}`
+      )
     })
   })
 

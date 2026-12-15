@@ -15,7 +15,7 @@ class TestCommand extends ConfigDrivenCliCommand<CliCommandConfig> {
     super(config)
   }
 
-  parse(args: readonly string[]): Partial<Record<string, string>> {
+  parse(args: readonly string[]): Partial<Record<string, string | boolean>> {
     return this.parseArguments(args)
   }
 
@@ -23,7 +23,7 @@ class TestCommand extends ConfigDrivenCliCommand<CliCommandConfig> {
     return this.loadEnvironment()
   }
 
-  collect(options: Record<string, string>) {
+  collect(options: Record<string, string | boolean>) {
     return this.collectPromptAnswers(options)
   }
 
@@ -39,7 +39,7 @@ class TestCommand extends ConfigDrivenCliCommand<CliCommandConfig> {
   }
 
   executeWorkflow(
-    options: Record<string, string>,
+    options: Record<string, string | boolean>,
     answers: Record<string, unknown>
   ) {
     return this.execute(options, answers)
@@ -76,7 +76,7 @@ describe("ConfigDrivenCliCommand", () => {
 
   describe("when parsing command arguments", () => {
     describe("when all options have values", () => {
-      let parsed: Partial<Record<string, string>>
+      let parsed: Partial<Record<string, string | boolean>>
 
       beforeEach(() => {
         parsed = command.parse([
@@ -92,6 +92,49 @@ describe("ConfigDrivenCliCommand", () => {
           file: TEST_FIXTURES.gameFile,
           url: TEST_FIXTURES.origin,
         })
+      })
+    })
+
+    describe("when a boolean option is provided", () => {
+      let parsed: Partial<Record<string, string | boolean>>
+
+      beforeEach(() => {
+        const booleanCommand = new TestCommand({
+          usage: TEST_FIXTURES.usage,
+          optionMap: { "--json-output": "jsonOutput" },
+          booleanOptions: ["jsonOutput"],
+          environmentFiles: [],
+        })
+        parsed = booleanCommand.parse(["--json-output"])
+      })
+
+      it("maps the flag to true without consuming another argument", () => {
+        expect(parsed).toEqual({ jsonOutput: true })
+      })
+    })
+
+    describe("when one of multiple prompt bypass options is present", () => {
+      let answers: Record<string, unknown>
+
+      beforeEach(async () => {
+        const promptedCommand = new TestCommand({
+          usage: TEST_FIXTURES.usage,
+          optionMap: TEST_FIXTURES.options,
+          environmentFiles: [],
+          interactivePromptConfig: {
+            whenOptionMissing: ["file", "jsonOutput"],
+            steps: [
+              {
+                run: vi.fn(async () => ({ name: "Unexpected prompt" })),
+              },
+            ],
+          },
+        })
+        answers = await promptedCommand.collect({ jsonOutput: true })
+      })
+
+      it("skips prompts", () => {
+        expect(answers).toEqual({})
       })
     })
 

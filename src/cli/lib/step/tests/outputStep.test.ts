@@ -29,6 +29,40 @@ describe("OutputStep", () => {
     })
   })
 
+  describe("when JSON output and JSON lines are configured", () => {
+    let consoleLogSpy: ReturnType<typeof vi.spyOn>
+    let consoleErrorSpy: ReturnType<typeof vi.spyOn>
+
+    beforeEach(async () => {
+      consoleLogSpy = vi.spyOn(console, "log").mockImplementation(() => {})
+      consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+      const step = new OutputStep({
+        lines: [],
+        jsonKey: "gameData",
+        jsonOptionKey: "jsonOutput",
+        jsonLines: [
+          () => "Players can join here: https://games.test/play/game/123",
+        ],
+      })
+      await step.run({
+        options: { jsonOutput: true },
+        gameData: TEST_FIXTURES.context,
+      })
+    })
+
+    it("prints only the recreation object on stdout", () => {
+      expect(consoleLogSpy).toHaveBeenCalledWith(
+        JSON.stringify(TEST_FIXTURES.context)
+      )
+    })
+
+    it("prints human-readable JSON lines on stderr", () => {
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        "Players can join here: https://games.test/play/game/123"
+      )
+    })
+  })
+
   describe("when no output lines are configured", () => {
     let consoleLogSpy: ReturnType<typeof vi.spyOn>
     let result: Record<string, unknown>
