@@ -131,6 +131,19 @@ describe("game-create integration", () => {
     })
   })
 
+  describe("when --json-file provides the input", () => {
+    let exitCode: number
+
+    beforeEach(async () => {
+      exitCode = await command.run(["--json-file", "./games/family.json"])
+    })
+
+    it("uses the named JSON input without prompting", () => {
+      expect(exitCode).toBe(0)
+      expect(readFileMock).toHaveBeenCalledWith("./games/family.json", "utf8")
+    })
+  })
+
   describe("when --url overrides HOST", () => {
     let exitCode: number
 
@@ -213,6 +226,44 @@ describe("game-create integration", () => {
 
     it("does not send a request for invalid game data", () => {
       expect(fetchMock).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("when --json-output is provided without an input file", () => {
+    let exitCode: number
+
+    beforeEach(async () => {
+      exitCode = await command.run(["--json-output"])
+    })
+
+    it("skips prompts and returns an input validation error", () => {
+      expect(exitCode).toBe(1)
+      expect(inputMock).not.toHaveBeenCalled()
+      expect(passwordMock).not.toHaveBeenCalled()
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(consoleLogSpy).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("when --json-output is provided", () => {
+    let exitCode: number
+
+    beforeEach(async () => {
+      exitCode = await command.run([...TEST_FIXTURES.args, "--json-output"])
+    })
+
+    it("outputs the create response as JSON and skips the browser", () => {
+      expect(exitCode).toBe(0)
+      expect(openMock).not.toHaveBeenCalled()
+      expect(mkdtempMock).not.toHaveBeenCalled()
+      expect(toFileMock).not.toHaveBeenCalled()
+      expect(consoleLogSpy).toHaveBeenCalledWith(
+        JSON.stringify({
+          gameId: TEST_FIXTURES.gameId,
+          name: TEST_FIXTURES.game.name,
+          level: 0,
+        })
+      )
     })
   })
 

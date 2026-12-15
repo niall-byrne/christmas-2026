@@ -11,6 +11,7 @@ export interface PostJsonStepOptions {
   readonly contentType: string
   readonly successStatus: number
   readonly parseSuccess: (payload: unknown) => unknown
+  readonly responseKey?: string
 }
 
 export class PostJsonStep extends BaseStep {
@@ -55,6 +56,9 @@ export class PostJsonStep extends BaseStep {
 
     return {
       [this.options.outputKey]: this.options.parseSuccess(payload),
+      ...(this.options.responseKey
+        ? { [this.options.responseKey]: payload }
+        : {}),
     }
   }
 

@@ -4,6 +4,7 @@ import { CliBaseError } from "@/cli/lib/error/bases/cliBaseError"
 export abstract class BaseCliConfig implements CliCommandConfig {
   abstract readonly usage: string
   abstract readonly optionMap: Readonly<Record<string, string>>
+  readonly booleanOptions?: readonly string[]
   abstract readonly environmentFiles: readonly string[]
 
   protected getContextRecord(
@@ -26,6 +27,14 @@ export abstract class BaseCliConfig implements CliCommandConfig {
       throw new CliBaseError(`Cannot read workflow value: ${key}`)
     }
     return value
+  }
+
+  protected getBooleanOption(
+    context: Readonly<Record<string, unknown>>,
+    key: string
+  ): boolean {
+    const value = this.getContextRecord(context, "options")[key]
+    return value === true
   }
 
   protected getOption(

@@ -13,13 +13,14 @@ export interface CliCommandConfig<
 > {
   readonly usage: string
   readonly optionMap: OptionMap
+  readonly booleanOptions?: readonly string[]
   readonly environmentFiles: readonly string[]
   readonly workflowSteps?: readonly CliStep[]
   readonly interactivePromptConfig?: CliPromptConfig & {
-    readonly whenOptionMissing?: string
+    readonly whenOptionMissing?: string | readonly string[]
   }
 }
 
 export type CliCommandOptions<Config extends CliCommandConfig> = Partial<
-  Record<Config["optionMap"][keyof Config["optionMap"]], string>
+  Record<Config["optionMap"][keyof Config["optionMap"]], string | boolean>
 >

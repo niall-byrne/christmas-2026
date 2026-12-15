@@ -25,13 +25,17 @@ import { ValidateStep } from "@/cli/lib/step/validateStep"
 
 class GameCreateConfig extends BaseCliConfig {
   readonly usage =
-    "Usage: npm run game:create [--file <path>] [--url <origin>] [--out <path>]"
+    "Usage: npm run game:create [--json-file <path>|--file <path>] [--url <origin>] [--out <path>] [--json-output]"
 
   readonly optionMap = {
     "--file": "file",
+    "--json-file": "file",
     "--url": "url",
     "--out": "out",
+    "--json-output": "jsonOutput",
   } as const
+
+  readonly booleanOptions = ["jsonOutput"] as const
 
   readonly environmentFiles = [".env.local", ".env"]
 
@@ -70,6 +74,7 @@ class GameCreateConfig extends BaseCliConfig {
       contentType: "application/json",
       successStatus: 201,
       parseSuccess: (payload) => gameCreateResponseParse(payload, "gameId"),
+      responseKey: "gameResponse",
     }),
     new CreateJoinUrlStep({
       originKey: "origin",
@@ -89,9 +94,12 @@ class GameCreateConfig extends BaseCliConfig {
       width: 512,
       margin: 2,
       extension: ".png",
+      skipWhenOptionKey: "jsonOutput",
     }),
-    new OpenFileStep("qrPath"),
+    new OpenFileStep("qrPath", "jsonOutput"),
     new OutputStep({
+      jsonKey: "gameResponse",
+      jsonOptionKey: "jsonOutput",
       lines: [
         () => "Your game is ready!",
         (context) => `Game ID: ${this.getContextString(context, "gameId")}`,
@@ -155,7 +163,7 @@ class GameCreateConfig extends BaseCliConfig {
   ]
 
   readonly interactivePromptConfig = {
-    whenOptionMissing: "file",
+    whenOptionMissing: ["file", "jsonOutput"],
     introduction: "Let's setup a new game...",
     steps: this.interactivePromptConfigSteps,
   }

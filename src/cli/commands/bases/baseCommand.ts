@@ -37,13 +37,21 @@ export abstract class ConfigDrivenCliCommand<
   }
 
   protected parseArguments(args: readonly string[]): CliCommandOptions<Config> {
-    const parsed: Record<string, string> = {}
+    const parsed: Record<string, string | boolean> = {}
 
     for (let index = 0; index < args.length; index += 1) {
       const flag = args[index]
       const option = this.config.optionMap[flag]
       if (typeof option !== "string") {
         throw CliArgumentError.unknownOption(flag, this.config.usage)
+      }
+
+      if (this.config.booleanOptions?.includes(option)) {
+        if (Object.hasOwn(parsed, option)) {
+          throw CliArgumentError.repeatedOption(flag, this.config.usage)
+        }
+        parsed[option] = true
+        continue
       }
 
       const value = args[index + 1]
@@ -65,11 +73,12 @@ export abstract class ConfigDrivenCliCommand<
     options: CliCommandOptions<Config>
   ): Promise<Record<string, unknown>> {
     const prompt = this.config.interactivePromptConfig
-    if (
-      !prompt ||
-      (prompt.whenOptionMissing !== undefined &&
-        Object.hasOwn(options, prompt.whenOptionMissing))
-    ) {
+    if (!prompt) return {}
+
+    const whenMissing = prompt.whenOptionMissing
+    const provided =
+      typeof whenMissing === "string" ? [whenMissing] : (whenMissing ?? [])
+    if (provided.some((key) => Object.hasOwn(options, key))) {
       return {}
     }
 
