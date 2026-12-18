@@ -13,6 +13,8 @@ export const redisKeys = {
     redisKeys.playerNames(gameId),
     redisKeys.levelOne(gameId),
     redisKeys.levelOneReady(gameId),
+    redisKeys.levelTwo(gameId),
+    redisKeys.levelTwoReady(gameId),
   ],
   gamePlayer: (gameId: string, playerId: string) =>
     `game:${gameId}:player:${playerId}`,
@@ -30,6 +32,10 @@ export const redisKeys = {
   levelOneReady: (gameId: string) => `${redisKeys.levelOne(gameId)}:ready`,
   levelOneTeamPassed: (gameId: string, teamId: string) =>
     `${redisKeys.levelOne(gameId)}:team:${teamId}:passed`,
+  levelTwo: (gameId: string) => `${redisKeys.game(gameId)}:level:2`,
+  levelTwoReady: (gameId: string) => `${redisKeys.levelTwo(gameId)}:ready`,
+  levelTwoTeam: (gameId: string, teamId: string) =>
+    `${redisKeys.levelTwo(gameId)}:team:${teamId}`,
   messageRateLimit: (gameId: string, playerId: string) =>
     `game:${gameId}:msg-rl:${playerId}`,
   player: (gameId: string, playerId: string) =>

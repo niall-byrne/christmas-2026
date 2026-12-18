@@ -95,4 +95,69 @@ test.describe("Level One recap", () => {
       expect(state.levels[1]!.roundStatus).toBe("level_complete")
     })
   })
+
+  test.describe("when the parent game has a remaining TTL", () => {
+    const TEST_TTL_MS = 300_000
+
+    async function advanceToLevelTwo() {
+      expect(
+        await redis.pexpire(redisKeys.game(scenario.gameId), TEST_TTL_MS)
+      ).toBe(1)
+      const response = await scenario.aliceSession.post(
+        gameApiPaths.levelOneDone(scenario.gameId)
+      )
+      expect(response.status()).toBe(200)
+    }
+
+    test("propagates the TTL to the Level Two hash and team hash", async () => {
+      await advanceToLevelTwo()
+
+      const rootTtl = await redis.pttl(redisKeys.game(scenario.gameId))
+      const levelTwoTtl = await redis.pttl(redisKeys.levelTwo(scenario.gameId))
+      const teamTtl = await redis.pttl(
+        redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId)
+      )
+
+      expect(rootTtl).toBeGreaterThan(TEST_TTL_MS - 1_000)
+      expect(levelTwoTtl).toBeGreaterThan(TEST_TTL_MS - 1_000)
+      expect(teamTtl).toBeGreaterThan(TEST_TTL_MS - 1_000)
+      expect(Math.abs(levelTwoTtl - rootTtl)).toBeLessThanOrEqual(50)
+      expect(Math.abs(teamTtl - rootTtl)).toBeLessThanOrEqual(50)
+    })
+
+    test("retains the parent TTL when readiness creates the ready key", async () => {
+      await advanceToLevelTwo()
+      expect(
+        (
+          await scenario.aliceSession.post(
+            gameApiPaths.levelTwoRole(scenario.gameId),
+            { data: { role: "planter" } }
+          )
+        ).status()
+      ).toBe(200)
+      expect(
+        (
+          await scenario.bobSession.post(
+            gameApiPaths.levelTwoRole(scenario.gameId),
+            { data: { role: "decorator" } }
+          )
+        ).status()
+      ).toBe(200)
+      expect(
+        (
+          await scenario.aliceSession.post(
+            gameApiPaths.levelTwoReady(scenario.gameId)
+          )
+        ).status()
+      ).toBe(200)
+
+      const rootTtl = await redis.pttl(redisKeys.game(scenario.gameId))
+      const readyTtl = await redis.pttl(
+        redisKeys.levelTwoReady(scenario.gameId)
+      )
+
+      expect(readyTtl).toBeGreaterThan(0)
+      expect(Math.abs(readyTtl - rootTtl)).toBeLessThanOrEqual(50)
+    })
+  })
 })

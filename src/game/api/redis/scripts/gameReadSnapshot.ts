@@ -2,17 +2,25 @@ import "server-only"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 import { levelOneClock } from "@/game/api/redis/scripts/levelOneClock"
 import { levelOneValidation } from "@/game/api/redis/scripts/levelOneValidation"
+import { levelTwoClock } from "@/game/api/redis/scripts/levelTwoClock"
+import { levelTwoValidation } from "@/game/api/redis/scripts/levelTwoValidation"
+import { LEVEL_TWO_TUNING } from "@/contracts/game/api/data/levelTwo"
 
 export const gameReadSnapshotScript = `
   ${levelOneClock}
   ${levelOneValidation}
-  if redis.call("TYPE", KEYS[1]).ok ~= "hash" then return { "INVALID_GAME_STATE" } end
+  ${levelTwoClock}
+  ${levelTwoValidation}
+  local gameType = redis.call("TYPE", KEYS[1]).ok
+  if gameType == "none" then return { "${GAME_SCRIPT_RESULT.NOT_FOUND}" } end
+  if gameType ~= "hash" then return { "INVALID_GAME_STATE" } end
   local gameHash = redis.call("HGETALL", KEYS[1])
   if #gameHash == 0 then
     return { "${GAME_SCRIPT_RESULT.NOT_FOUND}" }
   end
 
   local expired = "0"
+  local countdownStarted = "0"
   local level = redis.call("HGET", KEYS[1], "level")
   local levelOnePhase
   local levelOneDeadlineMs
@@ -58,6 +66,93 @@ export const gameReadSnapshotScript = `
   local cardsHash = redis.call("HGETALL", KEYS[2])
   local teamIds = redis.call("SMEMBERS", KEYS[3])
   local gamePlayerIds = redis.call("SMEMBERS", KEYS[4])
+
+  local levelTwo = { "0" }
+  if levelNumber and levelNumber >= 2 then
+    local levelTwoKey = KEYS[1] .. ":level:2"
+    local levelTwoType = redis.call("TYPE", levelTwoKey).ok
+    if levelTwoType ~= "hash" then
+      if level == "2" or levelTwoType ~= "none" then
+        return { "INVALID_GAME_STATE" }
+      end
+    else
+    local levelTwoPhase, levelTwoStartedMs, levelTwoDeadlineMs = levelTwoPhaseState(levelTwoKey)
+    if not levelTwoPhase then return { "INVALID_GAME_STATE" } end
+    if redis.call("TYPE", KEYS[3]).ok ~= "set"
+      or redis.call("TYPE", KEYS[4]).ok ~= "set" then
+      return { "INVALID_GAME_STATE" }
+    end
+    for _, teamId in ipairs(teamIds) do
+      local levelTwoTeamKey = levelTwoKey .. ":team:" .. teamId
+      if redis.call("TYPE", levelTwoTeamKey).ok ~= "hash"
+        or not levelTwoTeamValid(levelTwoTeamKey) then
+        return { "INVALID_GAME_STATE" }
+      end
+    end
+    local readinessByPlayerId = {}
+    for _, playerId in ipairs(gamePlayerIds) do
+      local ready = redis.call("HGET", levelTwoKey, "readiness:" .. playerId)
+      if ready ~= "true" and ready ~= "false" then
+        return { "INVALID_GAME_STATE" }
+      end
+      readinessByPlayerId[playerId] = ready
+    end
+
+    local countdownNormalized
+    levelTwoPhase, levelTwoStartedMs, levelTwoDeadlineMs, countdownNormalized = normalizeLevelTwoCountdown(KEYS[1], levelTwoKey, levelTwoPhase, levelTwoStartedMs, levelTwoDeadlineMs, true)
+    if countdownNormalized then
+      gameHash = redis.call("HGETALL", KEYS[1])
+      for _, playerId in ipairs(gamePlayerIds) do
+        readinessByPlayerId[playerId] = "false"
+      end
+      if levelTwoPhase == "level_in_progress" then
+        countdownStarted = "1"
+      else
+        expired = "1"
+      end
+    end
+
+    local levelTwoReadiness = {}
+    for _, playerId in ipairs(gamePlayerIds) do
+      local ready = readinessByPlayerId[playerId]
+      if levelTwoPhase ~= "level_instructions" and ready == "true" then
+        return { "INVALID_GAME_STATE" }
+      end
+      table.insert(levelTwoReadiness, { playerId, ready == "true" and "1" or "0" })
+    end
+
+    local levelTwoTeams = {}
+    for _, teamId in ipairs(teamIds) do
+      local levelTwoTeamKey = levelTwoKey .. ":team:" .. teamId
+      if redis.call("TYPE", levelTwoTeamKey).ok ~= "hash"
+        or not levelTwoTeamValid(levelTwoTeamKey) then
+        return { "INVALID_GAME_STATE" }
+      end
+      table.insert(levelTwoTeams, { teamId, redis.call("HGETALL", levelTwoTeamKey) })
+    end
+
+    if level == "2" and levelTwoPhase == "level_in_progress" then
+      local _, _, levelTwoEndsMs = levelTwoPhaseState(levelTwoKey)
+      local nowMs = levelTwoNow()
+      if nowMs >= levelTwoEndsMs then
+        redis.call("HSET", levelTwoKey,
+          "roundStatus", "level_complete",
+          "completedAt", levelTwoIso(levelTwoEndsMs))
+        redis.call("HINCRBY", KEYS[1], "revision", 1)
+        gameHash = redis.call("HGETALL", KEYS[1])
+        expired = "1"
+      end
+    end
+
+    levelTwo = {
+      "1",
+      redis.call("HGETALL", levelTwoKey),
+      levelTwoReadiness,
+      levelTwoTeams
+    }
+    end
+  end
+
   local teams = {}
   local teamPrefix = KEYS[1] .. ":team:"
 
@@ -127,6 +222,8 @@ export const gameReadSnapshotScript = `
     unassigned,
     gamePlayerIds,
     levelOne,
-    expired
+    levelTwo,
+    expired,
+    countdownStarted
   }
 `

@@ -36,6 +36,8 @@ export class LevelOneDoneService {
         redisKeys.gamePlayer(input.gameId, input.player.playerId),
         redisKeys.players(input.gameId),
         redisKeys.levelOne(input.gameId),
+        redisKeys.levelTwo(input.gameId),
+        redisKeys.teams(input.gameId),
       ],
       [input.player.playerId]
     )

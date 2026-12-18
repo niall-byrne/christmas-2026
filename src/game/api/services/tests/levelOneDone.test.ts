@@ -56,6 +56,8 @@ describe("LevelOneDoneService", () => {
         ),
         redisKeys.players(TEST_FIXTURES.gameId),
         redisKeys.levelOne(TEST_FIXTURES.gameId),
+        redisKeys.levelTwo(TEST_FIXTURES.gameId),
+        redisKeys.teams(TEST_FIXTURES.gameId),
       ],
       [TEST_FIXTURES.player.playerId]
     )
