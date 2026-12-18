@@ -485,6 +485,39 @@ describe("game schemas", () => {
             passedAnyByTeamId: { [VALID_TEAM_ID]: false },
             completionBonusAwardedByTeamId: { [VALID_TEAM_ID]: false },
           },
+          2: {
+            roundStatus: "level_complete",
+            roundStartedAt: "2026-12-13T21:00:00.000Z",
+            roundEndsAt: "2026-12-13T21:02:00.000Z",
+            completedAt: "2026-12-13T21:02:00.000Z",
+            readinessByPlayerId: { [VALID_PLAYER_ID]: false },
+            teamsById: {
+              [VALID_TEAM_ID]: {
+                planterPlayerId: VALID_PLAYER_ID,
+                decoratorPlayerId: "b2c3d4e5f6g7h8i9j0k1l2m3",
+                levelTwoPoints: 0,
+                remainingExpensiveOrnaments: 4,
+                lastDropAt: null,
+                tree: {
+                  positionX: 0,
+                  mode: "idle",
+                  plantReadyAt: null,
+                  stationarySince: null,
+                  tackledUntil: null,
+                  lastMovedAt: null,
+                  lastUpdatedAt: null,
+                },
+                dog: {
+                  status: "hidden",
+                  positionX: 100,
+                  spawnedAt: null,
+                  lastUpdatedAt: null,
+                },
+                hungOrnaments: [],
+                activeDrops: [],
+              },
+            },
+          },
         },
       }
 
@@ -564,6 +597,83 @@ describe("game schemas", () => {
             },
           },
         })
+      })
+    })
+
+    describe("when Level Two state is present", () => {
+      let parsed: unknown
+
+      beforeEach(() => {
+        parsed = GameReadResponseSchema.parse({
+          ...basePayload,
+          game: { ...basePayload.game, currentLevel: 2 },
+          levels: {
+            2: {
+              roundStatus: "level_instructions",
+              roundStartedAt: null,
+              roundEndsAt: null,
+              completedAt: null,
+              readinessByPlayerId: { [VALID_PLAYER_ID]: false },
+              teamsById: {
+                [VALID_TEAM_ID]: {
+                  planterPlayerId: VALID_PLAYER_ID,
+                  decoratorPlayerId: null,
+                  levelTwoPoints: 0,
+                  remainingExpensiveOrnaments: 4,
+                  lastDropAt: null,
+                  tree: {
+                    positionX: 0,
+                    mode: "idle",
+                    plantReadyAt: null,
+                    stationarySince: null,
+                    tackledUntil: null,
+                    lastMovedAt: null,
+                    lastUpdatedAt: null,
+                  },
+                  dog: {
+                    status: "hidden",
+                    positionX: 100,
+                    spawnedAt: null,
+                    lastUpdatedAt: null,
+                  },
+                  hungOrnaments: [],
+                  activeDrops: [],
+                },
+              },
+            },
+          },
+        })
+      })
+
+      it("accepts Level Two state in the grouped snapshot", () => {
+        expect(parsed).toMatchObject({
+          levels: { 2: { roundStatus: "level_instructions" } },
+        })
+      })
+    })
+
+    describe("when Level Two omits readiness for a claimed player", () => {
+      let result: ReturnType<typeof GameReadResponseSchema.safeParse>
+
+      beforeEach(() => {
+        result = GameReadResponseSchema.safeParse({
+          ...basePayload,
+          game: { ...basePayload.game, currentLevel: 2 },
+          levels: {
+            2: {
+              roundStatus: "level_instructions",
+              roundStartedAt: null,
+              roundEndsAt: null,
+              completedAt: null,
+              readinessByPlayerId: {},
+              teamsById: {},
+            },
+          },
+        })
+      })
+
+      it("rejects the incomplete Level Two readiness map", () => {
+        expect(result.success).toBe(false)
       })
     })
 

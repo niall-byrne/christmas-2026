@@ -38,6 +38,7 @@ function successSnapshot({
   unassignedPlayers = [],
   registeredPlayerIds,
   levelOne,
+  levelTwo,
 }: {
   game: RedisHash
   cards?: RedisHash
@@ -45,6 +46,7 @@ function successSnapshot({
   unassignedPlayers?: SnapshotPlayerFixture[]
   registeredPlayerIds?: string[]
   levelOne?: unknown[]
+  levelTwo?: unknown[]
 }) {
   const allRegisteredPlayerIds = registeredPlayerIds ?? [
     ...teams.flatMap(({ players = [] }) =>
@@ -62,10 +64,53 @@ function successSnapshot({
             roundStartedAt: "2026-12-12T19:00:00.000Z",
             roundEndsAt: "2026-12-12T19:02:00.000Z",
             completedAt: "2026-12-12T19:02:00.000Z",
+            ...Object.fromEntries(
+              teams.flatMap(({ teamId }) => [
+                [`passedAny:${teamId}`, "false"],
+                [`completionBonus:${teamId}`, "false"],
+              ])
+            ),
           }),
           allRegisteredPlayerIds.map((playerId) => [playerId, [], [], []]),
           allRegisteredPlayerIds.map((playerId) => [playerId, "0"]),
           teams.map(({ teamId }) => [teamId, []]),
+        ]
+      : ["0"]
+
+  const automaticLevelTwo =
+    Number(game.level ?? 0) >= 2
+      ? [
+          "1",
+          hashEntries({
+            roundStatus: "level_complete",
+            roundStartedAt: "2026-12-13T21:00:00.000Z",
+            roundEndsAt: "2026-12-13T21:02:00.000Z",
+            completedAt: "2026-12-13T21:02:00.000Z",
+          }),
+          allRegisteredPlayerIds.map((playerId) => [playerId, "0"]),
+          teams.map(({ teamId, players = [] }) => [
+            teamId,
+            hashEntries({
+              planterPlayerId: players[0]?.playerId ?? "",
+              decoratorPlayerId: players[1]?.playerId ?? "",
+              levelTwoPoints: "0",
+              remainingExpensiveOrnaments: "4",
+              lastDropAt: "",
+              treePositionX: "0",
+              treeMode: "idle",
+              treePlantReadyAt: "",
+              treeStationarySince: "",
+              treeTackledUntil: "",
+              treeLastMovedAt: "",
+              treeLastUpdatedAt: "",
+              dogStatus: "hidden",
+              dogPositionX: "100",
+              dogSpawnedAt: "",
+              dogLastUpdatedAt: "",
+              hungOrnaments: "[]",
+              activeDrops: "[]",
+            }),
+          ]),
         ]
       : ["0"]
 
@@ -87,6 +132,7 @@ function successSnapshot({
     ]),
     allRegisteredPlayerIds,
     levelOne ?? automaticLevelOne,
+    levelTwo ?? automaticLevelTwo,
     "0",
   ]
 }
@@ -415,6 +461,229 @@ describe("GameState", () => {
       })
     })
 
+    describe("when Level Two is active", () => {
+      let state: Awaited<ReturnType<GameState["read"]>>
+
+      beforeEach(async () => {
+        mockRedisClient(
+          successSnapshot({
+            game: {
+              level: "2",
+              revision: "12",
+              created_at: TEST_FIXTURES.createdAt,
+              name: "Holiday Game",
+            },
+            teams: [
+              {
+                teamId: TEST_FIXTURES.teamIds.alpha,
+                hash: { name: "Alpha", color: "#112233", score: "35" },
+                players: [
+                  {
+                    playerId: TEST_FIXTURES.playerIds.alice,
+                    hash: { name: "Alice", ready: "1" },
+                  },
+                  {
+                    playerId: TEST_FIXTURES.playerIds.bob,
+                    hash: { name: "Bob", ready: "1" },
+                  },
+                ],
+              },
+            ],
+            levelTwo: [
+              "1",
+              hashEntries({
+                roundStatus: "level_in_progress",
+                roundStartedAt: "2026-12-13T21:00:00.000Z",
+                roundEndsAt: "2026-12-13T21:02:00.000Z",
+                completedAt: "",
+              }),
+              [
+                [TEST_FIXTURES.playerIds.alice, "0"],
+                [TEST_FIXTURES.playerIds.bob, "0"],
+              ],
+              [
+                [
+                  TEST_FIXTURES.teamIds.alpha,
+                  hashEntries({
+                    planterPlayerId: TEST_FIXTURES.playerIds.alice,
+                    decoratorPlayerId: TEST_FIXTURES.playerIds.bob,
+                    levelTwoPoints: "25",
+                    remainingExpensiveOrnaments: "3",
+                    lastDropAt: "2026-12-13T21:00:30.000Z",
+                    treePositionX: "50",
+                    treeMode: "planted",
+                    treePlantReadyAt: "",
+                    treeStationarySince: "2026-12-13T21:00:30.000Z",
+                    treeTackledUntil: "",
+                    treeLastMovedAt: "",
+                    treeLastUpdatedAt: "2026-12-13T21:00:30.000Z",
+                    dogStatus: "hidden",
+                    dogPositionX: "100",
+                    dogSpawnedAt: "",
+                    dogLastUpdatedAt: "2026-12-13T21:00:30.000Z",
+                    hungOrnaments: JSON.stringify([
+                      {
+                        id: "hung-1",
+                        kind: "expensive",
+                        offsetX: 50,
+                        offsetY: 0,
+                        points: 25,
+                        hungAt: "2026-12-13T21:00:30.000Z",
+                      },
+                    ]),
+                    activeDrops: "[]",
+                  }),
+                ],
+              ],
+            ],
+          })
+        )
+        state = await new GameState(TEST_FIXTURES.gameId).read()
+      })
+
+      it("projects the independent team Level Two snapshot", () => {
+        expect(state?.levels).toMatchObject({
+          2: {
+            roundStatus: "level_in_progress",
+            readinessByPlayerId: {
+              [TEST_FIXTURES.playerIds.alice]: false,
+              [TEST_FIXTURES.playerIds.bob]: false,
+            },
+            teamsById: {
+              [TEST_FIXTURES.teamIds.alpha]: {
+                planterPlayerId: TEST_FIXTURES.playerIds.alice,
+                decoratorPlayerId: TEST_FIXTURES.playerIds.bob,
+                levelTwoPoints: 25,
+                remainingExpensiveOrnaments: 3,
+                tree: { positionX: 50, mode: "planted" },
+                dog: { status: "hidden", positionX: 100 },
+                hungOrnaments: [
+                  { id: "hung-1", kind: "expensive", points: 25 },
+                ],
+                activeDrops: [],
+              },
+            },
+          },
+        })
+      })
+    })
+
+    describe("when an instructions-phase Level Two role is outside the team roster", () => {
+      it("rejects the malformed snapshot", async () => {
+        mockRedisClient(
+          successSnapshot({
+            game: {
+              level: "2",
+              revision: "12",
+              created_at: TEST_FIXTURES.createdAt,
+              name: "Holiday Game",
+            },
+            teams: [
+              {
+                teamId: TEST_FIXTURES.teamIds.alpha,
+                hash: { name: "Alpha", color: "#112233", score: "0" },
+                players: [
+                  {
+                    playerId: TEST_FIXTURES.playerIds.alice,
+                    hash: { name: "Alice", ready: "1" },
+                  },
+                ],
+              },
+            ],
+            levelTwo: [
+              "1",
+              hashEntries({
+                roundStatus: "level_instructions",
+                roundStartedAt: "",
+                roundEndsAt: "",
+                completedAt: "",
+              }),
+              [[TEST_FIXTURES.playerIds.alice, "0"]],
+              [
+                [
+                  TEST_FIXTURES.teamIds.alpha,
+                  hashEntries({
+                    planterPlayerId: TEST_FIXTURES.playerIds.alice,
+                    decoratorPlayerId: TEST_FIXTURES.playerIds.bob,
+                    levelTwoPoints: "0",
+                    remainingExpensiveOrnaments: "4",
+                    treePositionX: "0",
+                    treeMode: "idle",
+                    dogStatus: "hidden",
+                    dogPositionX: "100",
+                    hungOrnaments: "[]",
+                    activeDrops: "[]",
+                  }),
+                ],
+              ],
+            ],
+          })
+        )
+
+        await expect(
+          new GameState(TEST_FIXTURES.gameId).read()
+        ).rejects.toThrow(InvalidGameStateError)
+      })
+    })
+
+    describe("when Level Two role IDs do not match the team roster", () => {
+      it("rejects the malformed snapshot", async () => {
+        mockRedisClient(
+          successSnapshot({
+            game: {
+              level: "2",
+              revision: "12",
+              created_at: TEST_FIXTURES.createdAt,
+              name: "Holiday Game",
+            },
+            teams: [
+              {
+                teamId: TEST_FIXTURES.teamIds.alpha,
+                hash: { name: "Alpha", color: "#112233", score: "0" },
+                players: [
+                  {
+                    playerId: TEST_FIXTURES.playerIds.alice,
+                    hash: { name: "Alice", ready: "1" },
+                  },
+                ],
+              },
+            ],
+            levelTwo: [
+              "1",
+              hashEntries({
+                roundStatus: "level_in_progress",
+                roundStartedAt: "2026-12-13T21:00:00.000Z",
+                roundEndsAt: "2026-12-13T21:02:00.000Z",
+                completedAt: "",
+              }),
+              [[TEST_FIXTURES.playerIds.alice, "0"]],
+              [
+                [
+                  TEST_FIXTURES.teamIds.alpha,
+                  hashEntries({
+                    planterPlayerId: TEST_FIXTURES.playerIds.alice,
+                    decoratorPlayerId: TEST_FIXTURES.playerIds.bob,
+                    levelTwoPoints: "0",
+                    remainingExpensiveOrnaments: "4",
+                    treePositionX: "0",
+                    treeMode: "idle",
+                    dogStatus: "hidden",
+                    dogPositionX: "100",
+                    hungOrnaments: "[]",
+                    activeDrops: "[]",
+                  }),
+                ],
+              ],
+            ],
+          })
+        )
+
+        await expect(
+          new GameState(TEST_FIXTURES.gameId).read()
+        ).rejects.toThrow(InvalidGameStateError)
+      })
+    })
+
     describe("when the Level One readiness projection contains duplicate player rows", () => {
       it("rejects the malformed snapshot", async () => {
         mockRedisClient(
@@ -579,6 +848,14 @@ describe("GameState", () => {
               passedLyricsByTeamId: {},
               passedAnyByTeamId: {},
               completionBonusAwardedByTeamId: {},
+            },
+            2: {
+              roundStatus: "level_complete",
+              roundStartedAt: "2026-12-13T21:00:00.000Z",
+              roundEndsAt: "2026-12-13T21:02:00.000Z",
+              completedAt: "2026-12-13T21:02:00.000Z",
+              readinessByPlayerId: {},
+              teamsById: {},
             },
           },
         })

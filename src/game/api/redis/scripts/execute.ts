@@ -23,6 +23,7 @@ const SCRIPT_ERROR_STATUSES: Partial<Record<ApiErrorCode, number>> = {
   [ApiErrorCode.CANNOT_REMOVE_SELF]: 409,
   [ApiErrorCode.UNAUTHORIZED]: 401,
   [ApiErrorCode.ROUND_INACTIVE]: 409,
+  [ApiErrorCode.RATE_LIMITED]: 429,
   [ApiErrorCode.ROUND_EXPIRED]: 410,
   [ApiErrorCode.TEAM_NOT_READY]: 409,
   [ApiErrorCode.SLOT_OCCUPIED]: 409,
@@ -33,6 +34,12 @@ const SCRIPT_ERROR_STATUSES: Partial<Record<ApiErrorCode, number>> = {
   [ApiErrorCode.INVALID_GAME_STATE]: 500,
 }
 
+export const LEVEL_TWO_SCRIPT_ERROR_STATUSES = {
+  [ApiErrorCode.PLAYER_NOT_ASSIGNED]: 403,
+  [ApiErrorCode.INVALID_GAME_STATE]: 409,
+  [ApiErrorCode.ROUND_INACTIVE]: 410,
+} satisfies Partial<Record<ApiErrorCode, number>>
+
 function isScriptValue(value: unknown): value is string | number {
   return typeof value === "string" || typeof value === "number"
 }
@@ -41,7 +48,8 @@ export async function executeGameScript(
   client: Pick<GameApiRedisClient, "eval">,
   script: string,
   keys: string[],
-  args: string[] = []
+  args: string[] = [],
+  errorStatusOverrides: Partial<Record<ApiErrorCode, number>> = {}
 ): Promise<Array<string | number>> {
   const result: unknown = await client.eval(
     script,
@@ -70,7 +78,9 @@ export async function executeGameScript(
     const errorCode = Object.values(ApiErrorCode).find(
       (code) => code === resultCode
     )
-    const statusCode = errorCode ? SCRIPT_ERROR_STATUSES[errorCode] : undefined
+    const statusCode = errorCode
+      ? (errorStatusOverrides[errorCode] ?? SCRIPT_ERROR_STATUSES[errorCode])
+      : undefined
 
     if (errorCode && statusCode !== undefined) {
       throw new ApiRouteError(errorCode, statusCode)
