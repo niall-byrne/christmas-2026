@@ -35,4 +35,22 @@ export const gameApiPaths = {
   levelOneDone(gameId: string) {
     return `${this.levelOne(gameId)}/done`
   },
+  levelTwo(gameId: string) {
+    return `/api/v1/games/${gameId}/levels/2`
+  },
+  levelTwoRole(gameId: string) {
+    return `${this.levelTwo(gameId)}/role`
+  },
+  levelTwoReady(gameId: string) {
+    return `${this.levelTwo(gameId)}/ready`
+  },
+  levelTwoPlanter(gameId: string) {
+    return `${this.levelTwo(gameId)}/planter`
+  },
+  levelTwoDecorator(gameId: string) {
+    return `${this.levelTwo(gameId)}/decorator`
+  },
+  levelTwoDone(gameId: string) {
+    return `${this.levelTwo(gameId)}/done`
+  },
 }

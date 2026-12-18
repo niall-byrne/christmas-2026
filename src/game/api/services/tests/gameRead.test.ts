@@ -10,6 +10,7 @@ vi.mock("@/game/api/redis/state", () => ({
     async readWithMetadata(): Promise<{
       snapshot: GameReadResponse
       roundExpired: boolean
+      countdownStarted: boolean
     } | null> {
       return null
     }
@@ -53,6 +54,7 @@ describe("GameReadService", () => {
       vi.spyOn(GameState.prototype, "readWithMetadata").mockResolvedValue({
         snapshot: TEST_FIXTURES.snapshot,
         roundExpired: false,
+        countdownStarted: false,
       })
       vi.spyOn(GameStatePublishService.prototype, "execute")
       result = await new GameReadService().execute({
@@ -89,6 +91,31 @@ describe("GameReadService", () => {
     })
   })
 
+  describe("when the snapshot read completes the countdown", () => {
+    beforeEach(async () => {
+      vi.spyOn(GameState.prototype, "readWithMetadata").mockResolvedValue({
+        snapshot: TEST_FIXTURES.snapshot,
+        roundExpired: false,
+        countdownStarted: true,
+      })
+      vi.spyOn(GameStatePublishService.prototype, "execute").mockResolvedValue()
+      await new GameReadService().execute({
+        gameId: TEST_FIXTURES.gameId,
+        logger,
+      })
+    })
+
+    it("publishes the promoted active snapshot", () => {
+      expect(
+        GameStatePublishService.prototype.execute
+      ).toHaveBeenCalledExactlyOnceWith({
+        gameId: TEST_FIXTURES.gameId,
+        logger,
+        snapshot: TEST_FIXTURES.snapshot,
+      })
+    })
+  })
+
   describe("when the snapshot read records round expiry", () => {
     let result: GameReadResponse
 
@@ -96,6 +123,7 @@ describe("GameReadService", () => {
       vi.spyOn(GameState.prototype, "readWithMetadata").mockResolvedValue({
         snapshot: TEST_FIXTURES.snapshot,
         roundExpired: true,
+        countdownStarted: false,
       })
       vi.spyOn(GameStatePublishService.prototype, "execute").mockResolvedValue()
       result = await new GameReadService().execute({

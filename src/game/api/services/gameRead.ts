@@ -22,7 +22,12 @@ export class GameReadService implements GameApiService<
       throw new ApiRouteError(ApiErrorCode.GAME_NOT_FOUND, 404)
     }
 
-    if (result.roundExpired) {
+    if (result.countdownStarted) {
+      logger.info("Level countdown completed during snapshot read", {
+        id: { gameId },
+      })
+    }
+    if (result.roundExpired || result.countdownStarted) {
       logger.info("Game round expired during snapshot read", {
         id: { gameId },
       })

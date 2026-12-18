@@ -11,6 +11,14 @@ import type {
   LevelOnePlayerState,
   LevelOneSnapshot,
 } from "@/contracts/game/api/data/levelOne"
+import type {
+  LevelTwoActiveDrop,
+  LevelTwoDogState,
+  LevelTwoHungOrnament,
+  LevelTwoSnapshot,
+  LevelTwoTeamState,
+  LevelTwoTreeState,
+} from "@/contracts/game/api/data/levelTwo"
 import {
   InvalidGameStateReason,
   InvalidGameStateError,
@@ -48,6 +56,7 @@ export class GameState {
   async readWithMetadata(): Promise<{
     snapshot: GameReadResponse
     roundExpired: boolean
+    countdownStarted: boolean
   } | null> {
     const result: unknown = await this.client.eval(
       gameReadSnapshotScript,
@@ -65,16 +74,30 @@ export class GameState {
     if (result[0] === GAME_SCRIPT_RESULT.NOT_FOUND) {
       return null
     }
+    if (result[0] === "INVALID_GAME_STATE") {
+      throw new InvalidGameStateError(
+        InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+      )
+    }
+    const countdownShape = result.length === 10
+    const newShape = countdownShape || result.length === 9
     if (
       result[0] !== GAME_SCRIPT_RESULT.SUCCESS ||
-      result.length !== 8 ||
-      (result[7] !== "0" && result[7] !== "1")
+      (!newShape && result.length !== 8) ||
+      (countdownShape
+        ? result[8] !== "0" && result[8] !== "1"
+        : newShape
+          ? result[8] !== "0" && result[8] !== "1"
+          : result[7] !== "0" && result[7] !== "1") ||
+      (countdownShape && result[9] !== "0" && result[9] !== "1")
     ) {
       throw new InvalidGameStateError(
         InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
       )
     }
 
+    const expired = countdownShape || newShape ? result[8] : result[7]
+    const countdownStarted = countdownShape ? result[9] === "1" : false
     const rootHash = this.parseHash(result[1])
     const cardsHash = this.parseHash(result[2])
     const teams = this.parseSnapshotTeams(result[3])
@@ -112,6 +135,21 @@ export class GameState {
       )
     }
 
+    const levelTwoValue = newShape ? result[7] : undefined
+    const levelTwo = levelTwoValue
+      ? this.parseLevelTwoSnapshot(levelTwoValue, players.players, teams)
+      : null
+    if (levelTwo) {
+      snapshot.levels = {
+        ...(snapshot.levels as Record<string, unknown>),
+        2: levelTwo,
+      }
+    } else if (level === 2) {
+      throw new InvalidGameStateError(
+        InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+      )
+    }
+
     if (level >= GAME_COMPLETE_LEVEL) {
       return {
         snapshot: this.validate({
@@ -124,13 +162,15 @@ export class GameState {
             },
           },
         }),
-        roundExpired: result[7] === "1",
+        roundExpired: expired === "1",
+        countdownStarted,
       }
     }
 
     return {
       snapshot: this.validate(snapshot),
-      roundExpired: result[7] === "1",
+      roundExpired: expired === "1",
+      countdownStarted,
     }
   }
 
@@ -527,6 +567,206 @@ export class GameState {
       passedAnyByTeamId,
       completedAt: levelHash.completedAt || null,
       completionBonusAwardedByTeamId,
+    }
+  }
+
+  protected parseLevelTwoSnapshot(
+    value: unknown,
+    players: GamePlayerState[],
+    teams: SnapshotTeam[]
+  ): LevelTwoSnapshot | null {
+    if (!Array.isArray(value) || (value[0] !== "0" && value[0] !== "1")) {
+      throw new InvalidGameStateError(
+        InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+      )
+    }
+    if (value[0] === "0") {
+      if (value.length !== 1) {
+        throw new InvalidGameStateError(
+          InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+        )
+      }
+      return null
+    }
+    if (
+      value.length !== 4 ||
+      !Array.isArray(value[2]) ||
+      !Array.isArray(value[3])
+    ) {
+      throw new InvalidGameStateError(
+        InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+      )
+    }
+
+    const levelHash = this.parseHash(value[1])
+    const readinessByPlayerId: Record<string, boolean> = {}
+    for (const row of value[2]) {
+      if (
+        !Array.isArray(row) ||
+        row.length !== 2 ||
+        typeof row[0] !== "string" ||
+        (row[1] !== "0" && row[1] !== "1")
+      ) {
+        throw new InvalidGameStateError(
+          InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+        )
+      }
+      if (Object.hasOwn(readinessByPlayerId, row[0])) {
+        throw new InvalidGameStateError(
+          InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+        )
+      }
+      readinessByPlayerId[row[0]] = row[1] === "1"
+    }
+
+    const expectedPlayerIds = players.map(({ playerId }) => playerId).sort()
+    const readinessIds = Object.keys(readinessByPlayerId).sort()
+    if (expectedPlayerIds.join("\0") !== readinessIds.join("\0")) {
+      throw new InvalidGameStateError(
+        InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+      )
+    }
+
+    const teamsById: Record<string, LevelTwoTeamState> = {}
+    for (const row of value[3]) {
+      if (
+        !Array.isArray(row) ||
+        row.length !== 2 ||
+        typeof row[0] !== "string"
+      ) {
+        throw new InvalidGameStateError(
+          InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+        )
+      }
+      if (Object.hasOwn(teamsById, row[0])) {
+        throw new InvalidGameStateError(
+          InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+        )
+      }
+      const teamHash = this.parseHash(row[1])
+      const parseNullable = (value: string | undefined) =>
+        value && value !== "" ? value : null
+      const positionX = Number(teamHash.treePositionX)
+      const dogPositionX = Number(teamHash.dogPositionX)
+      const levelTwoPoints = Number(teamHash.levelTwoPoints)
+      const remainingExpensiveOrnaments = Number(
+        teamHash.remainingExpensiveOrnaments
+      )
+      if (
+        !Number.isFinite(positionX) ||
+        positionX < 0 ||
+        positionX > 100 ||
+        !Number.isFinite(dogPositionX) ||
+        dogPositionX < 0 ||
+        dogPositionX > 100 ||
+        !Number.isSafeInteger(levelTwoPoints) ||
+        levelTwoPoints < 0 ||
+        !Number.isSafeInteger(remainingExpensiveOrnaments) ||
+        remainingExpensiveOrnaments < 0
+      ) {
+        throw new InvalidGameStateError(
+          InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+        )
+      }
+
+      const parseArray = <T>(raw: string | undefined): T[] => {
+        if (!raw || raw.trim()[0] !== "[" || !raw.trim().endsWith("]")) {
+          throw new InvalidGameStateError(
+            InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+          )
+        }
+        try {
+          const parsed: unknown = JSON.parse(raw)
+          if (!Array.isArray(parsed)) throw new Error("invalid array")
+          return parsed as T[]
+        } catch {
+          throw new InvalidGameStateError(
+            InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+          )
+        }
+      }
+
+      const hungOrnaments = parseArray<LevelTwoHungOrnament>(
+        teamHash.hungOrnaments
+      )
+      const activeDrops = parseArray<LevelTwoActiveDrop>(teamHash.activeDrops)
+
+      const tree: LevelTwoTreeState = {
+        positionX,
+        mode: teamHash.treeMode as LevelTwoTreeState["mode"],
+        plantReadyAt: parseNullable(teamHash.treePlantReadyAt),
+        stationarySince: parseNullable(teamHash.treeStationarySince),
+        tackledUntil: parseNullable(teamHash.treeTackledUntil),
+        lastMovedAt: parseNullable(teamHash.treeLastMovedAt),
+        lastUpdatedAt: parseNullable(teamHash.treeLastUpdatedAt),
+      }
+      const dog: LevelTwoDogState = {
+        status: teamHash.dogStatus as LevelTwoDogState["status"],
+        positionX: dogPositionX,
+        spawnedAt: parseNullable(teamHash.dogSpawnedAt),
+        lastUpdatedAt: parseNullable(teamHash.dogLastUpdatedAt),
+      }
+
+      teamsById[row[0]] = {
+        planterPlayerId: parseNullable(teamHash.planterPlayerId),
+        decoratorPlayerId: parseNullable(teamHash.decoratorPlayerId),
+        levelTwoPoints,
+        remainingExpensiveOrnaments,
+        lastDropAt: parseNullable(teamHash.lastDropAt),
+        tree,
+        dog,
+        hungOrnaments,
+        activeDrops,
+      }
+    }
+
+    const actualTeamIds = Object.keys(teamsById).sort()
+    const expectedTeamIds = teams.map(({ teamId }) => teamId).sort()
+    if (actualTeamIds.join("\0") !== expectedTeamIds.join("\0")) {
+      throw new InvalidGameStateError(
+        InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+      )
+    }
+
+    const roundStatus = levelHash.roundStatus
+    for (const team of teams) {
+      const teamState = teamsById[team.teamId]
+      if (!teamState) {
+        throw new InvalidGameStateError(
+          InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+        )
+      }
+      const rosterIds = new Set(team.players.map(({ playerId }) => playerId))
+      const planterId = teamState.planterPlayerId
+      const decoratorId = teamState.decoratorPlayerId
+      if (
+        (planterId !== null && !rosterIds.has(planterId)) ||
+        (decoratorId !== null && !rosterIds.has(decoratorId)) ||
+        (roundStatus !== "level_instructions" &&
+          (!planterId || !decoratorId || planterId === decoratorId))
+      ) {
+        throw new InvalidGameStateError(
+          InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+        )
+      }
+    }
+
+    if (
+      roundStatus !== "level_instructions" &&
+      Object.values(readinessByPlayerId).some((ready) => ready)
+    ) {
+      throw new InvalidGameStateError(
+        InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+      )
+    }
+
+    return {
+      roundStatus: roundStatus as LevelTwoSnapshot["roundStatus"],
+      roundStartedAt: levelHash.roundStartedAt || null,
+      roundEndsAt: levelHash.roundEndsAt || null,
+      completedAt: levelHash.completedAt || null,
+      readinessByPlayerId,
+      teamsById,
     }
   }
 

@@ -22,6 +22,7 @@ import {
 } from "@/schemas/game/api/data/player"
 import { TeamStateSchema } from "@/schemas/game/api/data/team"
 import { LevelOneSnapshotSchema } from "@/schemas/game/api/data/levelOne"
+import { LevelTwoSnapshotSchema } from "@/schemas/game/api/data/levelTwo"
 import { GameLobbySnapshotSchema } from "@/schemas/game/api/data/lobby"
 
 export const GameNameSchema = z
@@ -168,6 +169,7 @@ const SnapshotBaseSchema = z.object({
   levels: z
     .object({
       1: LevelOneSnapshotSchema.optional(),
+      2: LevelTwoSnapshotSchema.optional(),
     })
     .passthrough(),
 })
@@ -263,6 +265,46 @@ export const GameReadResponseSchema: z.ZodType<GameReadResponse> = z
         path: ["levels", "1"],
       })
     }
+    const levelTwo = snapshot.levels[2]
+    if (snapshot.game.currentLevel < 2 && levelTwo) {
+      context.addIssue({
+        code: "custom",
+        message: "Level Two cannot exist before Level Two",
+        path: ["levels", "2"],
+      })
+    } else if (snapshot.game.currentLevel === 2 && !levelTwo) {
+      context.addIssue({
+        code: "custom",
+        message: "Level Two snapshot is required at Level Two",
+        path: ["levels", "2"],
+      })
+    }
+    if (levelTwo) {
+      const readinessIds = Object.keys(levelTwo.readinessByPlayerId)
+      if (
+        readinessIds.length !== playerIds.size ||
+        readinessIds.some((playerId) => !playerIds.has(playerId))
+      ) {
+        context.addIssue({
+          code: "custom",
+          message:
+            "Level Two readiness must contain exactly one entry per player",
+          path: ["levels", "2", "readinessByPlayerId"],
+        })
+      }
+      const teamIdsInLevel = Object.keys(levelTwo.teamsById)
+      if (
+        teamIdsInLevel.length !== teamIds.size ||
+        teamIdsInLevel.some((teamId) => !teamIds.has(teamId))
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "Level Two teams must match shared teams",
+          path: ["levels", "2", "teamsById"],
+        })
+      }
+    }
+
     if (levelOne) {
       const levelOnePlayerIds = Object.keys(levelOne.players)
       if (

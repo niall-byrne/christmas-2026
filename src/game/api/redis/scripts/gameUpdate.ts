@@ -122,8 +122,11 @@ export const gameUpdateScript = `
     end
 
     local levelOneKey = gameKey .. ":level:1"
+    local levelTwoKey = gameKey .. ":level:2"
     redis.call("EXPIRE", levelOneKey, ttlSeconds)
     redis.call("EXPIRE", levelOneKey .. ":ready", ttlSeconds)
+    redis.call("EXPIRE", levelTwoKey, ttlSeconds)
+    redis.call("EXPIRE", levelTwoKey .. ":ready", ttlSeconds)
 
     for _, team in ipairs(completedTeams) do
       local teamId = team.teamId
@@ -132,6 +135,7 @@ export const gameUpdateScript = `
       redis.call("EXPIRE", teamKey, ttlSeconds)
       redis.call("EXPIRE", teamPlayersKey, ttlSeconds)
       redis.call("EXPIRE", levelOneKey .. ":team:" .. teamId .. ":passed", ttlSeconds)
+      redis.call("EXPIRE", levelTwoKey .. ":team:" .. teamId, ttlSeconds)
     end
 
     for _, playerId in ipairs(completedPlayerIds) do
