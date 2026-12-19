@@ -134,6 +134,30 @@
   }
 }
 
+@keyframes level-two-falling-ornament {
+  0% {
+    transform: translate(-50%, 0);
+  }
+  100% {
+    transform: translate(-50%, 230px);
+  }
+}
+
+@media (min-width: 40rem) {
+  @keyframes level-two-falling-ornament {
+    0% {
+      transform: translate(-50%, 0);
+    }
+    100% {
+      transform: translate(-50%, 300px);
+    }
+  }
+}
+
+.level-two-falling-ornament {
+  animation: level-two-falling-ornament 1.5s linear forwards;
+}
+
 @layer components {
   .game-message-toast-stack {
     @apply pointer-events-none fixed inset-x-3 z-50 mx-auto max-w-xl;

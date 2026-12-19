@@ -8,10 +8,17 @@ import { gameClientState } from "@/game/ui/state/clientState"
 import type { GameSoundEvent } from "@/game/ui/sound/gameSoundEventChannel"
 import { subscribeToGameSoundEvents } from "@/game/ui/sound/gameSoundListener"
 import { gameMessageState } from "@/game/ui/state/gameMessageState"
+import {
+  LevelTwoDogStatus,
+  LevelTwoTreeMode,
+} from "@/contracts/game/api/data/levelTwo"
 
 describe("game client state system messages", () => {
   const TEST_FIXTURES = {
     gameId: "a1b2c3d4e5f6g7h8i9j0k1l2",
+    teamId: "b9c8d7e6f5g4h3i2j1k0l9m8",
+    aliceId: "aaaaaaaaaaaaaaaaaaaaaaaa",
+    bobId: "bbbbbbbbbbbbbbbbbbbbbbbb",
     createdAt: "2026-11-14T00:00:00.000Z",
   } as const
 
@@ -31,25 +38,71 @@ describe("game client state system messages", () => {
         createdAt: TEST_FIXTURES.createdAt,
         recipients: [],
       },
-      teams: [],
-      players: [],
-      lobby: { readinessByPlayerId: {} },
+      teams:
+        level === 2
+          ? [
+              {
+                teamId: TEST_FIXTURES.teamId,
+                name: "Holly",
+                color: "#112233",
+                score: 0,
+              },
+            ]
+          : [],
+      players:
+        level === 2
+          ? [
+              {
+                playerId: TEST_FIXTURES.aliceId,
+                name: "Alice",
+                teamId: TEST_FIXTURES.teamId,
+              },
+              {
+                playerId: TEST_FIXTURES.bobId,
+                name: "Bob",
+                teamId: TEST_FIXTURES.teamId,
+              },
+            ]
+          : [],
+      lobby:
+        level === 2
+          ? {
+              readinessByPlayerId: {
+                [TEST_FIXTURES.aliceId]: false,
+                [TEST_FIXTURES.bobId]: false,
+              },
+            }
+          : { readinessByPlayerId: {} },
       levels:
         level === GAME_LOBBY_LEVEL
           ? {}
-          : {
-              1: {
-                roundStatus: "level_instructions",
-                roundStartedAt: null,
-                roundEndsAt: null,
-                players: {},
-                readinessByPlayerId: {},
-                passedLyricsByTeamId: {},
-                passedAnyByTeamId: {},
-                completedAt: null,
-                completionBonusAwardedByTeamId: {},
+          : level === 1
+            ? {
+                1: {
+                  roundStatus: "level_instructions",
+                  roundStartedAt: null,
+                  roundEndsAt: null,
+                  players: {},
+                  readinessByPlayerId: {},
+                  passedLyricsByTeamId: {},
+                  passedAnyByTeamId: {},
+                  completedAt: null,
+                  completionBonusAwardedByTeamId: {},
+                },
+              }
+            : {
+                2: {
+                  roundStatus: "level_instructions",
+                  roundStartedAt: null,
+                  roundEndsAt: null,
+                  completedAt: null,
+                  readinessByPlayerId: {
+                    [TEST_FIXTURES.aliceId]: false,
+                    [TEST_FIXTURES.bobId]: false,
+                  },
+                  teamsById: {},
+                },
               },
-            },
     }
   }
 
@@ -270,6 +323,176 @@ describe("game client state system messages", () => {
       )
       expect(events).toContainEqual({
         type: "passed",
+        gameId: TEST_FIXTURES.gameId,
+      })
+    })
+  })
+
+  describe("when Level Two state changes", () => {
+    const teamId = "b9c8d7e6f5g4h3i2j1k0l9m8"
+
+    function levelTwoState(
+      roundStatus:
+        "level_instructions" | "level_in_progress" | "level_complete",
+      overrides: {
+        planterPlayerId?: string | null
+        decoratorPlayerId?: string | null
+        treeMode?: import("@/contracts/game/api/data/levelTwo").LevelTwoTreeMode
+        dogStatus?: import("@/contracts/game/api/data/levelTwo").LevelTwoDogStatus
+      } = {}
+    ) {
+      return {
+        roundStatus,
+        roundStartedAt:
+          roundStatus === "level_instructions"
+            ? null
+            : "2026-12-12T19:00:00.000Z",
+        roundEndsAt:
+          roundStatus === "level_instructions"
+            ? null
+            : "2026-12-12T19:02:00.000Z",
+        completedAt:
+          roundStatus === "level_complete" ? "2026-12-12T19:02:00.000Z" : null,
+        readinessByPlayerId: {
+          [TEST_FIXTURES.aliceId]: false,
+          [TEST_FIXTURES.bobId]: false,
+        },
+        teamsById: {
+          [teamId]: {
+            planterPlayerId: overrides.planterPlayerId ?? TEST_FIXTURES.aliceId,
+            decoratorPlayerId:
+              overrides.decoratorPlayerId ?? TEST_FIXTURES.bobId,
+            levelTwoPoints: 0,
+            remainingExpensiveOrnaments: 4,
+            lastDropAt: null,
+            tree: {
+              positionX: 20,
+              mode: overrides.treeMode ?? LevelTwoTreeMode.IDLE,
+              plantReadyAt: null,
+              stationarySince: null,
+              tackledUntil: null,
+              lastMovedAt: null,
+              lastUpdatedAt: null,
+            },
+            dog: {
+              status: overrides.dogStatus ?? LevelTwoDogStatus.HIDDEN,
+              positionX: 100,
+              spawnedAt: null,
+              lastUpdatedAt: null,
+            },
+            hungOrnaments: [],
+            activeDrops: [],
+          },
+        },
+      }
+    }
+
+    it("emits round-started when instructions become active", () => {
+      gameClientState.applySnapshot({
+        ...snapshot(3, 2),
+        levels: { 2: levelTwoState("level_instructions") },
+      })
+      gameClientState.applySnapshot({
+        ...snapshot(4, 2),
+        levels: { 2: levelTwoState("level_in_progress") },
+      })
+
+      expect(events).toContainEqual({
+        type: "level-two-round-started",
+        gameId: TEST_FIXTURES.gameId,
+      })
+    })
+
+    it("emits round-ended when the round becomes complete", () => {
+      gameClientState.applySnapshot({
+        ...snapshot(3, 2),
+        levels: { 2: levelTwoState("level_in_progress") },
+      })
+      gameClientState.applySnapshot({
+        ...snapshot(4, 2),
+        levels: { 2: levelTwoState("level_complete") },
+      })
+
+      expect(events).toContainEqual({
+        type: "level-two-round-ended",
+        gameId: TEST_FIXTURES.gameId,
+      })
+    })
+
+    it.each([
+      {
+        label: "tree planting",
+        previous: LevelTwoTreeMode.IDLE,
+        next: LevelTwoTreeMode.PLANTING,
+        expected: "level-two-tree-planting",
+      },
+      {
+        label: "tree planted",
+        previous: LevelTwoTreeMode.PLANTING,
+        next: LevelTwoTreeMode.PLANTED,
+        expected: "level-two-tree-planted",
+      },
+      {
+        label: "dog tackle",
+        previous: LevelTwoTreeMode.IDLE,
+        next: LevelTwoTreeMode.TACKLED,
+        expected: "level-two-dog-tackled",
+      },
+    ])("emits $label", ({ previous, next, expected }) => {
+      gameClientState.applySnapshot({
+        ...snapshot(3, 2),
+        levels: {
+          2: levelTwoState("level_in_progress", { treeMode: previous }),
+        },
+      })
+      gameClientState.applySnapshot({
+        ...snapshot(4, 2),
+        levels: {
+          2: levelTwoState("level_in_progress", { treeMode: next }),
+        },
+      })
+
+      expect(events).toContainEqual({
+        type: expected as GameSoundEvent["type"],
+        gameId: TEST_FIXTURES.gameId,
+      })
+    })
+
+    it.each([
+      {
+        label: "dog chase",
+        previous: LevelTwoDogStatus.HIDDEN,
+        next: LevelTwoDogStatus.CHASING,
+        expected: "level-two-dog-chasing",
+      },
+      {
+        label: "dog retreat",
+        previous: LevelTwoDogStatus.CHASING,
+        next: LevelTwoDogStatus.RETREATING,
+        expected: "level-two-dog-retreating",
+      },
+      {
+        label: "dog hidden",
+        previous: LevelTwoDogStatus.RETREATING,
+        next: LevelTwoDogStatus.HIDDEN,
+        expected: "level-two-dog-hidden",
+      },
+    ])("emits $label", ({ previous, next, expected }) => {
+      gameClientState.applySnapshot({
+        ...snapshot(3, 2),
+        levels: {
+          2: levelTwoState("level_in_progress", { dogStatus: previous }),
+        },
+      })
+      gameClientState.applySnapshot({
+        ...snapshot(4, 2),
+        levels: {
+          2: levelTwoState("level_in_progress", { dogStatus: next }),
+        },
+      })
+
+      expect(events).toContainEqual({
+        type: expected as GameSoundEvent["type"],
         gameId: TEST_FIXTURES.gameId,
       })
     })

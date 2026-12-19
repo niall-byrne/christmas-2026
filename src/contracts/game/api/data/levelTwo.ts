@@ -41,6 +41,42 @@ export enum LevelTwoDecoratorActionType {
   LAND = "land",
 }
 
+type LevelTwoAssetKind =
+  "tree" | "dog" | "ornament_standard" | "ornament_expensive"
+
+type LevelTwoSpriteFormat = "animated_webp" | "gif" | "png" | "svg"
+
+type LevelTwoSpriteAnchor = "bottom_center" | "center"
+
+interface LevelTwoTrimInsets {
+  top: number
+  right: number
+  bottom: number
+  left: number
+}
+
+interface LevelTwoSpriteDimensions {
+  authoringWidthPx: number
+  authoringHeightPx: number
+  laneWidthPct: number
+  maxLaneHeightPct: number
+  maxFileSizeKb: number
+}
+
+interface LevelTwoSpriteDescriptor {
+  assetKey: string
+  kind: LevelTwoAssetKind
+  format: LevelTwoSpriteFormat
+  anchor: LevelTwoSpriteAnchor
+  dimensions: LevelTwoSpriteDimensions
+  trimInsets: LevelTwoTrimInsets
+  src: string
+}
+
+export interface LevelTwoAssetManifest {
+  assets: LevelTwoSpriteDescriptor[]
+}
+
 export const LEVEL_TWO_TUNING = {
   countdownDurationMs: 15_000,
   roundDurationMs: 120_000,

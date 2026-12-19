@@ -1,0 +1,113 @@
+import type { LevelTwoAssetManifest } from "@/contracts/game/api/data/levelTwo"
+import { LevelTwoAssetManifestSchema } from "@/schemas/game/api/data/levelTwoAssets"
+
+export const LEVEL_TWO_ASSET_MANIFEST: LevelTwoAssetManifest =
+  LevelTwoAssetManifestSchema.parse({
+    assets: [
+      {
+        assetKey: "tree-bare",
+        kind: "tree",
+        format: "png",
+        anchor: "bottom_center",
+        dimensions: {
+          authoringWidthPx: 145,
+          authoringHeightPx: 240,
+          laneWidthPct: 20,
+          maxLaneHeightPct: 48,
+          maxFileSizeKb: 64,
+        },
+        trimInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+        src: "/level-two/tree-bare.png",
+      },
+      {
+        assetKey: "tree-decorated",
+        kind: "tree",
+        format: "png",
+        anchor: "bottom_center",
+        dimensions: {
+          authoringWidthPx: 135,
+          authoringHeightPx: 240,
+          laneWidthPct: 20,
+          maxLaneHeightPct: 48,
+          maxFileSizeKb: 64,
+        },
+        trimInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+        src: "/level-two/tree-decorated.png",
+      },
+      {
+        assetKey: "tree-bare-tackled",
+        kind: "tree",
+        format: "gif",
+        anchor: "bottom_center",
+        dimensions: {
+          authoringWidthPx: 270,
+          authoringHeightPx: 480,
+          laneWidthPct: 20,
+          maxLaneHeightPct: 48,
+          maxFileSizeKb: 1536,
+        },
+        trimInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+        src: "/level-two/tree-bare-tackled.gif",
+      },
+      {
+        assetKey: "tree-decorated-tackled",
+        kind: "tree",
+        format: "gif",
+        anchor: "bottom_center",
+        dimensions: {
+          authoringWidthPx: 270,
+          authoringHeightPx: 480,
+          laneWidthPct: 20,
+          maxLaneHeightPct: 48,
+          maxFileSizeKb: 1536,
+        },
+        trimInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+        src: "/level-two/tree-decorated-tackled.gif",
+      },
+      {
+        assetKey: "dog-right",
+        kind: "dog",
+        format: "gif",
+        anchor: "bottom_center",
+        dimensions: {
+          authoringWidthPx: 181,
+          authoringHeightPx: 140,
+          laneWidthPct: 18,
+          maxLaneHeightPct: 28,
+          maxFileSizeKb: 512,
+        },
+        trimInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+        src: "/level-two/dog-running.gif",
+      },
+      {
+        assetKey: "ornament-standard",
+        kind: "ornament_standard",
+        format: "png",
+        anchor: "center",
+        dimensions: {
+          authoringWidthPx: 49,
+          authoringHeightPx: 70,
+          laneWidthPct: 5,
+          maxLaneHeightPct: 12,
+          maxFileSizeKb: 16,
+        },
+        trimInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+        src: "/level-two/ornament-standard.png",
+      },
+      {
+        assetKey: "ornament-expensive",
+        kind: "ornament_expensive",
+        format: "png",
+        anchor: "center",
+        dimensions: {
+          authoringWidthPx: 30,
+          authoringHeightPx: 70,
+          laneWidthPct: 5,
+          maxLaneHeightPct: 12,
+          maxFileSizeKb: 16,
+        },
+        trimInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+        src: "/level-two/ornament-expensive.png",
+      },
+    ],
+  })

@@ -5,6 +5,10 @@ import { GameReadResponseSchema } from "@/schemas/game/api/data/game"
 import { gameMessageState } from "@/game/ui/state/gameMessageState"
 import { generateGameSystemMessage } from "@/game/ui/state/systemMessageGenerator"
 import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
+import {
+  LevelTwoDogStatus,
+  LevelTwoTreeMode,
+} from "@/contracts/game/api/data/levelTwo"
 
 type Listener = () => void
 
@@ -49,6 +53,88 @@ class GameClientState {
         nextLevelOne?.roundStatus === "level_complete"
       ) {
         gameSoundEvents.roundEnded(gameId)
+      }
+
+      const previousLevelTwo = current.levels[2]
+      const nextLevelTwo = parsed.data.levels[2]
+      if (
+        previousLevelTwo?.roundStatus === "level_instructions" &&
+        nextLevelTwo?.roundStatus === "level_in_progress"
+      ) {
+        gameSoundEvents.levelTwoRoundStarted(gameId)
+      }
+      if (
+        previousLevelTwo?.roundStatus === "level_in_progress" &&
+        nextLevelTwo?.roundStatus === "level_complete"
+      ) {
+        gameSoundEvents.levelTwoRoundEnded(gameId)
+      }
+
+      if (previousLevelTwo && nextLevelTwo) {
+        for (const [teamId, nextTeam] of Object.entries(
+          nextLevelTwo.teamsById
+        )) {
+          const previousTeam = previousLevelTwo.teamsById[teamId]
+          if (!previousTeam) continue
+
+          if (previousTeam.planterPlayerId !== nextTeam.planterPlayerId) {
+            if (nextTeam.planterPlayerId) {
+              gameSoundEvents.levelTwoRoleSelected(gameId)
+            } else {
+              gameSoundEvents.levelTwoRoleDeselected(gameId)
+            }
+          }
+          if (previousTeam.decoratorPlayerId !== nextTeam.decoratorPlayerId) {
+            if (nextTeam.decoratorPlayerId) {
+              gameSoundEvents.levelTwoRoleSelected(gameId)
+            } else {
+              gameSoundEvents.levelTwoRoleDeselected(gameId)
+            }
+          }
+
+          if (
+            previousTeam.tree.mode !== LevelTwoTreeMode.PLANTING &&
+            nextTeam.tree.mode === LevelTwoTreeMode.PLANTING
+          ) {
+            gameSoundEvents.levelTwoTreePlanting(gameId)
+          }
+          if (
+            previousTeam.tree.mode !== LevelTwoTreeMode.PLANTED &&
+            nextTeam.tree.mode === LevelTwoTreeMode.PLANTED
+          ) {
+            gameSoundEvents.levelTwoTreePlanted(gameId)
+          }
+          if (
+            previousTeam.tree.mode !== LevelTwoTreeMode.TACKLED &&
+            nextTeam.tree.mode === LevelTwoTreeMode.TACKLED
+          ) {
+            gameSoundEvents.levelTwoDogTackled(gameId)
+          } else if (
+            previousTeam.tree.mode === LevelTwoTreeMode.TACKLED &&
+            nextTeam.tree.mode !== LevelTwoTreeMode.TACKLED
+          ) {
+            gameSoundEvents.levelTwoTackleLockEnded(gameId)
+          }
+
+          if (
+            previousTeam.dog.status !== LevelTwoDogStatus.CHASING &&
+            nextTeam.dog.status === LevelTwoDogStatus.CHASING
+          ) {
+            gameSoundEvents.levelTwoDogChasing(gameId)
+          }
+          if (
+            previousTeam.dog.status !== LevelTwoDogStatus.RETREATING &&
+            nextTeam.dog.status === LevelTwoDogStatus.RETREATING
+          ) {
+            gameSoundEvents.levelTwoDogRetreating(gameId)
+          }
+          if (
+            previousTeam.dog.status !== LevelTwoDogStatus.HIDDEN &&
+            nextTeam.dog.status === LevelTwoDogStatus.HIDDEN
+          ) {
+            gameSoundEvents.levelTwoDogHidden(gameId)
+          }
+        }
       }
 
       if (previousLevelOne && nextLevelOne) {
