@@ -22,7 +22,11 @@ export function LobbyWaitingDialog({
   countdownAnnouncement: string
 }) {
   return (
-    <GameModal title={lobbyCopy.waitingTitle} onClose={onClose}>
+    <GameModal
+      title={lobbyCopy.waitingTitle}
+      onClose={onClose}
+      closeOnBackdropClick={false}
+    >
       {countdown !== null && countdown > 0 && (
         <GameCountdown
           countdown={countdown}

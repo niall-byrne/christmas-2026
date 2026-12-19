@@ -209,6 +209,12 @@ export const gameLobbyTransitionScript = `
     "roundStartedAt", "",
     "roundEndsAt", "",
     "completedAt", "")
+  for _, teamId in ipairs(teamIds) do
+    redis.call("HSET", levelOneKey,
+      "passedAny:" .. teamId, "false",
+      "completionBonus:" .. teamId, "false")
+    redis.call("DEL", levelOneKey .. ":team:" .. teamId .. ":passed")
+  end
   for _, playerId in ipairs(claimedIds) do
     local playerLevelKey = levelOneKey .. ":player:" .. playerId
     redis.call("DEL", playerLevelKey,

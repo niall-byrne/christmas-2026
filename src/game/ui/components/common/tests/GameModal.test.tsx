@@ -99,6 +99,24 @@ describe("GameModal", () => {
     })
   })
 
+  describe("when backdrop closing is disabled", () => {
+    it("does not close when the backdrop receives the click", () => {
+      const onClose = vi.fn<() => void>()
+      render(
+        <GameModal
+          title="Countdown"
+          onClose={onClose}
+          closeOnBackdropClick={false}
+        >
+          <button>Wait</button>
+        </GameModal>
+      )
+
+      fireEvent.mouseDown(screen.getByRole("presentation"))
+      expect(onClose).not.toHaveBeenCalled()
+    })
+  })
+
   describe("when a modal has no enabled controls", () => {
     beforeEach(() => {
       render(
