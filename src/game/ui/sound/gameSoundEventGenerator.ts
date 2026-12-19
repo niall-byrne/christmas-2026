@@ -23,6 +23,74 @@ class GameSoundEventGenerator {
     gameSoundEventChannel.publish({ type: "failure", gameId })
   }
 
+  levelTwoDogChasing(gameId: string): void {
+    gameSoundEventChannel.publish({ type: "level-two-dog-chasing", gameId })
+  }
+
+  levelTwoDogHidden(gameId: string): void {
+    gameSoundEventChannel.publish({ type: "level-two-dog-hidden", gameId })
+  }
+
+  levelTwoDogRetreating(gameId: string): void {
+    gameSoundEventChannel.publish({ type: "level-two-dog-retreating", gameId })
+  }
+
+  levelTwoDogTackled(gameId: string): void {
+    gameSoundEventChannel.publish({ type: "level-two-dog-tackled", gameId })
+  }
+
+  levelTwoOrnamentDropped(gameId: string): void {
+    gameSoundEventChannel.publish({
+      type: "level-two-ornament-dropped",
+      gameId,
+    })
+  }
+
+  levelTwoOrnamentLanded(gameId: string): void {
+    gameSoundEventChannel.publish({
+      type: "level-two-ornament-landed",
+      gameId,
+    })
+  }
+
+  levelTwoOrnamentMissed(gameId: string): void {
+    gameSoundEventChannel.publish({
+      type: "level-two-ornament-missed",
+      gameId,
+    })
+  }
+
+  levelTwoRoleDeselected(gameId: string): void {
+    gameSoundEventChannel.publish({ type: "level-two-role-deselected", gameId })
+  }
+
+  levelTwoRoleSelected(gameId: string): void {
+    gameSoundEventChannel.publish({ type: "level-two-role-selected", gameId })
+  }
+
+  levelTwoRoundEnded(gameId: string): void {
+    gameSoundEventChannel.publish({ type: "level-two-round-ended", gameId })
+  }
+
+  levelTwoRoundStarted(gameId: string): void {
+    gameSoundEventChannel.publish({ type: "level-two-round-started", gameId })
+  }
+
+  levelTwoTackleLockEnded(gameId: string): void {
+    gameSoundEventChannel.publish({
+      type: "level-two-tackle-lock-ended",
+      gameId,
+    })
+  }
+
+  levelTwoTreePlanting(gameId: string): void {
+    gameSoundEventChannel.publish({ type: "level-two-tree-planting", gameId })
+  }
+
+  levelTwoTreePlanted(gameId: string): void {
+    gameSoundEventChannel.publish({ type: "level-two-tree-planted", gameId })
+  }
+
   messageReceived(gameId: string): void {
     gameSoundEventChannel.publish({ type: "message-received", gameId })
   }

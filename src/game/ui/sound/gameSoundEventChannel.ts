@@ -8,6 +8,20 @@ export type GameSoundEvent =
   | { type: "round-ended"; gameId: string }
   | { type: "round-started"; gameId: string }
   | { type: "success"; gameId: string }
+  | { type: "level-two-role-selected"; gameId: string }
+  | { type: "level-two-role-deselected"; gameId: string }
+  | { type: "level-two-round-started"; gameId: string }
+  | { type: "level-two-tree-planting"; gameId: string }
+  | { type: "level-two-tree-planted"; gameId: string }
+  | { type: "level-two-ornament-dropped"; gameId: string }
+  | { type: "level-two-ornament-landed"; gameId: string }
+  | { type: "level-two-ornament-missed"; gameId: string }
+  | { type: "level-two-dog-chasing"; gameId: string }
+  | { type: "level-two-dog-tackled"; gameId: string }
+  | { type: "level-two-dog-retreating"; gameId: string }
+  | { type: "level-two-dog-hidden"; gameId: string }
+  | { type: "level-two-tackle-lock-ended"; gameId: string }
+  | { type: "level-two-round-ended"; gameId: string }
 
 export type GameSoundEventListener = (event: GameSoundEvent) => void
 

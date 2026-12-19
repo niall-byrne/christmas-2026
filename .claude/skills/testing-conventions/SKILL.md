@@ -33,6 +33,7 @@ description: Project conventions for writing and running Vitest unit/component t
 ## 5. Universal Testing Standards (Zero-Slop Principle)
 
 - **Centralized Fixtures:** Define a `TEST_FIXTURES` constant object at the top of root `describe` blocks for shared test inputs and expected values.
+- **Scenario Modules:** Extract large parameterized scenario lists into a `__scenarios__/` subfolder colocated with the test suite. Name scenario modules and exports around scenarios, not test cases (for example, `gameSoundEventScenarios.ts` and `GAME_SOUND_EVENT_SCENARIOS`). Keep scenario modules free of Vitest setup and assertions.
 - **Readable parameterized cases:** Use named object rows (for example, `{ label, input }`) with `it.each`/`describe.each` instead of positional tuples or bare value lists.
 - **One behavior per test:** Keep each `it`/`test` focused on one behavior and its result. Do not combine independent rejection cases into one test or use conjunctions to bundle separate behaviors in a test title. Split those cases into separate tests, grouped by the relevant scenario.
 - **Describe concrete behavior:** Use names that tell a reader what state or operation is involved. Avoid vague terms such as "preflight", "boundary", or "failure" without naming the checked condition and affected behavior.
