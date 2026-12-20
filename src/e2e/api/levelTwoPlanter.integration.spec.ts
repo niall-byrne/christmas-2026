@@ -19,6 +19,82 @@ test.describe("Level Two planter route", () => {
     await scenario.dispose()
   })
 
+  test.describe("when planting immediately in an active round", () => {
+    let firstStatus: number
+    let secondStatus: number
+
+    test.beforeEach(async () => {
+      await startLevelTwoRound(scenario)
+      firstStatus = (
+        await scenario.aliceSession.post(
+          gameApiPaths.levelTwoPlanter(scenario.gameId),
+          { data: { action: "plant" } }
+        )
+      ).status()
+      secondStatus = (
+        await scenario.aliceSession.post(
+          gameApiPaths.levelTwoPlanter(scenario.gameId),
+          { data: { action: "plant" } }
+        )
+      ).status()
+    })
+
+    test("allows the first Plant and makes a repeat Plant idempotent", () => {
+      expect(firstStatus).toBe(200)
+      expect(secondStatus).toBe(200)
+    })
+  })
+
+  test.describe("when the planted lifecycle completes", () => {
+    test("moves again after Plant releases and mutates server state", async () => {
+      await startLevelTwoRound(scenario)
+
+      await scenario.redis.hset(
+        redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
+        "treePositionX",
+        "20",
+        "treeMode",
+        "idle",
+        "treePlantReadyAt",
+        "",
+        "treeTackledUntil",
+        ""
+      )
+
+      const plantResponse = await scenario.aliceSession.post(
+        gameApiPaths.levelTwoPlanter(scenario.gameId),
+        { data: { action: "plant" } }
+      )
+      expect(plantResponse.status()).toBe(200)
+
+      await expect
+        .poll(async () => {
+          const state = await gameRead(scenario.roomSession, scenario.gameId)
+          return state.levels[2]?.teamsById[scenario.teamId]?.tree.mode
+        })
+        .toBe("planted")
+
+      const plantedState = await gameRead(scenario.roomSession, scenario.gameId)
+      expect(
+        plantedState.levels[2]?.teamsById[scenario.teamId]?.tree.positionX
+      ).toBe(20)
+
+      const moveResponse = await scenario.aliceSession.post(
+        gameApiPaths.levelTwoPlanter(scenario.gameId),
+        { data: { action: "move_right" } }
+      )
+      expect(moveResponse.status()).toBe(200)
+
+      const movedState = await gameRead(scenario.roomSession, scenario.gameId)
+      expect(
+        movedState.levels[2]?.teamsById[scenario.teamId]?.tree.positionX
+      ).toBe(30)
+      expect(movedState.levels[2]?.teamsById[scenario.teamId]?.tree.mode).toBe(
+        "moving_right"
+      )
+    })
+  })
+
   test.describe("when planting before the round starts", () => {
     let status: number
     let revisionBefore: string | null
@@ -36,7 +112,7 @@ test.describe("Level Two planter route", () => {
         await scenario.aliceSession.post(
           gameApiPaths.levelTwoPlanter(scenario.gameId),
           {
-            data: { action: "plant", positionX: 50 },
+            data: { action: "plant" },
           }
         )
       ).status()
@@ -81,7 +157,7 @@ test.describe("Level Two planter route", () => {
         await scenario.aliceSession.post(
           gameApiPaths.levelTwoPlanter(scenario.gameId),
           {
-            data: { action: "plant", positionX: 10 },
+            data: { action: "plant" },
           }
         )
       ).status()
@@ -123,7 +199,7 @@ test.describe("Level Two planter route", () => {
       responseStatus = (
         await scenario.aliceSession.post(
           gameApiPaths.levelTwoPlanter(scenario.gameId),
-          { data: { action: "plant", positionX: 20 } }
+          { data: { action: "plant" } }
         )
       ).status()
       teamAfter = await scenario.redis.hgetall(teamKey)
@@ -166,7 +242,7 @@ test.describe("Level Two planter route", () => {
 
       const moveResponse = await scenario.aliceSession.post(
         gameApiPaths.levelTwoPlanter(scenario.gameId),
-        { data: { action: "move_right", positionX: 20 } }
+        { data: { action: "move_right" } }
       )
       moveStatus = moveResponse.status()
       moveBody = await moveResponse.json()
@@ -178,8 +254,8 @@ test.describe("Level Two planter route", () => {
       expect(setupStatuses.aliceReady).toBe(200)
       expect(setupStatuses.bobReady).toBe(200)
       expect(moveStatus).toBe(200)
-      expect(moveBody.acceptedPositionX).toBeGreaterThanOrEqual(0)
-      expect(moveBody.acceptedPositionX).toBeLessThanOrEqual(20)
+      expect(moveBody.acceptedPositionX).toBe(5)
+      expect(moveBody.acceptedPositionX % 5).toBe(0)
     })
   })
 
@@ -201,14 +277,43 @@ test.describe("Level Two planter route", () => {
       )
       const response = await scenario.aliceSession.post(
         gameApiPaths.levelTwoPlanter(scenario.gameId),
-        { data: { action: "sync_position", positionX: 100 } }
+        { data: { action: "move_right" } }
       )
       responseBody = await response.json()
     })
 
     test("allows movement only from the authoritative lock release", () => {
-      expect(responseBody.acceptedPositionX).toBeGreaterThanOrEqual(20)
-      expect(responseBody.acceptedPositionX).toBeLessThanOrEqual(40)
+      expect(responseBody.acceptedPositionX).toBe(25)
+    })
+  })
+
+  test.describe("when movement arrives during planting", () => {
+    let state: Awaited<ReturnType<typeof gameRead>>
+
+    test.beforeEach(async () => {
+      await startLevelTwoRound(scenario)
+      await scenario.redis.hset(
+        redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
+        "treePositionX",
+        "20",
+        "treeMode",
+        "planting",
+        "treePlantReadyAt",
+        new Date(Date.now() + 30_000).toISOString(),
+        "treeLastUpdatedAt",
+        new Date().toISOString()
+      )
+      await scenario.aliceSession.post(
+        gameApiPaths.levelTwoPlanter(scenario.gameId),
+        { data: { action: "move_right" } }
+      )
+      state = await gameRead(scenario.roomSession, scenario.gameId)
+    })
+
+    test("preserves planting and plantReadyAt", () => {
+      const team = state.levels[2]!.teamsById[scenario.teamId]
+      expect(team.tree.mode).toBe("planting")
+      expect(team.tree.plantReadyAt).not.toBeNull()
     })
   })
 
@@ -227,12 +332,12 @@ test.describe("Level Two planter route", () => {
       )
       const firstResponse = await scenario.aliceSession.post(
         gameApiPaths.levelTwoPlanter(scenario.gameId),
-        { data: { action: "sync_position", positionX: 20 } }
+        { data: { action: "move_right" } }
       )
       firstResponseBody = await firstResponse.json()
       const response = await scenario.aliceSession.post(
         gameApiPaths.levelTwoPlanter(scenario.gameId),
-        { data: { action: "sync_position", positionX: 20 } }
+        { data: { action: "move_right" } }
       )
       secondResponseBody = await response.json()
     })
@@ -244,8 +349,44 @@ test.describe("Level Two planter route", () => {
     })
   })
 
+  test.describe("when Plant is submitted twice while planting", () => {
+    let firstStatus: number
+    let secondStatus: number
+
+    test.beforeEach(async () => {
+      await startLevelTwoRound(scenario)
+      await scenario.redis.hset(
+        redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
+        "treePositionX",
+        "20",
+        "treeMode",
+        "planting",
+        "treePlantReadyAt",
+        new Date(Date.now() + 30_000).toISOString(),
+        "treeLastUpdatedAt",
+        new Date().toISOString()
+      )
+      firstStatus = (
+        await scenario.aliceSession.post(
+          gameApiPaths.levelTwoPlanter(scenario.gameId),
+          { data: { action: "plant" } }
+        )
+      ).status()
+      secondStatus = (
+        await scenario.aliceSession.post(
+          gameApiPaths.levelTwoPlanter(scenario.gameId),
+          { data: { action: "plant" } }
+        )
+      ).status()
+    })
+
+    test("treats repeated Plant as idempotent", () => {
+      expect(firstStatus).toBe(200)
+      expect(secondStatus).toBe(200)
+    })
+  })
+
   test.describe("when a planting timer completes", () => {
-    let status: number
     let state: Awaited<ReturnType<typeof gameRead>>
 
     test.beforeEach(async () => {
@@ -261,18 +402,11 @@ test.describe("Level Two planter route", () => {
         "treeLastUpdatedAt",
         "2020-01-01T00:00:00.000Z"
       )
-      status = (
-        await scenario.aliceSession.post(
-          gameApiPaths.levelTwoPlanter(scenario.gameId),
-          { data: { action: "sync_position", positionX: 20 } }
-        )
-      ).status()
       state = await gameRead(scenario.roomSession, scenario.gameId)
     })
 
-    test("transitions the tree to planted", () => {
+    test("transitions the tree to planted on snapshot read", () => {
       const team = state.levels[2]!.teamsById[scenario.teamId]
-      expect(status).toBe(200)
       expect(team.tree.mode).toBe("planted")
       expect(team.tree.stationarySince).not.toBeNull()
     })
@@ -297,7 +431,7 @@ test.describe("Level Two planter route", () => {
         await scenario.aliceSession.post(
           gameApiPaths.levelTwoPlanter(scenario.gameId),
           {
-            data: { action: "sync_position", positionX: 20, dogPositionX: 100 },
+            data: { action: "move_right" },
           }
         )
       ).status()
@@ -313,7 +447,6 @@ test.describe("Level Two planter route", () => {
   })
 
   test.describe("when a tackle lock expires", () => {
-    let status: number
     let state: Awaited<ReturnType<typeof gameRead>>
 
     test.beforeEach(async () => {
@@ -327,18 +460,11 @@ test.describe("Level Two planter route", () => {
         "treePositionX",
         "0"
       )
-      status = (
-        await scenario.aliceSession.post(
-          gameApiPaths.levelTwoPlanter(scenario.gameId),
-          { data: { action: "sync_position", positionX: 0 } }
-        )
-      ).status()
       state = await gameRead(scenario.roomSession, scenario.gameId)
     })
 
     test("returns the tree to idle after the tackle lock", () => {
       const team = state.levels[2]!.teamsById[scenario.teamId]
-      expect(status).toBe(200)
       expect(team.tree.mode).toBe("idle")
       expect(team.tree.tackledUntil).toBeNull()
     })
@@ -366,7 +492,7 @@ test.describe("Level Two planter route", () => {
       )
       const response = await scenario.aliceSession.post(
         gameApiPaths.levelTwoPlanter(scenario.gameId),
-        { data: { action: "sync_position", positionX: 0, dogPositionX: 52 } }
+        { data: { action: "move_left" } }
       )
       responseStatus = response.status()
       responseBody = await response.json()
@@ -405,7 +531,7 @@ test.describe("Level Two planter route", () => {
       status = (
         await scenario.aliceSession.post(
           gameApiPaths.levelTwoPlanter(scenario.gameId),
-          { data: { action: "sync_position", positionX: 0, dogPositionX: 50 } }
+          { data: { action: "move_left" } }
         )
       ).status()
       state = await gameRead(scenario.roomSession, scenario.gameId)
@@ -420,7 +546,7 @@ test.describe("Level Two planter route", () => {
     })
   })
 
-  test.describe("when a sync_position action triggers an NPC tackle", () => {
+  test.describe("when a movement action triggers an NPC tackle", () => {
     let setupStatuses: {
       planterRole: number
       decoratorRole: number
@@ -482,7 +608,7 @@ test.describe("Level Two planter route", () => {
         await scenario.aliceSession.post(
           gameApiPaths.levelTwoPlanter(scenario.gameId),
           {
-            data: { action: "sync_position", positionX: 50, dogPositionX: 50 },
+            data: { action: "move_right" },
           }
         )
       ).status()

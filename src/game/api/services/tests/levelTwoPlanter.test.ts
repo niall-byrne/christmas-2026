@@ -59,7 +59,7 @@ describe("LevelTwoPlanterService", () => {
       }).execute({
         gameId: TEST_FIXTURES.gameId,
         player: TEST_FIXTURES.player,
-        body: { action: LevelTwoPlanterActionType.MOVE_RIGHT, positionX: 20 },
+        body: { action: LevelTwoPlanterActionType.MOVE_RIGHT },
         logger: TEST_FIXTURES.logger,
       })
     })
@@ -87,7 +87,7 @@ describe("LevelTwoPlanterService", () => {
           redisKeys.teams("game123"),
           redisKeys.levelTwo("game123"),
         ],
-        ["alice", "move_right", "20", ""],
+        ["alice", "move_right", "", ""],
         LEVEL_TWO_SCRIPT_ERROR_STATUSES
       )
       expect(publishExecute).toHaveBeenCalledOnce()
@@ -102,10 +102,7 @@ describe("LevelTwoPlanterService", () => {
           {
             gameId: TEST_FIXTURES.gameId,
             player: TEST_FIXTURES.player,
-            body: {
-              action: LevelTwoPlanterActionType.SYNC_POSITION,
-              positionX: 20,
-            },
+            body: { action: LevelTwoPlanterActionType.MOVE_RIGHT },
             logger: TEST_FIXTURES.logger,
           }
         )

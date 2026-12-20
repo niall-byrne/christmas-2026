@@ -4,7 +4,6 @@ import { levelOneClock } from "@/game/api/redis/scripts/levelOneClock"
 import { levelOneValidation } from "@/game/api/redis/scripts/levelOneValidation"
 import { levelTwoClock } from "@/game/api/redis/scripts/levelTwoClock"
 import { levelTwoValidation } from "@/game/api/redis/scripts/levelTwoValidation"
-import { LEVEL_TWO_TUNING } from "@/contracts/game/api/data/levelTwo"
 
 export const gameReadSnapshotScript = `
   ${levelOneClock}
@@ -141,6 +140,43 @@ export const gameReadSnapshotScript = `
         redis.call("HINCRBY", KEYS[1], "revision", 1)
         gameHash = redis.call("HGETALL", KEYS[1])
         expired = "1"
+      end
+      if nowMs < levelTwoEndsMs then
+        for _, teamId in ipairs(teamIds) do
+          local teamKey = levelTwoKey .. ":team:" .. teamId
+          local teamScoreKey = KEYS[1] .. ":team:" .. teamId
+          local treePosition = tonumber(redis.call("HGET", teamKey, "treePositionX") or "0") or 0
+          local treeMode = redis.call("HGET", teamKey, "treeMode")
+          local plantReadyMs = levelTwoDeadline(redis.call("HGET", teamKey, "treePlantReadyAt"))
+          if treeMode == "planting" and plantReadyMs and nowMs >= plantReadyMs then
+            redis.call("HSET", teamKey,
+              "treeMode", "planted",
+              "treePlantReadyAt", "",
+              "treeStationarySince", levelTwoIso(plantReadyMs),
+              "treeLastUpdatedAt", levelTwoIso(plantReadyMs))
+            redis.call("HINCRBY", KEYS[1], "revision", 1)
+            gameHash = redis.call("HGETALL", KEYS[1])
+          end
+          local tackledUntilMs = levelTwoDeadline(redis.call("HGET", teamKey, "treeTackledUntil"))
+          if redis.call("HGET", teamKey, "treeMode") == "tackled" and tackledUntilMs and nowMs >= tackledUntilMs then
+            redis.call("HSET", teamKey,
+              "treeMode", "idle",
+              "treeTackledUntil", "",
+              "treeLastUpdatedAt", levelTwoIso(tackledUntilMs))
+            redis.call("HINCRBY", KEYS[1], "revision", 1)
+            gameHash = redis.call("HGETALL", KEYS[1])
+          end
+          local normalized = levelTwoAdvanceDog(KEYS[1], teamKey, teamScoreKey, "", nowMs, treePosition, treePosition)
+          if normalized.changed then
+            redis.call("HINCRBY", KEYS[1], "revision", 1)
+            gameHash = redis.call("HGETALL", KEYS[1])
+          end
+        end
+        levelTwoTeams = {}
+        for _, teamId in ipairs(teamIds) do
+          local teamKey = levelTwoKey .. ":team:" .. teamId
+          table.insert(levelTwoTeams, { teamId, redis.call("HGETALL", teamKey) })
+        end
       end
     end
 
