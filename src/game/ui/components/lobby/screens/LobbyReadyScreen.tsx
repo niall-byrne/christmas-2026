@@ -55,7 +55,6 @@ export function LobbyReadyScreen({
   return (
     <GameScreenShell
       title={lobbyCopy.title}
-      hideTitle
       readiness={readiness}
       readinessDisabled={inFlight}
       onReadiness={onReadiness}

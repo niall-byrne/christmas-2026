@@ -2,7 +2,7 @@ export const LEVEL_ONE_URGENT_SECONDS = 30
 export const LEVEL_ONE_FEEDBACK_DURATION_MS = 2_000
 
 export const levelOneCopy = {
-  title: "",
+  title: "Level 1",
   instructionsTitle: "",
   instructionsIntro:
     "Complete the missing lyrics before the 120-second round ends.",

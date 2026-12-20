@@ -85,6 +85,10 @@ describe("LobbyReadyScreen", () => {
       expect(screen.getByText("Overview")).toBeTruthy()
     })
 
+    it("shows Lobby in the header", () => {
+      expect(screen.getByRole("heading", { name: "Lobby" })).toBeTruthy()
+    })
+
     it("renders the waiting dialog", () => {
       expect(screen.getByText("Waiting dialog")).toBeTruthy()
     })

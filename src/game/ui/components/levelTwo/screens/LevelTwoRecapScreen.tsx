@@ -50,7 +50,7 @@ export function LevelTwoRecapScreen({
 
   return (
     <LevelRecapScreen
-      title="Level 2 — Christmas Tree Decorating"
+      title="Level 2"
       recapTitle="Tree Decorating Recap"
       teamScoreLabel="Team Score"
       teamScore={team?.score ?? 0}

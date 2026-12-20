@@ -100,7 +100,6 @@ export function LevelOneGameplayScreen({
   return (
     <GameScreenShell
       title={levelOneCopy.title}
-      hideTitle
       headerLeftStatus={playerStats}
       headerStatus={countdown}
     >

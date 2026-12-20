@@ -119,6 +119,10 @@ describe("LevelTwoInstructionsScreen", () => {
       expect(screen.getByText("Selected by You")).toBeTruthy()
     })
 
+    it("shows Level 2 in the header", () => {
+      expect(screen.getByRole("heading", { name: "Level 2" })).toBeTruthy()
+    })
+
     it("explains why Ready is unavailable", () => {
       expect(
         screen.getByText("Fill both role slots before readying")

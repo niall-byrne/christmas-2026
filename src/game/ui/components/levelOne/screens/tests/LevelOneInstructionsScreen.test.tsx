@@ -25,6 +25,10 @@ describe("LevelOneInstructionsScreen", () => {
     it("calls the Ready action", () => {
       expect(onReady).toHaveBeenCalledOnce()
     })
+
+    it("shows Level 1 in the header", () => {
+      expect(screen.getByRole("heading", { name: "Level 1" })).toBeTruthy()
+    })
   })
 
   describe("when waiting is selected", () => {

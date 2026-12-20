@@ -58,7 +58,7 @@ export function LevelTwoInstructionsScreen({
   })
 
   return (
-    <GameScreenShell title="Level 2 — Christmas Tree Decorating">
+    <GameScreenShell title="Level 2">
       <section className="mx-auto max-w-3xl rounded-xl border-2 p-4 sm:p-6">
         <h2 className="text-2xl font-black">
           {countdownEndsAt == null

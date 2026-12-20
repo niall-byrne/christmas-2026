@@ -121,7 +121,7 @@ export function LevelTwoGameplayScreen({
 
   return (
     <GameScreenShell
-      title="Level 2 — Christmas Tree Decorating"
+      title="Level 2"
       identityLabel={`${roleLabel}${identity.playerId ? ` · ${snapshot.players.find((p) => p.playerId === identity.playerId)?.name ?? ""}` : ""}`}
       headerStatus={
         <span className="rounded-lg border-2 px-3 py-2 font-black" role="timer">

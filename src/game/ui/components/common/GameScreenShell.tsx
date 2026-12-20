@@ -90,8 +90,9 @@ export function GameScreenShell({
             </>
           ) : (
             <>
-              <div className="flex min-w-0 flex-1 items-center gap-3">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
                 <h1 className="text-lg font-bold sm:text-2xl">{title}</h1>
+                {headerLeftStatus}
                 {identityLabel && (
                   <span className="min-w-0 truncate rounded-lg border px-3 py-2 text-sm font-bold">
                     Playing as: {identityLabel}

@@ -1,5 +1,5 @@
 export const lobbyCopy = {
-  title: "Game lobby",
+  title: "Lobby",
   unavailable: "This game is unavailable or has expired.",
   loading: "Loading lobby…",
   syncing: "The lobby is out of sync. Try again.",

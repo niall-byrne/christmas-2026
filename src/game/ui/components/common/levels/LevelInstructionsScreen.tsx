@@ -64,7 +64,7 @@ export function LevelInstructionsScreen({
   }, [countdownEndsAt])
 
   return (
-    <GameScreenShell title={title} hideTitle>
+    <GameScreenShell title={title}>
       <section
         ref={sectionRef}
         className="mx-auto max-w-2xl rounded-xl border-2 p-4 sm:p-6"

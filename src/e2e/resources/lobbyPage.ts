@@ -15,7 +15,7 @@ export class LobbyPage {
 
   get heading() {
     return this.page.getByRole("heading", {
-      name: "Game lobby",
+      name: "Lobby",
       exact: true,
     })
   }
