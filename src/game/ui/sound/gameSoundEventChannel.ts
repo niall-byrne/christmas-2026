@@ -20,8 +20,6 @@ export type GameSoundEvent =
   | { type: "level-two-dog-retreating"; gameId: string }
   | { type: "level-two-dog-hidden"; gameId: string }
   | { type: "level-two-tackle-lock-ended"; gameId: string }
-  | { type: "level-two-round-started"; gameId: string }
-  | { type: "level-two-round-ended"; gameId: string }
 
 export type GameSoundEventListener = (event: GameSoundEvent) => void
 

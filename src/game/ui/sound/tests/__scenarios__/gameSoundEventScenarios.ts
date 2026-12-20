@@ -99,15 +99,6 @@ export const GAME_SOUND_EVENT_SCENARIOS: readonly GameSoundEventScenario[] = [
     },
   },
   {
-    label: "Level Two round started",
-    methodName: "levelTwoRoundStarted",
-    args: [GAME_SOUND_TEST_FIXTURES.gameId],
-    expected: {
-      type: "level-two-round-started",
-      gameId: GAME_SOUND_TEST_FIXTURES.gameId,
-    },
-  },
-  {
     label: "Level Two tree planting",
     methodName: "levelTwoTreePlanting",
     args: [GAME_SOUND_TEST_FIXTURES.gameId],
@@ -194,15 +185,6 @@ export const GAME_SOUND_EVENT_SCENARIOS: readonly GameSoundEventScenario[] = [
     args: [GAME_SOUND_TEST_FIXTURES.gameId],
     expected: {
       type: "level-two-tackle-lock-ended",
-      gameId: GAME_SOUND_TEST_FIXTURES.gameId,
-    },
-  },
-  {
-    label: "Level Two round ended",
-    methodName: "levelTwoRoundEnded",
-    args: [GAME_SOUND_TEST_FIXTURES.gameId],
-    expected: {
-      type: "level-two-round-ended",
       gameId: GAME_SOUND_TEST_FIXTURES.gameId,
     },
   },
