@@ -1,3 +1,8 @@
+# Required GitHub Actions repository secrets:
+# - VERCEL_TOKEN: Vercel account or team token with deployment access.
+# - VERCEL_PROJECT_ID: Vercel project ID (for example, prj_...).
+# - ENV_LOCAL: Complete contents of the production .env.local file.
+
 name: CI
 
 on:
@@ -46,3 +51,46 @@ jobs:
 
       - name: Test coverage
         run: npm run test:coverage
+
+  deploy:
+    name: Deploy to Vercel
+    needs: quality
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      ENV_LOCAL: ${{ secrets.ENV_LOCAL }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Add empty commit for Vercel deploy
+        if: github.actor != 'Copilot' && !endsWith(github.actor, '[bot]')
+        run: |
+          git config user.name "${{ github.actor }}"
+          git config user.email "nbyrne416@gmail.com"
+          git commit --allow-empty -m "chore: trigger vercel deploy [skip ci]"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Pull Vercel project configuration
+        run: npx --yes vercel@latest pull --yes --environment=production --project="${VERCEL_PROJECT_ID}" --token="${VERCEL_TOKEN}"
+
+      - name: Configure production environment
+        run: printf '%s' "${ENV_LOCAL}" > .env.local
+
+      - name: Build
+        run: npx --yes vercel@latest build --prod --project="${VERCEL_PROJECT_ID}" --token="${VERCEL_TOKEN}"
+
+      - name: Deploy
+        run: npx --yes vercel@latest deploy --prebuilt --prod --project="${VERCEL_PROJECT_ID}" --token="${VERCEL_TOKEN}"
