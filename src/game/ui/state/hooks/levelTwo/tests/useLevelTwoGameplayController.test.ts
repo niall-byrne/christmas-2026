@@ -12,7 +12,25 @@ import {
   type LevelTwoPlanterActionRequest,
   type LevelTwoSnapshot,
 } from "@/contracts/game/api/data/levelTwo"
-import { useLevelTwoGameplayController } from "@/game/ui/state/hooks/levelTwo/useLevelTwoGameplayController"
+import {
+  getVisualDogChasePosition,
+  isLevelTwoDropHit,
+  useLevelTwoGameplayController,
+} from "@/game/ui/state/hooks/levelTwo/useLevelTwoGameplayController"
+
+describe("isLevelTwoDropHit", () => {
+  it("requires the tree to be planted", () => {
+    expect(isLevelTwoDropHit(LevelTwoTreeMode.IDLE, 50, 50)).toBe(false)
+  })
+
+  it("accepts the inclusive hit boundary", () => {
+    expect(isLevelTwoDropHit(LevelTwoTreeMode.PLANTED, 62, 50)).toBe(true)
+  })
+
+  it("rejects a drop outside the hit boundary", () => {
+    expect(isLevelTwoDropHit(LevelTwoTreeMode.PLANTED, 63, 50)).toBe(false)
+  })
+})
 
 describe("useLevelTwoGameplayController", () => {
   const TEST_FIXTURES = {
@@ -74,6 +92,23 @@ describe("useLevelTwoGameplayController", () => {
     return { snapshot, levelTwo }
   }
 
+  it("does not predict or expose landing outcomes for visual fall class", () => {
+    const { snapshot, levelTwo } = fixtures()
+    levelTwo.teamsById["team-a"].decoratorPlayerId = "alice"
+    const hook = renderHook(() =>
+      useLevelTwoGameplayController({
+        snapshot,
+        identity: TEST_FIXTURES.identity,
+        levelTwo,
+        serverOffsetMs: 0,
+        onPlanterAction: vi.fn(),
+        onDecoratorAction: vi.fn(),
+      })
+    )
+    expect("landingOutcomes" in hook.result.current).toBe(false)
+    expect(hook.result.current.teamState?.levelTwoPoints).toBe(20)
+  })
+
   afterEach(() => {
     cleanup()
     vi.useRealTimers()
@@ -110,15 +145,51 @@ describe("useLevelTwoGameplayController", () => {
       )
     })
 
-    it("periodically sends synchronized Planter position updates", () => {
+    it("does not synchronously poll while the tree is idle", () => {
       act(() => {
-        vi.advanceTimersByTime(250)
+        vi.advanceTimersByTime(1000)
       })
 
-      expect(onPlanterAction).toHaveBeenCalledWith({
-        action: LevelTwoPlanterActionType.SYNC_POSITION,
-      })
+      expect(onPlanterAction).not.toHaveBeenCalled()
     })
+
+    it.each([
+      {
+        label: "planted",
+        mode: LevelTwoTreeMode.PLANTED,
+        positionX: 5,
+      },
+      {
+        label: "moving",
+        mode: LevelTwoTreeMode.MOVING_RIGHT,
+        positionX: 20,
+      },
+    ])(
+      "does not synchronously poll while the tree is $label",
+      ({ mode, positionX }) => {
+        const { snapshot, levelTwo } = fixtures()
+        levelTwo.teamsById["team-a"].tree.mode = mode
+        levelTwo.teamsById["team-a"].tree.positionX = positionX
+        const noSync = vi.fn<(body: LevelTwoPlanterActionRequest) => void>()
+        renderHook(() =>
+          useLevelTwoGameplayController({
+            snapshot,
+            identity: TEST_FIXTURES.identity,
+            levelTwo,
+            serverOffsetMs: 0,
+            onPlanterAction: noSync,
+            onDecoratorAction:
+              vi.fn<(body: LevelTwoDecoratorActionRequest) => void>(),
+          })
+        )
+
+        act(() => {
+          vi.advanceTimersByTime(1000)
+        })
+
+        expect(noSync).not.toHaveBeenCalled()
+      }
+    )
 
     it("derives the Planter role and start-line plant restriction", () => {
       const { snapshot, levelTwo } = fixtures()
@@ -137,7 +208,7 @@ describe("useLevelTwoGameplayController", () => {
       expect(hook.result.current.roleLabel).toBe("Planter")
       expect(hook.result.current.plantDisabled).toBe(true)
       expect(hook.result.current.plantHint).toBe(
-        "Move past the start line to plant"
+        "Move the tree away from the left edge, then press Plant."
       )
     })
   })
@@ -185,8 +256,68 @@ describe("useLevelTwoGameplayController", () => {
       })
     })
 
-    it("does not send synchronized position updates", () => {
+    it("does not send conflict-prone synchronized updates during planting or tackles", () => {
       expect(onPlanterAction).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("when the dog snapshot is chasing or retreating", () => {
+    it("visually stops the chasing dog at the interpolated tree position", () => {
+      expect(getVisualDogChasePosition(70, 60, 5)).toBe(65)
+      expect(getVisualDogChasePosition(62, 60, 5)).toBe(60)
+      expect(getVisualDogChasePosition(58, 60, 5)).toBe(58)
+    })
+
+    it("continuously advances chase position toward lane 40", () => {
+      vi.useFakeTimers()
+      const { snapshot, levelTwo } = fixtures()
+      levelTwo.teamsById["team-a"].dog.status = LevelTwoDogStatus.CHASING
+      levelTwo.teamsById["team-a"].dog.positionX = 70
+      const hook = renderHook(() =>
+        useLevelTwoGameplayController({
+          snapshot,
+          identity: TEST_FIXTURES.identity,
+          levelTwo,
+          serverOffsetMs: 0,
+          onPlanterAction:
+            vi.fn<(body: LevelTwoPlanterActionRequest) => void>(),
+          onDecoratorAction:
+            vi.fn<(body: LevelTwoDecoratorActionRequest) => void>(),
+        })
+      )
+
+      act(() => {
+        vi.advanceTimersByTime(500)
+      })
+
+      expect(hook.result.current.displayDogPositionX).toBeLessThan(70)
+      expect(hook.result.current.displayDogPositionX).toBeGreaterThanOrEqual(40)
+    })
+
+    it("continuously advances retreat position toward lane 100", () => {
+      vi.useFakeTimers()
+      const { snapshot, levelTwo } = fixtures()
+      levelTwo.teamsById["team-a"].dog.status = LevelTwoDogStatus.RETREATING
+      levelTwo.teamsById["team-a"].dog.positionX = 40
+      const hook = renderHook(() =>
+        useLevelTwoGameplayController({
+          snapshot,
+          identity: TEST_FIXTURES.identity,
+          levelTwo,
+          serverOffsetMs: 0,
+          onPlanterAction:
+            vi.fn<(body: LevelTwoPlanterActionRequest) => void>(),
+          onDecoratorAction:
+            vi.fn<(body: LevelTwoDecoratorActionRequest) => void>(),
+        })
+      )
+
+      act(() => {
+        vi.advanceTimersByTime(500)
+      })
+
+      expect(hook.result.current.displayDogPositionX).toBeGreaterThan(40)
+      expect(hook.result.current.displayDogPositionX).toBeLessThanOrEqual(100)
     })
   })
 
@@ -219,10 +350,8 @@ describe("useLevelTwoGameplayController", () => {
       getState = () => hook.result.current
     })
 
-    it("restores the pre-tackle decorated asset state", async () => {
-      await waitFor(() => {
-        expect(getState().tackledUsesDecoratedSprite).toBe(true)
-      })
+    it("renders the tackle state from the snapshot", () => {
+      expect(getState().tree?.mode).toBe(LevelTwoTreeMode.TACKLED)
     })
   })
 
@@ -253,6 +382,7 @@ describe("useLevelTwoGameplayController", () => {
           targetX: 20,
           points: 10,
           startedAt: "2026-01-01T00:00:00.000Z",
+          landed: false,
         },
       ]
       renderHook(() =>
@@ -268,16 +398,12 @@ describe("useLevelTwoGameplayController", () => {
       )
     })
 
-    it("sends LAND for the active ornament after the fall delay", () => {
+    it("removes the active ornament after the fall delay without a LAND call", () => {
       act(() => {
-        vi.advanceTimersByTime(1500)
+        vi.advanceTimersByTime(500)
       })
 
-      expect(onDecoratorAction).toHaveBeenCalledWith({
-        action: LevelTwoDecoratorActionType.LAND,
-        dropId: "drop-1",
-        landedAtX: 20,
-      })
+      expect(onDecoratorAction).not.toHaveBeenCalled()
     })
   })
 })

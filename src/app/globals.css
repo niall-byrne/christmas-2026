@@ -134,28 +134,51 @@
   }
 }
 
-@keyframes level-two-falling-ornament {
+@keyframes level-two-ornament-fall-hit {
+  from {
+    top: 8%;
+  }
+  to {
+    top: 50%;
+  }
+}
+
+@keyframes level-two-ornament-fall-miss {
+  from {
+    top: 8%;
+  }
+  to {
+    top: 92%;
+  }
+}
+
+.level-two-ornament-fall-hit {
+  animation-name: level-two-ornament-fall-hit;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.level-two-ornament-fall-miss {
+  animation-name: level-two-ornament-fall-miss;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes level-two-score-popup {
   0% {
-    transform: translate(-50%, 0);
+    opacity: 0;
+  }
+  20%,
+  70% {
+    opacity: 1;
   }
   100% {
-    transform: translate(-50%, 230px);
+    opacity: 0;
   }
 }
 
-@media (min-width: 40rem) {
-  @keyframes level-two-falling-ornament {
-    0% {
-      transform: translate(-50%, 0);
-    }
-    100% {
-      transform: translate(-50%, 300px);
-    }
-  }
-}
-
-.level-two-falling-ornament {
-  animation: level-two-falling-ornament 1.5s linear forwards;
+.level-two-score-popup {
+  animation: level-two-score-popup 2.5s ease-out forwards;
 }
 
 @layer components {
