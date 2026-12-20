@@ -36,12 +36,21 @@ export async function createLevelTwoScenario(
     TEST_FIXTURES.levelOneRoundEndsAt
   )
 
-  const advance = await scenario.aliceSession.post(
+  const aliceAdvance = await scenario.aliceSession.post(
     gameApiPaths.levelOneDone(scenario.gameId)
   )
-  if (advance.status() !== 200) {
+  if (aliceAdvance.status() !== 200) {
     throw new Error(
-      `Failed to advance game ${scenario.gameId} to Level Two: ${advance.status()}`
+      `Failed to record Alice's Level One recap Done: ${aliceAdvance.status()}`
+    )
+  }
+
+  const bobAdvance = await scenario.bobSession.post(
+    gameApiPaths.levelOneDone(scenario.gameId)
+  )
+  if (bobAdvance.status() !== 200) {
+    throw new Error(
+      `Failed to advance game ${scenario.gameId} to Level Two: ${bobAdvance.status()}`
     )
   }
 
@@ -83,7 +92,7 @@ export async function startLevelTwoRound(scenario: LevelTwoScenario) {
     "roundStatus",
     "level_countdown",
     "roundStartedAt",
-    new Date(now - 15_000).toISOString(),
+    new Date(now - 3_000).toISOString(),
     "roundEndsAt",
     new Date(now).toISOString(),
     "completedAt",

@@ -126,6 +126,24 @@ describe("LevelTwoInstructionsScreen", () => {
     })
   })
 
+  describe("when the Level Two countdown is active", () => {
+    it("shows a red I'm not ready button", () => {
+      const snapshot = makeSnapshot()
+      const levelTwo = snapshot.levels[2]
+      if (!levelTwo) throw new Error("Missing Level Two snapshot")
+      levelTwo.roundStatus = "level_countdown"
+      levelTwo.roundStartedAt = "2026-01-01T00:00:00.000Z"
+      levelTwo.roundEndsAt = "2026-01-01T00:00:03.000Z"
+      levelTwo.teamsById["team-a"].decoratorPlayerId = "bob"
+
+      renderScreen(snapshot)
+
+      expect(screen.getByText("Roles selected — game starting")).toBeTruthy()
+      const button = screen.getByRole("button", { name: "I'm not ready!" })
+      expect(button.className).toContain("bg-red-50")
+    })
+  })
+
   describe("when another participating team has no roles", () => {
     beforeEach(async () => {
       const snapshot = makeSnapshot()

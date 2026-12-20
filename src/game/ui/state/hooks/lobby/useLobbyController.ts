@@ -1,5 +1,6 @@
 "use client"
 
+import { LOBBY_TUNING } from "@/contracts/game/api/data/game"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ApiErrorCode } from "@/contracts/game/api/data/error"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
@@ -409,26 +410,27 @@ export function useLobbyController(
       return () => window.clearTimeout(clearTimer)
     }
 
+    const countdownSeconds = LOBBY_TUNING.countdownDurationMs / 1000
     const startTimer = window.setTimeout(() => {
-      setCountdown(15)
+      setCountdown(countdownSeconds)
       setCountdownAnnouncement(
-        "Lobby consensus reached. Game starts in 15 seconds."
+        `Lobby consensus reached. Game starts in ${countdownSeconds} seconds.`
       )
-      gameSoundEvents.countdownTick(gameId, 15)
+      gameSoundEvents.countdownTick(gameId, countdownSeconds)
     }, 0)
     const startedAt = Date.now()
-    let lastSoundCountdown = 15
+    let lastSoundCountdown = countdownSeconds
     const timer = window.setInterval(() => {
       const remaining = Math.max(
         0,
-        15 - Math.floor((Date.now() - startedAt) / 1000)
+        countdownSeconds - Math.floor((Date.now() - startedAt) / 1000)
       )
       setCountdown(remaining)
       if (remaining !== lastSoundCountdown) {
         gameSoundEvents.countdownTick(gameId, remaining)
         lastSoundCountdown = remaining
       }
-      if (remaining === 10 || remaining === 5)
+      if (remaining === 2 || remaining === 1)
         setCountdownAnnouncement(`Game starts in ${remaining} seconds.`)
       if (remaining === 0) {
         window.clearInterval(timer)

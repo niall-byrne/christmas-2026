@@ -102,17 +102,23 @@ test.describe("Lobby-to-game transition", () => {
       await bobSession.post(readyPath(gameId))
     })
 
-    test("starts at level 1 and increments revision once", async () => {
+    test("temporarily starts at level 2 and increments revision once", async () => {
       const before = await gameRead(roomSession, gameId)
       const response = await aliceSession.patch(gamePath(gameId), {
         data: { level: 1, expectedRevision: before.game.revision },
       })
 
       expect(response.status()).toBe(200)
-      expect(await gameRead(roomSession, gameId)).toMatchObject({
+      const started = await gameRead(roomSession, gameId)
+      expect(started).toMatchObject({
         game: {
-          currentLevel: 1,
+          currentLevel: 2,
           revision: before.game.revision + 1,
+        },
+        levels: {
+          2: {
+            roundStatus: "level_instructions",
+          },
         },
       })
 
@@ -325,7 +331,7 @@ test.describe("Lobby-to-game transition", () => {
       }
       expect(await gameRead(roomSession, gameId)).toMatchObject({
         game: {
-          currentLevel: 1,
+          currentLevel: 2,
           revision: before.game.revision + 1,
         },
       })
@@ -509,7 +515,7 @@ test.describe("Lobby-to-game transition", () => {
       expect(response.status()).toBe(200)
       expect(await gameRead(maxRoom, fixture.gameId)).toMatchObject({
         game: {
-          currentLevel: 1,
+          currentLevel: 2,
           revision: before.game.revision + 1,
         },
       })

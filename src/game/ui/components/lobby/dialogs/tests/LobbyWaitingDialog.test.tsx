@@ -12,16 +12,16 @@ describe("LobbyWaitingDialog", () => {
         onClearReadiness={vi.fn()}
         mutationError={null}
         inFlight={false}
-        countdown={15}
-        countdownAnnouncement="Game starts in 15 seconds."
+        countdown={3}
+        countdownAnnouncement="Game starts in 3 seconds."
       />
     )
 
     expect(screen.getByRole("dialog")).toBeTruthy()
     expect(screen.getByText("Game starts in")).toBeTruthy()
-    expect(screen.getByText("15")).toBeTruthy()
+    expect(screen.getByText("3")).toBeTruthy()
     expect(screen.getByRole("status").textContent).toBe(
-      "Game starts in 15 seconds."
+      "Game starts in 3 seconds."
     )
   })
 
@@ -33,8 +33,8 @@ describe("LobbyWaitingDialog", () => {
         onClearReadiness={vi.fn()}
         mutationError={null}
         inFlight={false}
-        countdown={15}
-        countdownAnnouncement="Game starts in 15 seconds."
+        countdown={3}
+        countdownAnnouncement="Game starts in 3 seconds."
       />
     )
 
@@ -56,8 +56,8 @@ describe("LobbyWaitingDialog", () => {
     )
 
     const button = screen.getByRole("button", {
-      name: "I'm not ready yet.",
+      name: "I'm not ready!",
     })
-    expect(button.className).toContain("bg-red-100")
+    expect(button.className).toContain("bg-red-50")
   })
 })
