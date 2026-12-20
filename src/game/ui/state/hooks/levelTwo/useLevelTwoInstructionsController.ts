@@ -43,7 +43,8 @@ export function useLevelTwoInstructionsController({
     countdownEndsAt != null,
     LEVEL_TWO_TUNING.countdownDurationMs / 1000,
     countdownEndsAt,
-    serverOffsetMs
+    serverOffsetMs,
+    snapshot.game.gameId
   )
 
   return {

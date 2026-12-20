@@ -14,6 +14,7 @@ import { useLevelTwoInstructionsController } from "@/game/ui/state/hooks/levelTw
 import { LevelTwoRoleCard } from "@/game/ui/components/levelTwo/LevelTwoRoleCard"
 import { useLevelTwoAssetPreload } from "@/game/ui/state/hooks/levelTwo/useLevelTwoAssetPreload"
 import { gameActionStyles } from "@/game/ui/strings/actionStyles"
+import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 export function LevelTwoInstructionsScreen({
   snapshot,
@@ -166,7 +167,16 @@ export function LevelTwoInstructionsScreen({
               assetStatus === "loading" ||
               assetStatus === "error"
             }
-            onClick={ready ? onWait : onReady}
+            data-game-sound-suppress="true"
+            onClick={() => {
+              if (ready) {
+                gameSoundEvents.readyDeselected()
+                onWait()
+              } else {
+                gameSoundEvents.readySelected()
+                onReady()
+              }
+            }}
           >
             {inFlight
               ? "Working..."
@@ -185,7 +195,11 @@ export function LevelTwoInstructionsScreen({
             variant="outline"
             className={`mt-6 min-h-12 w-full ${gameActionStyles.cancel}`}
             disabled={inFlight}
-            onClick={onWait}
+            data-game-sound-suppress="true"
+            onClick={() => {
+              gameSoundEvents.readyDeselected()
+              onWait()
+            }}
           >
             I&apos;m not ready!
           </Button>

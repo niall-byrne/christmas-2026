@@ -4,6 +4,8 @@ import type { ReactNode } from "react"
 import { AccessibilityToggle } from "@/ui/components/primitives/accessibility"
 import { Button } from "@/ui/components/primitives/button"
 import { gameActionStyles } from "@/game/ui/strings/actionStyles"
+import { GameSoundToggle } from "@/game/ui/components/common/GameSoundToggle"
+import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 export function GameScreenShell({
   title,
@@ -33,6 +35,15 @@ export function GameScreenShell({
   onLeave?: () => void
   children: ReactNode
 }) {
+  const handleReadiness = () => {
+    if (readiness === "ready") {
+      gameSoundEvents.readyDeselected()
+    } else {
+      gameSoundEvents.readySelected()
+    }
+    onReadiness?.()
+  }
+
   return (
     <main className="min-h-dvh bg-background text-foreground">
       <header className="sticky top-0 z-40 border-b-2 bg-background/95 px-4 py-3 backdrop-blur">
@@ -46,7 +57,8 @@ export function GameScreenShell({
                     className={`min-h-12 px-5 text-base font-black ${
                       readiness === "ready" ? gameActionStyles.ready : ""
                     }`}
-                    onClick={onReadiness}
+                    data-game-sound-suppress="true"
+                    onClick={handleReadiness}
                     disabled={readinessDisabled}
                   >
                     {readiness === "ready"
@@ -63,6 +75,7 @@ export function GameScreenShell({
               </div>
               <div className="ml-auto flex items-center gap-3">
                 {headerStatus}
+                <GameSoundToggle />
                 <AccessibilityToggle />
                 {leaveLabel && onLeave && (
                   <Button
@@ -93,7 +106,8 @@ export function GameScreenShell({
                     className={`min-h-12 px-5 text-base font-black ${
                       readiness === "ready" ? gameActionStyles.ready : ""
                     }`}
-                    onClick={onReadiness}
+                    data-game-sound-suppress="true"
+                    onClick={handleReadiness}
                     disabled={readinessDisabled}
                   >
                     {readiness === "ready"
@@ -101,6 +115,7 @@ export function GameScreenShell({
                       : readinessLabel.waiting}
                   </Button>
                 )}
+                <GameSoundToggle />
                 <AccessibilityToggle />
                 {leaveLabel && onLeave && (
                   <Button

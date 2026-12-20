@@ -11,6 +11,7 @@ import {
   type LevelTwoSnapshot,
 } from "@/contracts/game/api/data/levelTwo"
 import { LevelTwoGameplayScreen } from "@/game/ui/components/levelTwo/screens/LevelTwoGameplayScreen"
+import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 const TEST_FIXTURES = {
   identity: {
@@ -78,6 +79,7 @@ describe("LevelTwoGameplayScreen", () => {
   afterEach(() => {
     cleanup()
     vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it("preserves an ornament landing timer across snapshot revisions", () => {
@@ -369,7 +371,7 @@ describe("LevelTwoGameplayScreen", () => {
     const { snapshot, levelTwo } = makeSnapshotAndLevelTwo()
     levelTwo.teamsById["team-a"].planterPlayerId = "alice"
     levelTwo.teamsById["team-a"].tree.mode = LevelTwoTreeMode.PLANTED
-    levelTwo.teamsById["team-a"].tree.positionX = 50
+    levelTwo.teamsById["team-a"].tree.positionX = 0
     const onPlanterAction = vi.fn().mockResolvedValue(null)
 
     render(
@@ -384,7 +386,9 @@ describe("LevelTwoGameplayScreen", () => {
       />
     )
 
+    const movementSound = vi.spyOn(gameSoundEvents, "levelTwoTreeMoved")
     screen.getByRole("button", { name: "Move Right" }).click()
+    expect(movementSound).toHaveBeenCalledWith("game-1")
     expect(onPlanterAction).toHaveBeenCalledWith({
       action: LevelTwoPlanterActionType.MOVE_RIGHT,
     })
@@ -394,7 +398,7 @@ describe("LevelTwoGameplayScreen", () => {
     const { snapshot, levelTwo } = makeSnapshotAndLevelTwo()
     levelTwo.teamsById["team-a"].planterPlayerId = "alice"
     levelTwo.teamsById["team-a"].tree.mode = LevelTwoTreeMode.PLANTED
-    levelTwo.teamsById["team-a"].tree.positionX = 50
+    levelTwo.teamsById["team-a"].tree.positionX = 0
     const onPlanterAction = vi.fn().mockResolvedValue(null)
 
     render(

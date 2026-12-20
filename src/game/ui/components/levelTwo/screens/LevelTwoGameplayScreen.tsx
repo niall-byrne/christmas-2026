@@ -19,6 +19,7 @@ import { Button } from "@/ui/components/primitives/button"
 import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
 import { useLevelTwoGameplayController } from "@/game/ui/state/hooks/levelTwo/useLevelTwoGameplayController"
 import { gameActionStyles } from "@/game/ui/strings/actionStyles"
+import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 export function LevelTwoGameplayScreen({
   snapshot,
@@ -96,11 +97,13 @@ export function LevelTwoGameplayScreen({
       if (event.repeat) return
       if (event.key === "ArrowLeft") {
         event.preventDefault()
+        gameSoundEvents.levelTwoTreeMoved(snapshot.game.gameId)
         runLocalPlanterAction({
           action: LevelTwoPlanterActionType.MOVE_LEFT,
         })
       } else if (event.key === "ArrowRight") {
         event.preventDefault()
+        gameSoundEvents.levelTwoTreeMoved(snapshot.game.gameId)
         runLocalPlanterAction({
           action: LevelTwoPlanterActionType.MOVE_RIGHT,
         })
@@ -323,22 +326,24 @@ export function LevelTwoGameplayScreen({
             <Button
               className="min-h-12 text-base font-black"
               disabled={controlsMovementLocked}
-              onClick={() =>
+              onClick={() => {
+                gameSoundEvents.levelTwoTreeMoved(snapshot.game.gameId)
                 runLocalPlanterAction({
                   action: LevelTwoPlanterActionType.MOVE_LEFT,
                 })
-              }
+              }}
             >
               Move Left
             </Button>
             <Button
               className="min-h-12 text-base font-black"
               disabled={controlsMovementLocked}
-              onClick={() =>
+              onClick={() => {
+                gameSoundEvents.levelTwoTreeMoved(snapshot.game.gameId)
                 runLocalPlanterAction({
                   action: LevelTwoPlanterActionType.MOVE_RIGHT,
                 })
-              }
+              }}
             >
               Move Right
             </Button>

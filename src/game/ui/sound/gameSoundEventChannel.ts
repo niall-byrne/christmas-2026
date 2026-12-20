@@ -1,4 +1,8 @@
 export type GameSoundEvent =
+  | { type: "button-click"; gameId: string }
+  | { type: "ready-selected"; gameId: string }
+  | { type: "ready-deselected"; gameId: string }
+  | { type: "typing"; gameId: string }
   | { type: "bonus"; gameId: string }
   | { type: "countdown-tick"; gameId: string; secondsRemaining: number }
   | { type: "error"; gameId: string }
@@ -10,9 +14,9 @@ export type GameSoundEvent =
   | { type: "success"; gameId: string }
   | { type: "level-two-role-selected"; gameId: string }
   | { type: "level-two-role-deselected"; gameId: string }
-  | { type: "level-two-round-started"; gameId: string }
   | { type: "level-two-tree-planting"; gameId: string }
   | { type: "level-two-tree-planted"; gameId: string }
+  | { type: "level-two-tree-moved"; gameId: string }
   | { type: "level-two-ornament-dropped"; gameId: string }
   | { type: "level-two-ornament-landed"; gameId: string }
   | { type: "level-two-ornament-missed"; gameId: string }
@@ -21,7 +25,6 @@ export type GameSoundEvent =
   | { type: "level-two-dog-retreating"; gameId: string }
   | { type: "level-two-dog-hidden"; gameId: string }
   | { type: "level-two-tackle-lock-ended"; gameId: string }
-  | { type: "level-two-round-ended"; gameId: string }
 
 export type GameSoundEventListener = (event: GameSoundEvent) => void
 

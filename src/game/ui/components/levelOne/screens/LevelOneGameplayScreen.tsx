@@ -12,6 +12,7 @@ import { Input } from "@/ui/components/primitives/input"
 import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
 import { GameConfirmationDialog } from "@/game/ui/components/common/GameConfirmationDialog"
 import { levelOneCopy, levelOneSpeedTier } from "@/game/ui/strings/levelOne"
+import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 export function LevelOneGameplayScreen({
   gameId,
@@ -152,7 +153,12 @@ export function LevelOneGameplayScreen({
                   ref={answerInputRef}
                   id="level-one-answer"
                   value={answer}
-                  onChange={(event) => setAnswer(event.target.value)}
+                  onChange={(event) => {
+                    if (event.target.value !== answer) {
+                      gameSoundEvents.typing(gameId)
+                    }
+                    setAnswer(event.target.value)
+                  }}
                   placeholder={levelOneCopy.answerPlaceholder}
                   disabled={inFlight}
                   className="min-h-12 text-lg"

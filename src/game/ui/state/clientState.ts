@@ -61,13 +61,13 @@ class GameClientState {
         previousLevelTwo?.roundStatus === "level_instructions" &&
         nextLevelTwo?.roundStatus === "level_in_progress"
       ) {
-        gameSoundEvents.levelTwoRoundStarted(gameId)
+        gameSoundEvents.roundStarted(gameId)
       }
       if (
         previousLevelTwo?.roundStatus === "level_in_progress" &&
         nextLevelTwo?.roundStatus === "level_complete"
       ) {
-        gameSoundEvents.levelTwoRoundEnded(gameId)
+        gameSoundEvents.roundEnded(gameId)
       }
 
       if (previousLevelTwo && nextLevelTwo) {

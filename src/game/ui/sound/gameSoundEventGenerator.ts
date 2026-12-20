@@ -3,6 +3,22 @@
 import { gameSoundEventChannel } from "@/game/ui/sound/gameSoundEventChannel"
 
 class GameSoundEventGenerator {
+  readySelected(gameId = ""): void {
+    gameSoundEventChannel.publish({ type: "ready-selected", gameId })
+  }
+
+  typing(gameId = ""): void {
+    gameSoundEventChannel.publish({ type: "typing", gameId })
+  }
+
+  readyDeselected(gameId = ""): void {
+    gameSoundEventChannel.publish({ type: "ready-deselected", gameId })
+  }
+
+  buttonClick(gameId = ""): void {
+    gameSoundEventChannel.publish({ type: "button-click", gameId })
+  }
+
   bonus(gameId: string): void {
     gameSoundEventChannel.publish({ type: "bonus", gameId })
   }
@@ -68,14 +84,6 @@ class GameSoundEventGenerator {
     gameSoundEventChannel.publish({ type: "level-two-role-selected", gameId })
   }
 
-  levelTwoRoundEnded(gameId: string): void {
-    gameSoundEventChannel.publish({ type: "level-two-round-ended", gameId })
-  }
-
-  levelTwoRoundStarted(gameId: string): void {
-    gameSoundEventChannel.publish({ type: "level-two-round-started", gameId })
-  }
-
   levelTwoTackleLockEnded(gameId: string): void {
     gameSoundEventChannel.publish({
       type: "level-two-tackle-lock-ended",
@@ -89,6 +97,10 @@ class GameSoundEventGenerator {
 
   levelTwoTreePlanted(gameId: string): void {
     gameSoundEventChannel.publish({ type: "level-two-tree-planted", gameId })
+  }
+
+  levelTwoTreeMoved(gameId: string): void {
+    gameSoundEventChannel.publish({ type: "level-two-tree-moved", gameId })
   }
 
   messageReceived(gameId: string): void {

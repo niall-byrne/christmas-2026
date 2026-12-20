@@ -44,6 +44,7 @@ export function LevelOneExperience({
   if (!levelOne) {
     return (
       <LevelOneInstructionsScreen
+        gameId={gameId}
         ready={readiness.ready}
         inFlight={controller.inFlight}
         mutationError={controller.mutationError}
@@ -61,6 +62,7 @@ export function LevelOneExperience({
   ) {
     return (
       <LevelOneInstructionsScreen
+        gameId={gameId}
         ready={readiness.ready}
         inFlight={controller.inFlight}
         mutationError={controller.mutationError}

@@ -14,6 +14,39 @@ export interface GameSoundEventScenario {
 
 export const GAME_SOUND_EVENT_SCENARIOS: readonly GameSoundEventScenario[] = [
   {
+    label: "ready selected",
+    methodName: "readySelected",
+    args: [GAME_SOUND_TEST_FIXTURES.gameId],
+    expected: {
+      type: "ready-selected",
+      gameId: GAME_SOUND_TEST_FIXTURES.gameId,
+    },
+  },
+  {
+    label: "ready deselected",
+    methodName: "readyDeselected",
+    args: [GAME_SOUND_TEST_FIXTURES.gameId],
+    expected: {
+      type: "ready-deselected",
+      gameId: GAME_SOUND_TEST_FIXTURES.gameId,
+    },
+  },
+  {
+    label: "typing",
+    methodName: "typing",
+    args: [GAME_SOUND_TEST_FIXTURES.gameId],
+    expected: { type: "typing", gameId: GAME_SOUND_TEST_FIXTURES.gameId },
+  },
+  {
+    label: "button click",
+    methodName: "buttonClick",
+    args: [GAME_SOUND_TEST_FIXTURES.gameId],
+    expected: {
+      type: "button-click",
+      gameId: GAME_SOUND_TEST_FIXTURES.gameId,
+    },
+  },
+  {
     label: "bonus",
     methodName: "bonus",
     args: [GAME_SOUND_TEST_FIXTURES.gameId],
@@ -99,15 +132,6 @@ export const GAME_SOUND_EVENT_SCENARIOS: readonly GameSoundEventScenario[] = [
     },
   },
   {
-    label: "Level Two round started",
-    methodName: "levelTwoRoundStarted",
-    args: [GAME_SOUND_TEST_FIXTURES.gameId],
-    expected: {
-      type: "level-two-round-started",
-      gameId: GAME_SOUND_TEST_FIXTURES.gameId,
-    },
-  },
-  {
     label: "Level Two tree planting",
     methodName: "levelTwoTreePlanting",
     args: [GAME_SOUND_TEST_FIXTURES.gameId],
@@ -122,6 +146,15 @@ export const GAME_SOUND_EVENT_SCENARIOS: readonly GameSoundEventScenario[] = [
     args: [GAME_SOUND_TEST_FIXTURES.gameId],
     expected: {
       type: "level-two-tree-planted",
+      gameId: GAME_SOUND_TEST_FIXTURES.gameId,
+    },
+  },
+  {
+    label: "Level Two tree moved",
+    methodName: "levelTwoTreeMoved",
+    args: [GAME_SOUND_TEST_FIXTURES.gameId],
+    expected: {
+      type: "level-two-tree-moved",
       gameId: GAME_SOUND_TEST_FIXTURES.gameId,
     },
   },
@@ -194,15 +227,6 @@ export const GAME_SOUND_EVENT_SCENARIOS: readonly GameSoundEventScenario[] = [
     args: [GAME_SOUND_TEST_FIXTURES.gameId],
     expected: {
       type: "level-two-tackle-lock-ended",
-      gameId: GAME_SOUND_TEST_FIXTURES.gameId,
-    },
-  },
-  {
-    label: "Level Two round ended",
-    methodName: "levelTwoRoundEnded",
-    args: [GAME_SOUND_TEST_FIXTURES.gameId],
-    expected: {
-      type: "level-two-round-ended",
       gameId: GAME_SOUND_TEST_FIXTURES.gameId,
     },
   },

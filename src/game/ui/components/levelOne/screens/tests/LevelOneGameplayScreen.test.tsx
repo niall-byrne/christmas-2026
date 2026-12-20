@@ -8,11 +8,13 @@ import type {
   LevelOnePassResponse,
 } from "@/contracts/game/api/data/levelOne"
 import { LevelOneGameplayScreen } from "@/game/ui/components/levelOne/screens/LevelOneGameplayScreen"
+import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 describe("LevelOneGameplayScreen", () => {
   afterEach(() => {
     cleanup()
     vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   const TEST_FIXTURES = {
@@ -138,6 +140,14 @@ describe("LevelOneGameplayScreen", () => {
 
     it("focuses the answer input when a lyric is drawn", () => {
       expect(screen.getByLabelText("Your answer")).toBe(document.activeElement)
+    })
+
+    it("plays a typing sound when the answer changes", () => {
+      const typingSound = vi.spyOn(gameSoundEvents, "typing")
+      fireEvent.change(screen.getByLabelText("Your answer"), {
+        target: { value: "peace" },
+      })
+      expect(typingSound).toHaveBeenCalledWith("game-1")
     })
 
     it("shows the bonus forfeiture warning when the team has not passed", () => {

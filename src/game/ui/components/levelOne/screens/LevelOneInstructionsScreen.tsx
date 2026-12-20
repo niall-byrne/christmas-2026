@@ -4,6 +4,7 @@ import { LevelInstructionsScreen } from "@/game/ui/components/common/levels/Leve
 import { levelOneCopy } from "@/game/ui/strings/levelOne"
 
 export function LevelOneInstructionsScreen({
+  gameId,
   ready,
   inFlight,
   mutationError,
@@ -12,6 +13,7 @@ export function LevelOneInstructionsScreen({
   countdownEndsAt,
   serverOffsetMs,
 }: {
+  gameId?: string
   ready: boolean | null
   inFlight: boolean
   mutationError: string | null
@@ -23,6 +25,7 @@ export function LevelOneInstructionsScreen({
   return (
     <LevelInstructionsScreen
       title={levelOneCopy.title}
+      gameId={gameId}
       instructionsTitle={levelOneCopy.instructionsTitle}
       instructionsLabel="Level 1 instructions"
       ready={ready}
