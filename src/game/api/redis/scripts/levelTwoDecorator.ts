@@ -80,6 +80,9 @@ export const levelTwoDecoratorScript = `
     return { "${ApiErrorCode.FORBIDDEN_ACTION}" }
   end
 
+  local treePositionBeforeDrop = tonumber(redis.call("HGET", teamKey, "treePositionX") or "0") or 0
+  levelTwoAdvanceDog(gameKey, teamKey, teamScoreKey, playerId, nowMs, treePositionBeforeDrop, treePositionBeforeDrop)
+
   local nowIso = levelTwoIso(nowMs)
   local activeRaw = redis.call("HGET", teamKey, "activeDrops") or "[]"
   local ok, activeDrops = pcall(cjson.decode, activeRaw)
@@ -87,12 +90,24 @@ export const levelTwoDecoratorScript = `
     return { "${ApiErrorCode.INVALID_GAME_STATE}" }
   end
 
+  local liveDrops = {}
+  for _, drop in ipairs(activeDrops) do
+    local startedMs = levelTwoDeadline(drop.startedAt)
+    local durationMs = drop.landed
+      and ${LEVEL_TWO_TUNING.ornamentFallDurationMs / 2}
+      or ${LEVEL_TWO_TUNING.ornamentFallDurationMs}
+    if startedMs and nowMs - startedMs < durationMs then
+      table.insert(liveDrops, drop)
+    end
+  end
+  activeDrops = liveDrops
+
   local function encodeArray(value)
     if #value == 0 then return "[]" end
     return cjson.encode(value)
   end
 
-  if action ~= "drop" and action ~= "land" then
+  if action ~= "drop" then
     return { "${ApiErrorCode.INVALID_REQUEST}" }
   end
 
@@ -129,18 +144,60 @@ export const levelTwoDecoratorScript = `
 
     local targetX = tonumber(targetOrDropId)
     if targetX == nil then targetX = ${LEVEL_TWO_TUNING.decoratorCenterX} end
-    targetX = math.max(${LEVEL_TWO_TUNING.laneMinX}, math.min(${LEVEL_TWO_TUNING.laneMaxX}, targetX))
+    targetX = ${LEVEL_TWO_TUNING.decoratorCenterX}
     local points = kind == "expensive" and ${LEVEL_TWO_TUNING.expensiveOrnamentPoints} or ${LEVEL_TWO_TUNING.standardOrnamentPoints}
     local currentRevision = tonumber(redis.call("HGET", gameKey, "revision") or "0") or 0
     local dropId = "l2:" .. tostring(currentRevision + 1) .. ":" .. teamId .. ":" .. tostring(nowMs)
 
-    table.insert(activeDrops, {
+    local treePosition = tonumber(redis.call("HGET", teamKey, "treePositionX") or "0")
+    local treeMode = redis.call("HGET", teamKey, "treeMode")
+    local landed = treeMode == "planted"
+      and math.abs(targetX - treePosition) <= ${LEVEL_TWO_TUNING.hitToleranceX}
+    local award = landed and points or 0
+
+    local drop = {
       dropId = dropId,
       kind = kind,
       targetX = targetX,
       points = points,
-      startedAt = nowIso
-    })
+      startedAt = nowIso,
+      landed = landed
+    }
+    table.insert(activeDrops, drop)
+
+    if landed then
+      local levelPoints = tonumber(redis.call("HGET", teamKey, "levelTwoPoints") or "0") + award
+      local teamScore = tonumber(redis.call("HGET", teamScoreKey, "score") or "0") + award
+      local hungRaw = redis.call("HGET", teamKey, "hungOrnaments") or "[]"
+      local hungOk, hung = pcall(cjson.decode, hungRaw)
+      if not hungOk or type(hung) ~= "table" then
+        return { "${ApiErrorCode.INVALID_GAME_STATE}" }
+      end
+      table.insert(hung, {
+        id = "hung:" .. tostring(nowMs) .. ":" .. dropId,
+        kind = kind,
+        offsetX = targetX,
+        offsetY = 0,
+        points = award,
+        hungAt = nowIso
+      })
+      redis.call("HSET", teamKey,
+        "lastDropAt", nowIso,
+        "activeDrops", encodeArray(activeDrops),
+        "hungOrnaments", encodeArray(hung),
+        "levelTwoPoints", tostring(levelPoints))
+      redis.call("HSET", teamScoreKey, "score", tostring(teamScore))
+      redis.call("HINCRBY", gameKey, "revision", 1)
+      return {
+        "${GAME_SCRIPT_RESULT.SUCCESS}", "drop",
+        encodeArray(activeDrops),
+        "1",
+        tostring(award),
+        tostring(levelPoints),
+        tostring(teamScore)
+      }
+    end
+
     redis.call("HSET", teamKey,
       "lastDropAt", nowIso,
       "activeDrops", encodeArray(activeDrops))
@@ -149,74 +206,10 @@ export const levelTwoDecoratorScript = `
     return {
       "${GAME_SCRIPT_RESULT.SUCCESS}", "drop",
       encodeArray(activeDrops),
+      "0",
+      "0",
       tostring(tonumber(redis.call("HGET", teamKey, "levelTwoPoints") or "0")),
       tostring(tonumber(redis.call("HGET", teamScoreKey, "score") or "0"))
     }
-  elseif action == "land" then
-    if not targetOrDropId or targetOrDropId == "" then
-      return { "${ApiErrorCode.INVALID_REQUEST}" }
-    end
-    local foundIndex = nil
-    local drop = nil
-    for index, candidate in ipairs(activeDrops) do
-      if candidate.dropId == targetOrDropId then
-        foundIndex = index
-        drop = candidate
-        break
-      end
-    end
-    if not foundIndex then
-      return { "${ApiErrorCode.INVALID_REQUEST}" }
-    end
-
-    local hungRaw = redis.call("HGET", teamKey, "hungOrnaments") or "[]"
-    local hungOk, hung = pcall(cjson.decode, hungRaw)
-    if not hungOk or type(hung) ~= "table" then
-      return { "${ApiErrorCode.INVALID_GAME_STATE}" }
-    end
-    if countdownWillPromote then
-      status, startedMs, endsMs = normalizeLevelTwoCountdown(gameKey, levelTwoKey, status, startedMs, endsMs, false)
-      if status == "level_complete" then
-        return { "${GAME_SCRIPT_RESULT.SUCCESS}", "${ApiErrorCode.ROUND_EXPIRED}" }
-      end
-    end
-
-    table.remove(activeDrops, foundIndex)
-    local treePosition = tonumber(redis.call("HGET", teamKey, "treePositionX") or "0")
-    local landed = math.abs(tonumber(drop.targetX) - treePosition) <= ${LEVEL_TWO_TUNING.hitToleranceX}
-    local award = 0
-    if landed then
-      award = tonumber(drop.points) or 0
-      local levelPoints = tonumber(redis.call("HGET", teamKey, "levelTwoPoints") or "0") + award
-      local teamScore = tonumber(redis.call("HGET", teamScoreKey, "score") or "0") + award
-      redis.call("HSET", teamKey, "levelTwoPoints", tostring(levelPoints))
-      redis.call("HSET", teamScoreKey, "score", tostring(teamScore))
-
-      table.insert(hung, {
-        id = "hung:" .. tostring(nowMs) .. ":" .. drop.dropId,
-        kind = drop.kind,
-        offsetX = tonumber(drop.targetX),
-        offsetY = 0,
-        points = award,
-        hungAt = nowIso
-      })
-      redis.call("HSET", teamKey,
-        "activeDrops", encodeArray(activeDrops),
-        "hungOrnaments", encodeArray(hung))
-    else
-      redis.call("HSET", teamKey, "activeDrops", encodeArray(activeDrops))
-    end
-    redis.call("HINCRBY", gameKey, "revision", 1)
-
-    return {
-      "${GAME_SCRIPT_RESULT.SUCCESS}", "land",
-      encodeArray(activeDrops),
-      landed and "1" or "0",
-      tostring(award),
-      tostring(tonumber(redis.call("HGET", teamKey, "levelTwoPoints") or "0")),
-      tostring(tonumber(redis.call("HGET", teamScoreKey, "score") or "0"))
-    }
-  else
-    return { "${ApiErrorCode.INVALID_REQUEST}" }
   end
 `

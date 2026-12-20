@@ -21,9 +21,8 @@ export function useLevelTwoDecorator(gameId: string, mutate: LevelTwoMutate) {
         }
       )
       if (!response) return null
-      if (body.action === LevelTwoDecoratorActionType.DROP) {
-        gameSoundEvents.levelTwoOrnamentDropped(gameId)
-      } else if (response.landed) {
+      gameSoundEvents.levelTwoOrnamentDropped(gameId)
+      if (response.landed) {
         gameSoundEvents.levelTwoOrnamentLanded(gameId)
       } else {
         gameSoundEvents.levelTwoOrnamentMissed(gameId)
