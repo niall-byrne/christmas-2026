@@ -43,7 +43,7 @@ describe("LevelInstructionsScreen", () => {
 
     it("styles the Ready action as green", () => {
       expect(screen.getByRole("button", { name: "Ready" }).className).toContain(
-        "bg-green-100"
+        "bg-emerald-50"
       )
     })
   })
@@ -68,7 +68,7 @@ describe("LevelInstructionsScreen", () => {
           inFlight={false}
           mutationError={null}
           readyLabel="Ready"
-          waitingLabel="I'm not ready yet."
+          waitingLabel="I'm not ready!"
           workingLabel="Working"
           countdownEndsAt="2026-12-12T12:00:15.000Z"
           onReady={vi.fn()}
@@ -77,9 +77,7 @@ describe("LevelInstructionsScreen", () => {
           <p>Test rule</p>
         </LevelInstructionsScreen>
       )
-      fireEvent.click(
-        screen.getByRole("button", { name: "I'm not ready yet." })
-      )
+      fireEvent.click(screen.getByRole("button", { name: "I'm not ready!" }))
     })
 
     it("shows the 15-second lobby-style countdown", () => {
@@ -100,8 +98,8 @@ describe("LevelInstructionsScreen", () => {
 
     it("styles the Wait action as a visible light-red button", () => {
       expect(
-        screen.getByRole("button", { name: "I'm not ready yet." }).className
-      ).toContain("bg-red-100")
+        screen.getByRole("button", { name: "I'm not ready!" }).className
+      ).toContain("bg-red-50")
     })
   })
 

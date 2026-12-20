@@ -15,7 +15,7 @@ export const levelOneCopy = {
   instructionsTeamwork:
     "Each player draws independently, and passing queues a copy for the teammate when a duplicate is not already active.",
   ready: "Ready",
-  waiting: "I'm not ready yet.",
+  waiting: "I'm not ready!",
   drawNext: "Draw next lyric",
   answer: "Answer",
   pass: "Pass",
@@ -34,6 +34,7 @@ export const levelOneCopy = {
   passConfirmTitle: "Pass this lyric?",
   passConfirmBody:
     "Passing sends this lyric to your teammate. It also forfeits the team's +500 zero-pass completion bonus for this round.",
+  passConfirmBodyAfterPass: "Passing sends this lyric to your teammate.",
   passConfirmAction: "Pass lyric",
   passCancel: "Keep lyric",
   teamScore: "Team score",

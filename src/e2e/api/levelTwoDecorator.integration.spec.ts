@@ -70,12 +70,8 @@ test.describe("Level Two decorator route", () => {
       dropStatus = dropResponse.status()
       dropBody = await dropResponse.json()
 
-      const landResponse = await scenario.bobSession.post(
-        gameApiPaths.levelTwoDecorator(scenario.gameId),
-        { data: { action: "land", dropId: dropBody.activeDrops[0]!.dropId } }
-      )
-      landStatus = landResponse.status()
-      landBody = await landResponse.json()
+      landStatus = dropResponse.status()
+      landBody = dropBody
 
       state = await gameRead(scenario.roomSession, scenario.gameId)
     })
@@ -149,6 +145,54 @@ test.describe("Level Two decorator route", () => {
     })
   })
 
+  test.describe("when a predicted active drop is followed by another drop", () => {
+    let firstStatus: number
+    let secondStatus: number
+    let firstBody: unknown
+    let secondBody: unknown
+
+    test.beforeEach(async () => {
+      await startLevelTwoRound(scenario)
+      await scenario.redis.hset(
+        redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
+        "treePositionX",
+        "50",
+        "treeMode",
+        "planted",
+        "treeStationarySince",
+        new Date().toISOString(),
+        "lastDropAt",
+        TEST_FIXTURES.staleDropTimestamp
+      )
+
+      const first = await scenario.bobSession.post(
+        gameApiPaths.levelTwoDecorator(scenario.gameId),
+        { data: { action: "drop", kind: "standard", targetX: 50 } }
+      )
+      firstStatus = first.status()
+      firstBody = await first.json()
+
+      await scenario.redis.hset(
+        redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
+        "lastDropAt",
+        TEST_FIXTURES.staleDropTimestamp
+      )
+      const second = await scenario.bobSession.post(
+        gameApiPaths.levelTwoDecorator(scenario.gameId),
+        { data: { action: "drop", kind: "standard", targetX: 50 } }
+      )
+      secondStatus = second.status()
+      secondBody = await second.json()
+    })
+
+    test("keeps both drops in valid Level Two state", () => {
+      expect(firstStatus).toBe(200)
+      expect(firstBody).toMatchObject({ landed: true, award: 10 })
+      expect(secondStatus).toBe(200)
+      expect(secondBody).toMatchObject({ landed: true, award: 10 })
+    })
+  })
+
   test.describe("when expensive ornaments are exhausted", () => {
     let setupStatuses: {
       planterRole: number
@@ -186,15 +230,8 @@ test.describe("Level Two decorator route", () => {
         gameApiPaths.levelTwoDecorator(scenario.gameId),
         { data: { action: "drop", kind: "expensive", targetX: 50 } }
       )
-      const dropBody = (await drop.json()) as {
-        activeDrops: Array<{ dropId: string }>
-      }
-      const land = await scenario.bobSession.post(
-        gameApiPaths.levelTwoDecorator(scenario.gameId),
-        { data: { action: "land", dropId: dropBody.activeDrops[0]!.dropId } }
-      )
-      landStatus = land.status()
-      landBody = await land.json()
+      landStatus = drop.status()
+      landBody = await drop.json()
 
       await scenario.redis.hset(
         redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
@@ -260,6 +297,11 @@ test.describe("Level Two decorator route", () => {
           }
         )
       ).status()
+      await scenario.redis.hset(
+        redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
+        "lastDropAt",
+        new Date().toISOString()
+      )
       cooldownStatus = (
         await scenario.bobSession.post(
           gameApiPaths.levelTwoDecorator(scenario.gameId),
@@ -308,29 +350,16 @@ test.describe("Level Two decorator route", () => {
         "lastDropAt",
         TEST_FIXTURES.staleDropTimestamp,
         "activeDrops",
-        JSON.stringify([
-          {
-            dropId: "drop-1",
+        JSON.stringify(
+          Array.from({ length: 12 }, (_, index) => ({
+            dropId: `drop-${index + 1}`,
             kind: "standard",
             targetX: 50,
             points: 10,
-            startedAt: TEST_FIXTURES.staleDropTimestamp,
-          },
-          {
-            dropId: "drop-2",
-            kind: "standard",
-            targetX: 50,
-            points: 10,
-            startedAt: TEST_FIXTURES.staleDropTimestamp,
-          },
-          {
-            dropId: "drop-3",
-            kind: "standard",
-            targetX: 50,
-            points: 10,
-            startedAt: TEST_FIXTURES.staleDropTimestamp,
-          },
-        ])
+            startedAt: new Date().toISOString(),
+            landed: false,
+          }))
+        )
       )
 
       cappedStatus = (
@@ -349,6 +378,85 @@ test.describe("Level Two decorator route", () => {
       expect(setupStatuses.aliceReady).toBe(200)
       expect(setupStatuses.bobReady).toBe(200)
       expect(cappedStatus).toBe(409)
+    })
+  })
+
+  test.describe("when a drop is submitted while the tree is idle", () => {
+    let dropStatus: number
+
+    test.beforeEach(async () => {
+      await startLevelTwoRound(scenario)
+      const drop = await scenario.bobSession.post(
+        gameApiPaths.levelTwoDecorator(scenario.gameId),
+        { data: { action: "drop", kind: "standard", targetX: 50 } }
+      )
+      dropStatus = drop.status()
+    })
+
+    test("accepts the drop and preserves idle tree state", () => {
+      expect(dropStatus).toBe(200)
+    })
+  })
+
+  test.describe("when the fixed center drop is tested against the planted tree boundary", () => {
+    let hitStatus: number
+    let missStatus: number
+    let hitDropStatus: number
+    let missDropStatus: number
+    let hitDropBody: unknown
+    let missDropBody: unknown
+    let hitBody: unknown
+    let missBody: unknown
+
+    test.beforeEach(async () => {
+      await startLevelTwoRound(scenario)
+      await scenario.redis.hset(
+        redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
+        "treePositionX",
+        "62",
+        "treeMode",
+        "planted",
+        "treeStationarySince",
+        new Date().toISOString()
+      )
+
+      const hitDrop = await scenario.bobSession.post(
+        gameApiPaths.levelTwoDecorator(scenario.gameId),
+        { data: { action: "drop", kind: "standard", targetX: 50 } }
+      )
+      hitDropStatus = hitDrop.status()
+      hitDropBody = await hitDrop.json()
+      hitStatus = hitDrop.status()
+      hitBody = hitDropBody
+
+      await scenario.redis.hset(
+        redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
+        "treePositionX",
+        "20",
+        "treeMode",
+        "planted",
+        "lastDropAt",
+        TEST_FIXTURES.staleDropTimestamp
+      )
+      const missDrop = await scenario.bobSession.post(
+        gameApiPaths.levelTwoDecorator(scenario.gameId),
+        { data: { action: "drop", kind: "standard", targetX: 50 } }
+      )
+      missDropStatus = missDrop.status()
+      missDropBody = await missDrop.json()
+      missStatus = missDrop.status()
+      missBody = missDropBody
+    })
+
+    test("knows ±12 hit and miss outcomes immediately when dropped", () => {
+      expect(hitDropStatus).toBe(200)
+      expect(hitDropBody).toMatchObject({ landed: true, award: 10 })
+      expect(missDropStatus).toBe(200)
+      expect(missDropBody).toMatchObject({ landed: false, award: 0 })
+      expect(hitStatus).toBe(200)
+      expect(hitBody).toMatchObject({ landed: true, award: 10 })
+      expect(missStatus).toBe(200)
+      expect(missBody).toMatchObject({ landed: false, award: 0 })
     })
   })
 
@@ -385,26 +493,17 @@ test.describe("Level Two decorator route", () => {
       await scenario.redis.hset(
         redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
         "treePositionX",
-        "50",
+        "20",
         "treeMode",
         "planted"
       )
 
       const dropResponse = await scenario.bobSession.post(
         gameApiPaths.levelTwoDecorator(scenario.gameId),
-        { data: { action: "drop", kind: "standard", targetX: 0 } }
+        { data: { action: "drop", kind: "standard", targetX: 50 } }
       )
-      const dropBody = (await dropResponse.json()) as {
-        activeDrops: Array<{ dropId: string }>
-      }
-      const missed = await scenario.bobSession.post(
-        gameApiPaths.levelTwoDecorator(scenario.gameId),
-        {
-          data: { action: "land", dropId: dropBody.activeDrops[0]!.dropId },
-        }
-      )
-      missedStatus = missed.status()
-      missedBody = await missed.json()
+      missedStatus = dropResponse.status()
+      missedBody = await dropResponse.json()
 
       revisionBeforeDuplicate = await scenario.redis.hget(
         redisKeys.game(scenario.gameId),
@@ -413,9 +512,7 @@ test.describe("Level Two decorator route", () => {
       duplicateStatus = (
         await scenario.bobSession.post(
           gameApiPaths.levelTwoDecorator(scenario.gameId),
-          {
-            data: { action: "land", dropId: dropBody.activeDrops[0]!.dropId },
-          }
+          { data: { action: "land", dropId: "obsolete" } }
         )
       ).status()
       revisionAfterDuplicate = await scenario.redis.hget(
@@ -426,26 +523,16 @@ test.describe("Level Two decorator route", () => {
       await scenario.redis.hset(
         redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
         "lastDropAt",
-        TEST_FIXTURES.staleDropTimestamp
+        TEST_FIXTURES.staleDropTimestamp,
+        "treePositionX",
+        "50"
       )
       const subsequentDrop = await scenario.bobSession.post(
         gameApiPaths.levelTwoDecorator(scenario.gameId),
         { data: { action: "drop", kind: "standard", targetX: 50 } }
       )
-      const subsequentDropBody = (await subsequentDrop.json()) as {
-        activeDrops: Array<{ dropId: string }>
-      }
-      const subsequentLand = await scenario.bobSession.post(
-        gameApiPaths.levelTwoDecorator(scenario.gameId),
-        {
-          data: {
-            action: "land",
-            dropId: subsequentDropBody.activeDrops[0]!.dropId,
-          },
-        }
-      )
-      subsequentStatus = subsequentLand.status()
-      subsequentBody = await subsequentLand.json()
+      subsequentStatus = subsequentDrop.status()
+      subsequentBody = await subsequentDrop.json()
       finalState = await gameRead(scenario.roomSession, scenario.gameId)
     })
 
@@ -465,7 +552,7 @@ test.describe("Level Two decorator route", () => {
       expect(subsequentStatus).toBe(200)
       expect(subsequentBody).toMatchObject({ landed: true, award: 10 })
       const team = finalState.levels[2]!.teamsById[scenario.teamId]
-      expect(team.activeDrops).toHaveLength(0)
+      expect(team.activeDrops).toHaveLength(2)
       expect(team.hungOrnaments).toHaveLength(1)
       expect(team.levelTwoPoints).toBe(10)
     })

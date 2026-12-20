@@ -5,6 +5,7 @@ const PercentageSchema = z.number().finite().min(0).max(100)
 const LevelTwoAssetKindSchema = z.enum([
   "tree",
   "dog",
+  "grabber",
   "ornament_standard",
   "ornament_expensive",
 ])

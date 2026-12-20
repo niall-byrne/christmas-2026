@@ -6,6 +6,7 @@ import { Input } from "@/ui/components/primitives/input"
 import { GameModal } from "@/game/ui/components/common/GameModal"
 import { LobbyMutationError } from "@/game/ui/components/lobby/components/LobbyMutationError"
 import { lobbyCopy, lobbyTeamColors } from "@/game/ui/strings/lobby"
+import { gameActionStyles } from "@/game/ui/strings/actionStyles"
 
 export function LobbyCreateTeamDialog({
   teamName,
@@ -77,7 +78,7 @@ export function LobbyCreateTeamDialog({
           <Button
             type="button"
             variant="outline"
-            className="min-h-12 border-red-800 bg-red-100 text-red-950 hover:bg-red-200 dark:border-red-200 dark:bg-red-950 dark:text-red-100 dark:hover:bg-red-900"
+            className={`min-h-12 ${gameActionStyles.cancel}`}
             onClick={onClose}
           >
             {lobbyCopy.teamCancel}

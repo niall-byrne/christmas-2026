@@ -129,7 +129,7 @@ export const levelTwoValidation = `
   end
 
   local hungFields = { id = true, kind = true, offsetX = true, offsetY = true, points = true, hungAt = true }
-  local dropFields = { dropId = true, kind = true, targetX = true, points = true, startedAt = true }
+  local dropFields = { dropId = true, kind = true, targetX = true, points = true, startedAt = true, landed = true }
 
   local function levelTwoValidHungOrnaments(value)
     if not value or not string.match(value, "^%s*%[.-%]%s*$") then return false end
@@ -142,7 +142,7 @@ export const levelTwoValidation = `
         or (item.kind ~= "standard" and item.kind ~= "expensive")
         or not levelTwoValidJsonNumber(item.offsetX, levelTwoLaneMin, levelTwoLaneMax)
         or not levelTwoValidJsonNumber(item.offsetY, 0, 100)
-        or not levelTwoValidJsonNumber(item.points, 0, 100)
+        or not levelTwoValidJsonNumber(item.points, 0, 250)
         or item.points ~= math.floor(item.points)
         or (item.kind == "standard" and item.points ~= ${LEVEL_TWO_TUNING.standardOrnamentPoints})
         or (item.kind == "expensive" and item.points ~= ${LEVEL_TWO_TUNING.expensiveOrnamentPoints})
@@ -160,8 +160,16 @@ export const levelTwoValidation = `
     local dropIds = {}
     for index = 1, #decoded do
       local item = decoded[index]
-      if not levelTwoValidJsonFields(item, dropFields)
-        or type(item.dropId) ~= "string" or item.dropId == "" or dropIds[item.dropId]
+      if type(item) ~= "table" then return false end
+      for key in pairs(item) do
+        if not dropFields[key] then return false end
+      end
+      if item.dropId == nil or item.kind == nil or item.targetX == nil
+        or item.points == nil or item.startedAt == nil then
+        return false
+      end
+      if item.landed ~= nil and type(item.landed) ~= "boolean" then return false end
+      if type(item.dropId) ~= "string" or item.dropId == "" or dropIds[item.dropId]
         or (item.kind ~= "standard" and item.kind ~= "expensive")
         or not levelTwoValidJsonNumber(item.targetX, levelTwoLaneMin, levelTwoLaneMax)
         or not levelTwoValidJsonNumber(item.points, 0, 100)

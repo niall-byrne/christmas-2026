@@ -10,6 +10,25 @@ vi.mock("@/ui/components/primitives/accessibility", () => ({
 describe("GameScreenShell", () => {
   afterEach(cleanup)
 
+  it("places countdown before the large-text toggle in hide-title headers", () => {
+    render(
+      <GameScreenShell
+        title="Level 1"
+        hideTitle
+        headerStatus={<span>30 seconds remaining!</span>}
+      >
+        <p>Content</p>
+      </GameScreenShell>
+    )
+
+    const countdown = screen.getByText("30 seconds remaining!")
+    const largeText = screen.getByRole("button", { name: "Toggle text size" })
+    expect(
+      countdown.compareDocumentPosition(largeText) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
   describe("with no readiness state", () => {
     beforeEach(() => {
       render(
@@ -55,7 +74,7 @@ describe("GameScreenShell", () => {
     it("styles the ready action as green", () => {
       expect(
         screen.getByRole("button", { name: "READY!" }).className
-      ).toContain("bg-green-100")
+      ).toContain("bg-emerald-50")
     })
   })
 

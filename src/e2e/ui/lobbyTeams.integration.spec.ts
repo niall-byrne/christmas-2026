@@ -45,7 +45,7 @@ test.describe("Lobby team UI", () => {
     await expect(ui.teamCard("North")).toContainText("Ready")
 
     await ui
-      .dialogAction("Waiting for other players...", "I'm not ready yet.")
+      .dialogAction("Waiting for other players...", "I'm not ready!")
       .click()
 
     await expect(waitingDialog).toBeHidden()
@@ -89,7 +89,7 @@ test.describe("Lobby team UI", () => {
         }
       })
       await ui
-        .dialogAction("Waiting for other players...", "I'm not ready yet.")
+        .dialogAction("Waiting for other players...", "I'm not ready!")
         .click()
     })
 

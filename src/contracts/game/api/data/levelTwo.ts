@@ -32,17 +32,15 @@ export enum LevelTwoDogStatus {
 export enum LevelTwoPlanterActionType {
   MOVE_LEFT = "move_left",
   MOVE_RIGHT = "move_right",
-  SYNC_POSITION = "sync_position",
   PLANT = "plant",
 }
 
 export enum LevelTwoDecoratorActionType {
   DROP = "drop",
-  LAND = "land",
 }
 
 type LevelTwoAssetKind =
-  "tree" | "dog" | "ornament_standard" | "ornament_expensive"
+  "tree" | "dog" | "grabber" | "ornament_standard" | "ornament_expensive"
 
 type LevelTwoSpriteFormat = "animated_webp" | "gif" | "png" | "svg"
 
@@ -83,11 +81,12 @@ export const LEVEL_TWO_TUNING = {
   laneMinX: 0,
   laneMaxX: 100,
   decoratorCenterX: 50,
+  dogChaseTargetX: 40,
   minPlantX: 10,
-  moveSpeedPerSec: 12,
+  moveSpeedPerSec: 10,
+  treeVisualSpeedPerSec: 25,
   retreatSpeedPerSec: 24,
   positionGracePxOrLanePct: 3,
-  minPositionSyncIntervalMs: 250,
   plantDurationMs: 1_500,
   stationaryThresholdMs: 5_000,
   highRiskStationaryMs: 15_000,
@@ -100,9 +99,10 @@ export const LEVEL_TWO_TUNING = {
   standardOrnamentPoints: 10,
   expensiveOrnamentPoints: 25,
   startingExpensiveOrnaments: 4,
-  dropCooldownMs: 800,
-  maxConcurrentDrops: 3,
-  hitToleranceX: 6,
+  dropCooldownMs: 100,
+  maxConcurrentDrops: 12,
+  ornamentFallDurationMs: 500,
+  hitToleranceX: 12,
 } as const
 
 export interface LevelTwoTreeState {
@@ -137,6 +137,7 @@ export interface LevelTwoActiveDrop {
   targetX: number
   points: number
   startedAt: string
+  landed?: boolean
 }
 
 export interface LevelTwoTeamState {
@@ -161,38 +162,15 @@ export interface LevelTwoSnapshot {
 }
 
 export type LevelTwoPlanterActionRequest =
-  | {
-      action: LevelTwoPlanterActionType.MOVE_LEFT
-      positionX?: number
-      dogPositionX?: number
-    }
-  | {
-      action: LevelTwoPlanterActionType.MOVE_RIGHT
-      positionX?: number
-      dogPositionX?: number
-    }
-  | {
-      action: LevelTwoPlanterActionType.SYNC_POSITION
-      positionX?: number
-      dogPositionX?: number
-    }
-  | {
-      action: LevelTwoPlanterActionType.PLANT
-      positionX?: number
-      dogPositionX?: number
-    }
+  | { action: LevelTwoPlanterActionType.MOVE_LEFT }
+  | { action: LevelTwoPlanterActionType.MOVE_RIGHT }
+  | { action: LevelTwoPlanterActionType.PLANT }
 
-export type LevelTwoDecoratorActionRequest =
-  | {
-      action: LevelTwoDecoratorActionType.DROP
-      kind: LevelTwoOrnamentKind
-      targetX?: number
-    }
-  | {
-      action: LevelTwoDecoratorActionType.LAND
-      dropId: string
-      landedAtX?: number
-    }
+export type LevelTwoDecoratorActionRequest = {
+  action: LevelTwoDecoratorActionType.DROP
+  kind: LevelTwoOrnamentKind
+  targetX?: number
+}
 
 export interface LevelTwoLifecycleResponse {
   roundStatus: LevelTwoRoundStatus

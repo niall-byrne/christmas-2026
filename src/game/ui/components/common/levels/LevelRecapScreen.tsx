@@ -1,6 +1,6 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { Button } from "@/ui/components/primitives/button"
 import { ScrollArea } from "@/ui/components/primitives/scrollArea"
 import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
@@ -30,8 +30,15 @@ export function LevelRecapScreen({
   workingLabel: string
   inFlight: boolean
   mutationError: string | null
-  onDone: () => void
+  onDone: () => void | Promise<void>
 }) {
+  const [waitingForAllPlayers, setWaitingForAllPlayers] = useState(false)
+
+  async function handleDone() {
+    setWaitingForAllPlayers(true)
+    await onDone()
+  }
+
   return (
     <GameScreenShell title={title}>
       <section className="mx-auto max-w-2xl rounded-xl border-2 p-4 sm:p-6">
@@ -61,10 +68,14 @@ export function LevelRecapScreen({
         )}
         <Button
           className="mt-5 min-h-12 w-full text-base font-black"
-          disabled={inFlight}
-          onClick={onDone}
+          disabled={inFlight || waitingForAllPlayers}
+          onClick={() => void handleDone()}
         >
-          {inFlight ? workingLabel : doneLabel}
+          {inFlight
+            ? workingLabel
+            : waitingForAllPlayers
+              ? "Waiting for all players..."
+              : doneLabel}
         </Button>
       </section>
     </GameScreenShell>

@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import { DeadlinePolling } from "@/game/ui/client/subscription/deadlinePolling"
 import { gameClientLogger } from "@/game/ui/client/logger"
+import {
+  LevelTwoDogStatus,
+  LevelTwoTreeMode,
+} from "@/contracts/game/api/data/levelTwo"
 
 describe("DeadlinePolling", () => {
   const TEST_FIXTURES = {
@@ -89,6 +93,229 @@ describe("DeadlinePolling", () => {
         expect(fetchSnapshot).toHaveBeenCalledOnce()
         expect(phase).toBe("level_in_progress")
       })
+    })
+  })
+
+  describe("when a Level Two countdown deadline is reached", () => {
+    beforeEach(async () => {
+      const next = snapshot(TEST_FIXTURES.deadline, "level_countdown")
+      next.game.currentLevel = 2
+      next.levels[2] = {
+        roundStatus: "level_countdown",
+        roundStartedAt: TEST_FIXTURES.now,
+        roundEndsAt: TEST_FIXTURES.deadline,
+        completedAt: null,
+        readinessByPlayerId: {},
+        teamsById: {},
+      }
+      polling.update(next)
+      await vi.advanceTimersByTimeAsync(5_000)
+    })
+
+    it("fetches at the deadline", () => {
+      expect(fetchSnapshot).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe.each([
+    {
+      label: "planting",
+      deadlineField: "plantReadyAt" as const,
+      mode: LevelTwoTreeMode.PLANTING,
+    },
+    {
+      label: "tackled",
+      deadlineField: "tackledUntil" as const,
+      mode: LevelTwoTreeMode.TACKLED,
+    },
+  ])("when a team tree is $label", ({ deadlineField, mode }) => {
+    beforeEach(async () => {
+      const next = snapshot("2026-12-12T12:00:20.000Z")
+      next.game.currentLevel = 2
+      next.levels[2] = {
+        roundStatus: "level_in_progress",
+        roundStartedAt: TEST_FIXTURES.now,
+        roundEndsAt: "2026-12-12T12:02:00.000Z",
+        completedAt: null,
+        readinessByPlayerId: {},
+        teamsById: {
+          "team-a": {
+            planterPlayerId: "alice",
+            decoratorPlayerId: "bob",
+            levelTwoPoints: 0,
+            remainingExpensiveOrnaments: 4,
+            lastDropAt: null,
+            tree: {
+              positionX: 50,
+              mode,
+              plantReadyAt:
+                deadlineField === "plantReadyAt"
+                  ? TEST_FIXTURES.deadline
+                  : null,
+              stationarySince: null,
+              tackledUntil:
+                deadlineField === "tackledUntil"
+                  ? TEST_FIXTURES.deadline
+                  : null,
+              lastMovedAt: null,
+              lastUpdatedAt: null,
+            },
+            dog: {
+              status: LevelTwoDogStatus.HIDDEN,
+              positionX: 100,
+              spawnedAt: null,
+              lastUpdatedAt: null,
+            },
+            hungOrnaments: [],
+            activeDrops: [],
+          },
+        },
+      }
+      polling.update(next)
+      await vi.advanceTimersByTimeAsync(4_999)
+    })
+
+    it("does not fetch before the lock deadline", () => {
+      expect(fetchSnapshot).not.toHaveBeenCalled()
+    })
+
+    it("fetches exactly when the lock deadline elapses", async () => {
+      await vi.advanceTimersByTimeAsync(1)
+      expect(fetchSnapshot).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe("when a Level Two dog is in motion", () => {
+    it("fetches at the chase-to-retreat deadline", async () => {
+      const next = snapshot("2026-12-12T12:02:00.000Z")
+      next.game.currentLevel = 2
+      next.levels[2] = {
+        roundStatus: "level_in_progress",
+        roundStartedAt: TEST_FIXTURES.now,
+        roundEndsAt: "2026-12-12T12:02:00.000Z",
+        completedAt: null,
+        readinessByPlayerId: {},
+        teamsById: {
+          "team-a": {
+            planterPlayerId: "alice",
+            decoratorPlayerId: "bob",
+            levelTwoPoints: 0,
+            remainingExpensiveOrnaments: 4,
+            lastDropAt: null,
+            tree: {
+              positionX: 50,
+              mode: LevelTwoTreeMode.PLANTED,
+              plantReadyAt: null,
+              stationarySince: TEST_FIXTURES.now,
+              tackledUntil: null,
+              lastMovedAt: null,
+              lastUpdatedAt: TEST_FIXTURES.now,
+            },
+            dog: {
+              status: LevelTwoDogStatus.CHASING,
+              positionX: 70,
+              spawnedAt: TEST_FIXTURES.now,
+              lastUpdatedAt: TEST_FIXTURES.now,
+            },
+            hungOrnaments: [],
+            activeDrops: [],
+          },
+        },
+      }
+
+      polling.update(next)
+      await vi.advanceTimersByTimeAsync(1_665)
+      expect(fetchSnapshot).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(fetchSnapshot).toHaveBeenCalledOnce()
+    })
+
+    it("fetches at the hidden-to-chase eligibility deadline", async () => {
+      const next = snapshot("2026-12-12T12:02:00.000Z")
+      next.game.currentLevel = 2
+      next.levels[2] = {
+        roundStatus: "level_in_progress",
+        roundStartedAt: TEST_FIXTURES.now,
+        roundEndsAt: "2026-12-12T12:02:00.000Z",
+        completedAt: null,
+        readinessByPlayerId: {},
+        teamsById: {
+          "team-a": {
+            planterPlayerId: "alice",
+            decoratorPlayerId: "bob",
+            levelTwoPoints: 0,
+            remainingExpensiveOrnaments: 4,
+            lastDropAt: null,
+            tree: {
+              positionX: 50,
+              mode: LevelTwoTreeMode.PLANTED,
+              plantReadyAt: null,
+              stationarySince: TEST_FIXTURES.now,
+              tackledUntil: null,
+              lastMovedAt: null,
+              lastUpdatedAt: TEST_FIXTURES.now,
+            },
+            dog: {
+              status: LevelTwoDogStatus.HIDDEN,
+              positionX: 100,
+              spawnedAt: null,
+              lastUpdatedAt: TEST_FIXTURES.now,
+            },
+            hungOrnaments: [],
+            activeDrops: [],
+          },
+        },
+      }
+
+      polling.update(next)
+      await vi.advanceTimersByTimeAsync(4_999)
+      expect(fetchSnapshot).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(fetchSnapshot).toHaveBeenCalledOnce()
+    })
+
+    it("fetches at the retreat hidden deadline", async () => {
+      const next = snapshot("2026-12-12T12:02:00.000Z")
+      next.game.currentLevel = 2
+      next.levels[2] = {
+        roundStatus: "level_in_progress",
+        roundStartedAt: TEST_FIXTURES.now,
+        roundEndsAt: "2026-12-12T12:02:00.000Z",
+        completedAt: null,
+        readinessByPlayerId: {},
+        teamsById: {
+          "team-a": {
+            planterPlayerId: "alice",
+            decoratorPlayerId: "bob",
+            levelTwoPoints: 0,
+            remainingExpensiveOrnaments: 4,
+            lastDropAt: null,
+            tree: {
+              positionX: 50,
+              mode: LevelTwoTreeMode.PLANTED,
+              plantReadyAt: null,
+              stationarySince: TEST_FIXTURES.now,
+              tackledUntil: null,
+              lastMovedAt: null,
+              lastUpdatedAt: TEST_FIXTURES.now,
+            },
+            dog: {
+              status: LevelTwoDogStatus.RETREATING,
+              positionX: 40,
+              spawnedAt: null,
+              lastUpdatedAt: TEST_FIXTURES.now,
+            },
+            hungOrnaments: [],
+            activeDrops: [],
+          },
+        },
+      }
+
+      polling.update(next)
+      await vi.advanceTimersByTimeAsync(2_499)
+      expect(fetchSnapshot).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(fetchSnapshot).toHaveBeenCalledOnce()
     })
   })
 

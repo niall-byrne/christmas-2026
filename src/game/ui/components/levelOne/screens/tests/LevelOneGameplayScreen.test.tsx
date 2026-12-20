@@ -136,6 +136,17 @@ describe("LevelOneGameplayScreen", () => {
       expect(screen.getByRole("button", { name: "Pass" })).toBeTruthy()
     })
 
+    it("focuses the answer input when a lyric is drawn", () => {
+      expect(screen.getByLabelText("Your answer")).toBe(document.activeElement)
+    })
+
+    it("shows the bonus forfeiture warning when the team has not passed", () => {
+      fireEvent.click(screen.getByRole("button", { name: "Pass" }))
+      expect(
+        screen.getByText(/forfeits the team's \+500 zero-pass completion bonus/)
+      ).toBeTruthy()
+    })
+
     it("opens pass confirmation without passing immediately", () => {
       fireEvent.click(screen.getByRole("button", { name: "Pass" }))
       expect(
@@ -300,13 +311,10 @@ describe("LevelOneGameplayScreen", () => {
       )
     })
 
-    it("keeps teammate progress visible", () => {
-      expect(screen.getByLabelText("Teammate progress")).toBeTruthy()
-    })
-
-    it("shows solved and active status", () => {
-      expect(screen.getByText(/Partner: 2 solved/)).toBeTruthy()
-      expect(screen.queryByText(/Sam:/)).toBeNull()
+    it("shows player and partner solved counts", () => {
+      expect(screen.getByLabelText("Player lyric stats")).toBeTruthy()
+      expect(screen.getByText(/You:\s*1/)).toBeTruthy()
+      expect(screen.getByText(/Sam:\s*2/)).toBeTruthy()
     })
   })
 })

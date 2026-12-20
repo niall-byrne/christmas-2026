@@ -308,39 +308,6 @@ describe("useLevelTwoController", () => {
       },
       soundMethod: "levelTwoOrnamentDropped",
     },
-    {
-      label: "successful land",
-      body: {
-        action: LevelTwoDecoratorActionType.LAND,
-        dropId: "drop-1",
-        landedAtX: 20,
-      },
-      response: {
-        action: LevelTwoDecoratorActionType.LAND,
-        activeDrops: [],
-        landed: true,
-        award: 10,
-        levelTwoPoints: 10,
-        teamScore: 10,
-      },
-      soundMethod: "levelTwoOrnamentLanded",
-    },
-    {
-      label: "missed land",
-      body: {
-        action: LevelTwoDecoratorActionType.LAND,
-        dropId: "drop-1",
-        landedAtX: 20,
-      },
-      response: {
-        action: LevelTwoDecoratorActionType.LAND,
-        activeDrops: [],
-        landed: false,
-        levelTwoPoints: 0,
-        teamScore: 0,
-      },
-      soundMethod: "levelTwoOrnamentMissed",
-    },
   ])(
     "when the decorator performs a $label",
     ({ body, response, soundMethod }) => {

@@ -33,16 +33,9 @@ describe("useLevelTwoPlanter", () => {
       } as LevelTwoPlanterActionRequest,
     },
     {
-      label: "sync position",
-      body: {
-        action: LevelTwoPlanterActionType.SYNC_POSITION,
-      } as LevelTwoPlanterActionRequest,
-    },
-    {
       label: "plant",
       body: {
         action: LevelTwoPlanterActionType.PLANT,
-        positionX: 20,
       } as LevelTwoPlanterActionRequest,
     },
   ])("when $label is requested", ({ body }) => {

@@ -48,9 +48,11 @@ describe("LevelTwoDecoratorService", () => {
     beforeEach(async () => {
       vi.mocked(executeGameScript).mockResolvedValue([
         "drop",
-        '[{"dropId":"drop-1","kind":"expensive","targetX":50,"points":25,"startedAt":"2026-12-13T21:00:00.000Z"}]',
+        '[{"dropId":"drop-1","kind":"expensive","targetX":50,"points":25,"startedAt":"2026-12-13T21:00:00.000Z","landed":true}]',
+        "1",
         "25",
-        "35",
+        "50",
+        "60",
       ])
       response = await new LevelTwoDecoratorService(client, {
         execute: publishExecute,
@@ -66,13 +68,24 @@ describe("LevelTwoDecoratorService", () => {
       })
     })
 
-    it("parses the active drop and authoritative scores", () => {
-      expect(response).toMatchObject({
+    it("parses the immediate hit outcome and authoritative scores", () => {
+      expect(response).toEqual({
         action: "drop",
-        levelTwoPoints: 25,
-        teamScore: 35,
+        activeDrops: [
+          {
+            dropId: "drop-1",
+            kind: LevelTwoOrnamentKind.EXPENSIVE,
+            targetX: 50,
+            points: 25,
+            startedAt: "2026-12-13T21:00:00.000Z",
+            landed: true,
+          },
+        ],
+        landed: true,
+        award: 25,
+        levelTwoPoints: 50,
+        teamScore: 60,
       })
-      expect(response.activeDrops).toHaveLength(1)
     })
 
     it("dispatches the decorator script with drop arguments", () => {
@@ -93,44 +106,6 @@ describe("LevelTwoDecoratorService", () => {
     })
   })
 
-  describe("when an ornament lands", () => {
-    let response: Awaited<ReturnType<LevelTwoDecoratorService["execute"]>>
-
-    beforeEach(async () => {
-      vi.mocked(executeGameScript).mockResolvedValue([
-        "land",
-        "[]",
-        "1",
-        "10",
-        "10",
-        "20",
-      ])
-      response = await new LevelTwoDecoratorService(client, {
-        execute: publishExecute,
-      }).execute({
-        gameId: TEST_FIXTURES.gameId,
-        player: TEST_FIXTURES.player,
-        body: {
-          action: LevelTwoDecoratorActionType.LAND,
-          dropId: "drop-1",
-          landedAtX: 50,
-        },
-        logger: TEST_FIXTURES.logger,
-      })
-    })
-
-    it("parses the successful land award", () => {
-      expect(response).toEqual({
-        action: "land",
-        activeDrops: [],
-        landed: true,
-        award: 10,
-        levelTwoPoints: 10,
-        teamScore: 20,
-      })
-    })
-  })
-
   describe("when the round expires", () => {
     it("maps ROUND_EXPIRED to the route error", async () => {
       vi.mocked(executeGameScript).mockResolvedValue(["ROUND_EXPIRED"])
@@ -140,7 +115,11 @@ describe("LevelTwoDecoratorService", () => {
         }).execute({
           gameId: TEST_FIXTURES.gameId,
           player: TEST_FIXTURES.player,
-          body: { action: LevelTwoDecoratorActionType.LAND, dropId: "drop-1" },
+          body: {
+            action: LevelTwoDecoratorActionType.DROP,
+            kind: LevelTwoOrnamentKind.STANDARD,
+            targetX: 50,
+          },
           logger: TEST_FIXTURES.logger,
         })
       ).rejects.toMatchObject({

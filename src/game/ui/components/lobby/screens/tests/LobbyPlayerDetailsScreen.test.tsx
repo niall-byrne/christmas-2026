@@ -48,12 +48,16 @@ describe("LobbyPlayerDetailsScreen", () => {
           inFlight={false}
           confirmRemoval={false}
           confirmRetract
+          confirmLeaveTeam={false}
           onBack={vi.fn()}
           onRetryStatus={vi.fn()}
           onOpenRemovalConfirm={vi.fn()}
           onOpenRetractConfirm={vi.fn()}
           onCloseRemovalConfirm={vi.fn()}
           onCloseRetractConfirm={vi.fn()}
+          onOpenLeaveTeam={vi.fn()}
+          onCloseLeaveTeam={vi.fn()}
+          onConfirmLeaveTeam={vi.fn()}
           onApproveRemoval={vi.fn()}
           onRetractRemoval={vi.fn()}
         />
@@ -88,12 +92,16 @@ describe("LobbyPlayerDetailsScreen", () => {
           inFlight={false}
           confirmRemoval={false}
           confirmRetract={false}
+          confirmLeaveTeam={false}
           onBack={vi.fn()}
           onRetryStatus={onRetryStatus}
           onOpenRemovalConfirm={vi.fn()}
           onOpenRetractConfirm={vi.fn()}
           onCloseRemovalConfirm={vi.fn()}
           onCloseRetractConfirm={vi.fn()}
+          onOpenLeaveTeam={vi.fn()}
+          onCloseLeaveTeam={vi.fn()}
+          onConfirmLeaveTeam={vi.fn()}
           onApproveRemoval={vi.fn()}
           onRetractRemoval={vi.fn()}
         />
