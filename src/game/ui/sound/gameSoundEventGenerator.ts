@@ -68,14 +68,6 @@ class GameSoundEventGenerator {
     gameSoundEventChannel.publish({ type: "level-two-role-selected", gameId })
   }
 
-  levelTwoRoundEnded(gameId: string): void {
-    gameSoundEventChannel.publish({ type: "level-two-round-ended", gameId })
-  }
-
-  levelTwoRoundStarted(gameId: string): void {
-    gameSoundEventChannel.publish({ type: "level-two-round-started", gameId })
-  }
-
   levelTwoTackleLockEnded(gameId: string): void {
     gameSoundEventChannel.publish({
       type: "level-two-tackle-lock-ended",

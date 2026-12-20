@@ -398,7 +398,7 @@ describe("game client state system messages", () => {
       })
 
       expect(events).toContainEqual({
-        type: "level-two-round-started",
+        type: "round-started",
         gameId: TEST_FIXTURES.gameId,
       })
     })
@@ -414,7 +414,7 @@ describe("game client state system messages", () => {
       })
 
       expect(events).toContainEqual({
-        type: "level-two-round-ended",
+        type: "round-ended",
         gameId: TEST_FIXTURES.gameId,
       })
     })

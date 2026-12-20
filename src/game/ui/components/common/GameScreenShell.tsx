@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { AccessibilityToggle } from "@/ui/components/primitives/accessibility"
 import { Button } from "@/ui/components/primitives/button"
 import { gameActionStyles } from "@/game/ui/strings/actionStyles"
+import { GameSoundToggle } from "@/game/ui/components/common/GameSoundToggle"
 
 export function GameScreenShell({
   title,
@@ -63,6 +64,7 @@ export function GameScreenShell({
               </div>
               <div className="ml-auto flex items-center gap-3">
                 {headerStatus}
+                <GameSoundToggle />
                 <AccessibilityToggle />
                 {leaveLabel && onLeave && (
                   <Button
@@ -101,6 +103,7 @@ export function GameScreenShell({
                       : readinessLabel.waiting}
                   </Button>
                 )}
+                <GameSoundToggle />
                 <AccessibilityToggle />
                 {leaveLabel && onLeave && (
                   <Button

@@ -1,6 +1,7 @@
 import { Geist, Geist_Mono } from "next/font/google"
 
 import "@/app/globals.css"
+import { GameSoundPlayer } from "@/game/ui/sound/gameSoundPlayer"
 import { ThemeProvider } from "@/ui/components/theme-provider"
 import { cn } from "@/ui/utils"
 
@@ -28,7 +29,10 @@ export default function RootLayout({
       )}
     >
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <GameSoundPlayer />
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   )
