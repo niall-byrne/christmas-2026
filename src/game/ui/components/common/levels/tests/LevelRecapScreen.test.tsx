@@ -38,24 +38,28 @@ describe("LevelRecapScreen", () => {
     })
   })
 
-  it("renders inline mutation errors", () => {
-    render(
-      <LevelRecapScreen
-        title="Test level"
-        recapTitle="Recap"
-        teamScoreLabel="Team score"
-        teamScore={42}
-        statusItems={<p>Status</p>}
-        playerRowsTitle="Players"
-        playerRows={<p>Player rows</p>}
-        doneLabel="Done"
-        workingLabel="Advancing"
-        inFlight={false}
-        mutationError="Cannot advance"
-        onDone={vi.fn()}
-      />
-    )
+  describe("when advancing returns a mutation error", () => {
+    beforeEach(() => {
+      render(
+        <LevelRecapScreen
+          title="Test level"
+          recapTitle="Recap"
+          teamScoreLabel="Team score"
+          teamScore={42}
+          statusItems={<p>Status</p>}
+          playerRowsTitle="Players"
+          playerRows={<p>Player rows</p>}
+          doneLabel="Done"
+          workingLabel="Advancing"
+          inFlight={false}
+          mutationError="Cannot advance"
+          onDone={vi.fn()}
+        />
+      )
+    })
 
-    expect(screen.getByRole("alert").textContent).toContain("Cannot advance")
+    it("renders the inline mutation error", () => {
+      expect(screen.getByRole("alert").textContent).toContain("Cannot advance")
+    })
   })
 })

@@ -47,12 +47,19 @@ describe("useLargeText hook", () => {
         false
       )
     })
+  })
 
-    it("toggles to true, updates localStorage, and adds the class", () => {
+  describe("when toggling from empty localStorage", () => {
+    let hook: ReturnType<typeof renderLargeTextHook>
+
+    beforeEach(() => {
+      hook = renderLargeTextHook()
       act(() => {
         hook.result.current.toggleLargeText()
       })
+    })
 
+    it("updates localStorage and adds the class", () => {
       expect(hook.result.current.isLargeText).toBe(true)
       expect(localStorage.getItem(STORAGE_KEY)).toBe("true")
       expect(document.documentElement.classList.contains(CLASS_NAME)).toBe(true)
@@ -72,12 +79,19 @@ describe("useLargeText hook", () => {
         false
       )
     })
+  })
 
-    it("toggles to true, updates localStorage, and adds the class", () => {
+  describe("when toggling from false in localStorage", () => {
+    let hook: ReturnType<typeof renderLargeTextHook>
+
+    beforeEach(() => {
+      hook = renderLargeTextHook("false")
       act(() => {
         hook.result.current.toggleLargeText()
       })
+    })
 
+    it("updates localStorage and adds the class", () => {
       expect(hook.result.current.isLargeText).toBe(true)
       expect(localStorage.getItem(STORAGE_KEY)).toBe("true")
       expect(document.documentElement.classList.contains(CLASS_NAME)).toBe(true)
@@ -95,12 +109,19 @@ describe("useLargeText hook", () => {
       expect(hook.result.current.isLargeText).toBe(true)
       expect(document.documentElement.classList.contains(CLASS_NAME)).toBe(true)
     })
+  })
 
-    it("toggles to false, updates localStorage, and removes the class", () => {
+  describe("when toggling from true in localStorage", () => {
+    let hook: ReturnType<typeof renderLargeTextHook>
+
+    beforeEach(() => {
+      hook = renderLargeTextHook("true")
       act(() => {
         hook.result.current.toggleLargeText()
       })
+    })
 
+    it("updates localStorage and removes the class", () => {
       expect(hook.result.current.isLargeText).toBe(false)
       expect(localStorage.getItem(STORAGE_KEY)).toBe("false")
       expect(document.documentElement.classList.contains(CLASS_NAME)).toBe(

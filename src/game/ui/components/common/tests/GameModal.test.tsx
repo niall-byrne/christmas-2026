@@ -37,9 +37,7 @@ describe("GameModal", () => {
     })
   })
 
-  describe("when keyboard focus reaches modal boundaries", () => {
-    let dialog: HTMLElement
-
+  describe("when Tab wraps forward from the final control", () => {
     beforeEach(() => {
       vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([
         {
@@ -60,19 +58,62 @@ describe("GameModal", () => {
           <button>Last</button>
         </GameModal>
       )
-      dialog = screen.getByRole("dialog")
+      const dialog = screen.getByRole("dialog")
       screen.getByRole("button", { name: "Last" }).focus()
       fireEvent.keyDown(dialog, { key: "Tab" })
     })
 
-    it("wraps forward focus to the first control", () => {
+    it("moves focus to the first control", () => {
       expect((document.activeElement as HTMLElement).textContent).toBe("First")
     })
+  })
 
-    it("wraps backward focus to the last control", () => {
+  describe("when Shift+Tab wraps backward from the first control", () => {
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([
+        {
+          width: 1,
+          height: 1,
+          top: 0,
+          left: 0,
+          right: 1,
+          bottom: 1,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        },
+      ] as unknown as DOMRectList)
+      render(
+        <GameModal title="Confirm action">
+          <button>First</button>
+          <button>Last</button>
+        </GameModal>
+      )
+      const dialog = screen.getByRole("dialog")
       screen.getByRole("button", { name: "First" }).focus()
       fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true })
+    })
+
+    it("moves focus to the last control", () => {
       expect((document.activeElement as HTMLElement).textContent).toBe("Last")
+    })
+  })
+
+  describe("when a child control is clicked", () => {
+    let onClose: () => void
+
+    beforeEach(() => {
+      onClose = vi.fn<() => void>()
+      render(
+        <GameModal title="Confirm action" onClose={onClose}>
+          <button>Inside</button>
+        </GameModal>
+      )
+      fireEvent.mouseDown(screen.getByRole("button", { name: "Inside" }))
+    })
+
+    it("does not close the modal", () => {
+      expect(onClose).not.toHaveBeenCalled()
     })
   })
 
@@ -86,29 +127,10 @@ describe("GameModal", () => {
           <button>Inside</button>
         </GameModal>
       )
-    })
-
-    it("does not close when a child control is clicked", () => {
-      fireEvent.mouseDown(screen.getByRole("button", { name: "Inside" }))
-      expect(onClose).not.toHaveBeenCalled()
-    })
-
-    it("does not close when the backdrop receives the click", () => {
       fireEvent.mouseDown(screen.getByRole("presentation"))
-      expect(onClose).not.toHaveBeenCalled()
     })
-  })
 
-  describe("when the backdrop receives a click", () => {
     it("does not close the modal", () => {
-      const onClose = vi.fn<() => void>()
-      render(
-        <GameModal title="Countdown" onClose={onClose}>
-          <button>Wait</button>
-        </GameModal>
-      )
-
-      fireEvent.mouseDown(screen.getByRole("presentation"))
       expect(onClose).not.toHaveBeenCalled()
     })
   })
