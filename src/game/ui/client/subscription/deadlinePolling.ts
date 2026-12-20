@@ -6,6 +6,33 @@ import {
 } from "@/contracts/game/api/data/levelTwo"
 import { gameClientLogger } from "@/game/ui/client/logger"
 
+export function getDogChaseCollisionDeadlineMs(
+  dogPositionX: number,
+  treePositionX: number,
+  lastUpdatedMs: number
+) {
+  if (dogPositionX <= treePositionX) {
+    return null
+  }
+
+  if (
+    dogPositionX - treePositionX <=
+    LEVEL_TWO_TUNING.tackleDistanceTolerance
+  ) {
+    return lastUpdatedMs
+  }
+
+  const collisionPositionX =
+    treePositionX + LEVEL_TWO_TUNING.tackleDistanceTolerance
+  const distanceMs =
+    ((dogPositionX - collisionPositionX) /
+      LEVEL_TWO_TUNING.dogChaseSpeedPerSec) *
+    1000
+  if (distanceMs < 0) return lastUpdatedMs
+
+  return lastUpdatedMs + distanceMs
+}
+
 const INITIAL_RETRY_MS = 1_000
 const MAX_RETRY_MS = 10_000
 const MAX_TIMER_MS = 2_147_483_647
@@ -55,9 +82,18 @@ export class DeadlinePolling {
             if (team.dog.lastUpdatedAt) {
               const lastUpdatedMs = Date.parse(team.dog.lastUpdatedAt)
               if (Number.isFinite(lastUpdatedMs)) {
-                deadlines.push(
-                  new Date(lastUpdatedMs + chaseDeadlineMs).toISOString()
+                const collisionDeadlineMs = getDogChaseCollisionDeadlineMs(
+                  team.dog.positionX,
+                  team.tree.positionX,
+                  lastUpdatedMs
                 )
+                if (collisionDeadlineMs !== null) {
+                  deadlines.push(new Date(collisionDeadlineMs).toISOString())
+                } else {
+                  deadlines.push(
+                    new Date(lastUpdatedMs + chaseDeadlineMs).toISOString()
+                  )
+                }
               }
             }
           } else if (team.dog.status === LevelTwoDogStatus.RETREATING) {

@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
-import { DeadlinePolling } from "@/game/ui/client/subscription/deadlinePolling"
+import {
+  DeadlinePolling,
+  getDogChaseCollisionDeadlineMs,
+} from "@/game/ui/client/subscription/deadlinePolling"
 import { gameClientLogger } from "@/game/ui/client/logger"
 import {
   LevelTwoDogStatus,
@@ -48,6 +51,35 @@ describe("DeadlinePolling", () => {
       },
     }
   }
+
+  describe("getDogChaseCollisionDeadlineMs", () => {
+    it("calculates the exact deadline when a right-side tree is within chase tolerance", () => {
+      const lastUpdatedMs = Date.parse(TEST_FIXTURES.now)
+      expect(getDogChaseCollisionDeadlineMs(70, 50, lastUpdatedMs)).toBeCloseTo(
+        lastUpdatedMs + 666.6666666666667
+      )
+    })
+
+    it("calculates a collision deadline for a tree left of the chase target", () => {
+      const lastUpdatedMs = Date.parse(TEST_FIXTURES.now)
+      expect(getDogChaseCollisionDeadlineMs(70, 30, lastUpdatedMs)).toBeCloseTo(
+        lastUpdatedMs + 1777.7777777777778
+      )
+    })
+
+    it("returns no collision deadline when the dog is already left of the tree", () => {
+      expect(
+        getDogChaseCollisionDeadlineMs(40, 60, Date.parse(TEST_FIXTURES.now))
+      ).toBeNull()
+    })
+
+    it("returns the current update time when collision is already in reach", () => {
+      const lastUpdatedMs = Date.parse(TEST_FIXTURES.now)
+      expect(getDogChaseCollisionDeadlineMs(58, 50, lastUpdatedMs)).toBe(
+        lastUpdatedMs
+      )
+    })
+  })
 
   let fetchSnapshot: ReturnType<typeof vi.fn<() => Promise<void>>>
   let polling: DeadlinePolling
@@ -224,7 +256,51 @@ describe("DeadlinePolling", () => {
       }
 
       polling.update(next)
-      await vi.advanceTimersByTimeAsync(1_665)
+      await vi.advanceTimersByTimeAsync(665)
+      expect(fetchSnapshot).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(fetchSnapshot).toHaveBeenCalledOnce()
+    })
+
+    it("recalculates the collision deadline after the tree moves", async () => {
+      const next = snapshot("2026-12-12T12:02:00.000Z")
+      next.game.currentLevel = 2
+      next.levels[2] = {
+        roundStatus: "level_in_progress",
+        roundStartedAt: TEST_FIXTURES.now,
+        roundEndsAt: "2026-12-12T12:02:00.000Z",
+        completedAt: null,
+        readinessByPlayerId: {},
+        teamsById: {
+          "team-a": {
+            planterPlayerId: "alice",
+            decoratorPlayerId: "bob",
+            levelTwoPoints: 0,
+            remainingExpensiveOrnaments: 4,
+            lastDropAt: null,
+            tree: {
+              positionX: 60,
+              mode: LevelTwoTreeMode.PLANTED,
+              plantReadyAt: null,
+              stationarySince: TEST_FIXTURES.now,
+              tackledUntil: null,
+              lastMovedAt: TEST_FIXTURES.now,
+              lastUpdatedAt: TEST_FIXTURES.now,
+            },
+            dog: {
+              status: LevelTwoDogStatus.CHASING,
+              positionX: 70,
+              spawnedAt: TEST_FIXTURES.now,
+              lastUpdatedAt: TEST_FIXTURES.now,
+            },
+            hungOrnaments: [],
+            activeDrops: [],
+          },
+        },
+      }
+
+      polling.update(next)
+      await vi.advanceTimersByTimeAsync(110)
       expect(fetchSnapshot).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(1)
       expect(fetchSnapshot).toHaveBeenCalledOnce()
