@@ -12,12 +12,10 @@ export function GameModal({
   title,
   children,
   onClose,
-  closeOnBackdropClick = true,
 }: {
   title: string
   children: ReactNode
   onClose?: () => void
-  closeOnBackdropClick?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const titleId = useId()
@@ -81,10 +79,6 @@ export function GameModal({
       className="fixed inset-0 z-[70] flex items-end bg-black/65 p-0 sm:items-center sm:justify-center sm:p-6"
       role="presentation"
       onKeyDown={handleKeyDown}
-      onMouseDown={(event) => {
-        if (closeOnBackdropClick && event.target === event.currentTarget)
-          onClose?.()
-      }}
     >
       <div
         ref={ref}

@@ -6,6 +6,7 @@ import { ScrollArea } from "@/ui/components/primitives/scrollArea"
 import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
 import { GameCountdown } from "@/game/ui/components/common/GameCountdown"
 import { useCountdownTimer } from "@/game/ui/state/hooks/useCountdownTimer"
+import { gameActionStyles } from "@/game/ui/strings/actionStyles"
 
 export function LevelInstructionsScreen({
   title,
@@ -101,11 +102,9 @@ export function LevelInstructionsScreen({
           </p>
         )}
         <Button
-          variant={waiting ? "outline" : "default"}
+          variant="outline"
           className={`mt-6 min-h-12 w-full text-base font-black ${
-            waiting
-              ? "border-red-800 bg-red-100 text-red-950 hover:bg-red-200 dark:border-red-200 dark:bg-red-950 dark:text-red-100 dark:hover:bg-red-900"
-              : "border-green-800 bg-green-100 text-green-950 hover:bg-green-200 dark:border-green-200 dark:bg-green-950 dark:text-green-100 dark:hover:bg-green-900"
+            waiting ? gameActionStyles.cancel : gameActionStyles.ready
           }`}
           onClick={waiting ? onWait : onReady}
           disabled={inFlight || ready === null}

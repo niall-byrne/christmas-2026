@@ -3,11 +3,13 @@
 import type { ReactNode } from "react"
 import { AccessibilityToggle } from "@/ui/components/primitives/accessibility"
 import { Button } from "@/ui/components/primitives/button"
+import { gameActionStyles } from "@/game/ui/strings/actionStyles"
 
 export function GameScreenShell({
   title,
 
   headerStatus,
+  headerLeftStatus,
   readiness,
   onReadiness,
   readinessDisabled = false,
@@ -20,6 +22,7 @@ export function GameScreenShell({
 }: {
   title: string
   headerStatus?: ReactNode
+  headerLeftStatus?: ReactNode
   readiness?: "ready" | "waiting" | null
   readinessLabel?: { ready: string; waiting: string }
   onReadiness?: () => void
@@ -39,11 +42,9 @@ export function GameScreenShell({
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:gap-3">
                 {readiness && (
                   <Button
-                    variant={readiness === "ready" ? "outline" : "default"}
+                    variant="outline"
                     className={`min-h-12 px-5 text-base font-black ${
-                      readiness === "ready"
-                        ? "border-green-800 bg-green-100 text-green-950 hover:bg-green-200 dark:border-green-200 dark:bg-green-950 dark:text-green-100 dark:hover:bg-green-900"
-                        : ""
+                      readiness === "ready" ? gameActionStyles.ready : ""
                     }`}
                     onClick={onReadiness}
                     disabled={readinessDisabled}
@@ -53,19 +54,20 @@ export function GameScreenShell({
                       : readinessLabel.waiting}
                   </Button>
                 )}
-                <AccessibilityToggle />
                 {identityLabel && (
                   <span className="min-w-0 truncate rounded-lg border px-3 py-2 text-sm font-bold">
                     Playing as: {identityLabel}
                   </span>
                 )}
+                {headerLeftStatus}
               </div>
               <div className="ml-auto flex items-center gap-3">
                 {headerStatus}
+                <AccessibilityToggle />
                 {leaveLabel && onLeave && (
                   <Button
                     variant="outline"
-                    className="min-h-12 border-red-800 bg-red-100 text-red-950 hover:bg-red-200 dark:border-red-200 dark:bg-red-950 dark:text-red-100 dark:hover:bg-red-900"
+                    className={`min-h-12 ${gameActionStyles.cancel}`}
                     onClick={onLeave}
                   >
                     {leaveLabel}
@@ -84,13 +86,12 @@ export function GameScreenShell({
                 )}
               </div>
               <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 sm:gap-3">
+                {headerStatus}
                 {readiness && (
                   <Button
-                    variant={readiness === "ready" ? "outline" : "default"}
+                    variant="outline"
                     className={`min-h-12 px-5 text-base font-black ${
-                      readiness === "ready"
-                        ? "border-green-800 bg-green-100 text-green-950 hover:bg-green-200 dark:border-green-200 dark:bg-green-950 dark:text-green-100 dark:hover:bg-green-900"
-                        : ""
+                      readiness === "ready" ? gameActionStyles.ready : ""
                     }`}
                     onClick={onReadiness}
                     disabled={readinessDisabled}
@@ -100,12 +101,11 @@ export function GameScreenShell({
                       : readinessLabel.waiting}
                   </Button>
                 )}
-                {headerStatus}
                 <AccessibilityToggle />
                 {leaveLabel && onLeave && (
                   <Button
                     variant="outline"
-                    className="min-h-12 border-red-800 bg-red-100 text-red-950 hover:bg-red-200 dark:border-red-200 dark:bg-red-950 dark:text-red-100 dark:hover:bg-red-900"
+                    className={`min-h-12 ${gameActionStyles.cancel}`}
                     onClick={onLeave}
                   >
                     {leaveLabel}

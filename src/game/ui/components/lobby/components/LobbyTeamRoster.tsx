@@ -6,6 +6,7 @@ import { Button } from "@/ui/components/primitives/button"
 import { GamePlayerButton } from "@/game/ui/components/common/GamePlayerButton"
 import { GamePlayerReadinessBadge } from "@/game/ui/components/common/GamePlayerReadinessBadge"
 import { lobbyCopy, lobbyTeamColorName } from "@/game/ui/strings/lobby"
+import { gameActionStyles } from "@/game/ui/strings/actionStyles"
 
 export function LobbyTeamRoster({
   team,
@@ -32,7 +33,11 @@ export function LobbyTeamRoster({
           ← {lobbyCopy.teamBack}
         </Button>
         {isMember && (
-          <Button variant="destructive" className="min-h-12" onClick={onLeave}>
+          <Button
+            variant="outline"
+            className={`min-h-12 ${gameActionStyles.cancel}`}
+            onClick={onLeave}
+          >
             {lobbyCopy.teamLeave}
           </Button>
         )}

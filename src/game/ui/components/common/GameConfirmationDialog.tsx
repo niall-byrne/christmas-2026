@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { Button } from "@/ui/components/primitives/button"
 import { GameModal } from "@/game/ui/components/common/GameModal"
+import { gameActionStyles } from "@/game/ui/strings/actionStyles"
 
 export function GameConfirmationDialog({
   title,
@@ -30,8 +31,12 @@ export function GameConfirmationDialog({
       {children}
       <div className="mt-5 flex gap-3">
         <Button
-          variant={confirmVariant}
-          className="min-h-12 flex-1"
+          variant="outline"
+          className={`min-h-12 flex-1 ${
+            confirmVariant === "destructive"
+              ? gameActionStyles.cancel
+              : gameActionStyles.ready
+          }`}
           disabled={inFlight}
           onClick={onConfirm}
         >
@@ -39,7 +44,7 @@ export function GameConfirmationDialog({
         </Button>
         <Button
           variant="outline"
-          className="min-h-12 border-red-800 bg-red-100 text-red-950 hover:bg-red-200 dark:border-red-200 dark:bg-red-950 dark:text-red-100 dark:hover:bg-red-900"
+          className={`min-h-12 ${gameActionStyles.cancel}`}
           onClick={onClose}
         >
           {cancelLabel}

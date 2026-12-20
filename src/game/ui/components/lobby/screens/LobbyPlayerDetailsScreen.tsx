@@ -5,8 +5,10 @@ import type { LobbyDisplayPlayer } from "@/game/ui/state/lobbyPlayers"
 import { GamePlayerReadinessBadge } from "@/game/ui/components/common/GamePlayerReadinessBadge"
 import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
 import { LobbyRemovalVoteDialog } from "@/game/ui/components/lobby/dialogs/LobbyRemovalVoteDialog"
+import { LobbyLeaveTeamDialog } from "@/game/ui/components/lobby/dialogs/LobbyLeaveTeamDialog"
 import { Button } from "@/ui/components/primitives/button"
 import { lobbyCopy } from "@/game/ui/strings/lobby"
+import { gameActionStyles } from "@/game/ui/strings/actionStyles"
 
 export type LobbyPlayerDetailsScreenProps = {
   player: LobbyDisplayPlayer
@@ -19,12 +21,16 @@ export type LobbyPlayerDetailsScreenProps = {
   inFlight: boolean
   confirmRemoval: boolean
   confirmRetract: boolean
+  confirmLeaveTeam: boolean
   onBack: () => void
   onRetryStatus: () => void
   onOpenRemovalConfirm: () => void
   onOpenRetractConfirm: () => void
   onCloseRemovalConfirm: () => void
   onCloseRetractConfirm: () => void
+  onOpenLeaveTeam: () => void
+  onCloseLeaveTeam: () => void
+  onConfirmLeaveTeam: () => void
   onApproveRemoval: () => void
   onRetractRemoval: () => void
 }
@@ -40,12 +46,16 @@ export function LobbyPlayerDetailsScreen({
   inFlight,
   confirmRemoval,
   confirmRetract,
+  confirmLeaveTeam,
   onBack,
   onRetryStatus,
   onOpenRemovalConfirm,
   onOpenRetractConfirm,
   onCloseRemovalConfirm,
   onCloseRetractConfirm,
+  onOpenLeaveTeam,
+  onCloseLeaveTeam,
+  onConfirmLeaveTeam,
   onApproveRemoval,
   onRetractRemoval,
 }: LobbyPlayerDetailsScreenProps) {
@@ -69,6 +79,16 @@ export function LobbyPlayerDetailsScreen({
             waitingLabel={lobbyCopy.playerWaiting}
           />
         </div>
+        {isLocal && team && (
+          <Button
+            variant="outline"
+            className={`mt-5 min-h-12 w-full ${gameActionStyles.cancel}`}
+            disabled={inFlight}
+            onClick={onOpenLeaveTeam}
+          >
+            {lobbyCopy.teamLeave}
+          </Button>
+        )}
         {!isLocal && (
           <div className="mt-5">
             {voteStatusLoading || (!voteStatus && !voteStatusError) ? (
@@ -102,8 +122,8 @@ export function LobbyPlayerDetailsScreen({
               </Button>
             ) : (
               <Button
-                variant="destructive"
-                className="min-h-12 w-full"
+                variant="outline"
+                className={`min-h-12 w-full ${gameActionStyles.cancel}`}
                 disabled={inFlight}
                 onClick={onOpenRemovalConfirm}
               >
@@ -120,6 +140,14 @@ export function LobbyPlayerDetailsScreen({
           inFlight={inFlight}
           onClose={onCloseRemovalConfirm}
           onConfirm={onApproveRemoval}
+        />
+      )}
+      {confirmLeaveTeam && team && (
+        <LobbyLeaveTeamDialog
+          mutationError={mutationError}
+          inFlight={inFlight}
+          onClose={onCloseLeaveTeam}
+          onConfirm={onConfirmLeaveTeam}
         />
       )}
       {confirmRetract && (

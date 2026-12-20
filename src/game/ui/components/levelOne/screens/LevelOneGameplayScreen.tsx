@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useRef } from "react"
 import { useLevelOneAnswer } from "@/game/ui/state/hooks/levelOne/useLevelOneAnswer"
 import { useLevelOnePass } from "@/game/ui/state/hooks/levelOne/useLevelOnePass"
 import { useLevelOneTimer } from "@/game/ui/state/hooks/levelOne/useLevelOneTimer"
@@ -50,6 +51,7 @@ export function LevelOneGameplayScreen({
   const timer = useLevelOneTimer(snapshot, serverOffsetMs)
   const answerState = useLevelOneAnswer(gameId, onAnswer, onDraw)
   const passState = useLevelOnePass(onPass, onDraw)
+  const answerInputRef = useRef<HTMLInputElement>(null)
   const { answer, setAnswer, answerError, feedback, submitAnswer } = answerState
 
   const activeLyric = localPlayer?.activeLyric ?? null
@@ -57,6 +59,11 @@ export function LevelOneGameplayScreen({
     ? Math.max(0, (timer.nowMs - Date.parse(activeLyric.drawnAt)) / 1000)
     : 0
   const tier = activeLyric ? levelOneSpeedTier(elapsedSeconds) : null
+
+  useEffect(() => {
+    if (!activeLyric || inFlight) return
+    answerInputRef.current?.focus()
+  }, [activeLyric?.id, activeLyric?.drawnAt, inFlight])
 
   const countdown = (
     <div
@@ -71,26 +78,21 @@ export function LevelOneGameplayScreen({
     </div>
   )
 
-  const teammateStatus = (
+  const playerStats = (
     <div
-      aria-label={levelOneCopy.teammatesTitle}
-      className="max-w-full text-left text-xs font-bold sm:max-w-48 sm:text-right sm:text-sm"
+      className="flex items-center gap-2 text-xs font-bold sm:text-sm"
+      aria-label="Player lyric stats"
     >
-      {teammates.map((player) => {
-        const state = levelOne?.players[player.playerId]
-        const status = state?.activeLyric
-          ? levelOneCopy.teammateActive
-          : state?.passedQueue.length
-            ? levelOneCopy.teammateQueued
-            : levelOneCopy.teammateWaiting
-        return (
-          <p key={player.playerId} className="text-xs font-bold sm:text-sm">
-            Partner:{" "}
-            {levelOneCopy.solvedCount(state?.answeredLyricIds.length ?? 0)} ·{" "}
-            {status}
-          </p>
-        )
-      })}
+      <span className="rounded-lg border px-2 py-2">
+        You:{" "}
+        {levelOne?.players[identity.playerId]?.answeredLyricIds.length ?? 0}
+      </span>
+      {teammates.map((player) => (
+        <span key={player.playerId} className="rounded-lg border px-2 py-2">
+          {player.name}:{" "}
+          {levelOne?.players[player.playerId]?.answeredLyricIds.length ?? 0}
+        </span>
+      ))}
     </div>
   )
 
@@ -98,12 +100,8 @@ export function LevelOneGameplayScreen({
     <GameScreenShell
       title={levelOneCopy.title}
       hideTitle
-      headerStatus={
-        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-          {teammateStatus}
-          {countdown}
-        </div>
-      }
+      headerLeftStatus={playerStats}
+      headerStatus={countdown}
     >
       <section className="mx-auto max-w-2xl">
         {inFlight && (
@@ -151,6 +149,7 @@ export function LevelOneGameplayScreen({
                   {levelOneCopy.answerLabel}
                 </label>
                 <Input
+                  ref={answerInputRef}
                   id="level-one-answer"
                   value={answer}
                   onChange={(event) => setAnswer(event.target.value)}
@@ -230,7 +229,11 @@ export function LevelOneGameplayScreen({
           onClose={() => passState.setPassOpen(false)}
           onConfirm={() => void passState.confirmPass()}
         >
-          <p>{levelOneCopy.passConfirmBody}</p>
+          <p>
+            {levelOne?.passedAnyByTeamId[identity.teamId ?? ""]
+              ? levelOneCopy.passConfirmBodyAfterPass
+              : levelOneCopy.passConfirmBody}
+          </p>
         </GameConfirmationDialog>
       )}
     </GameScreenShell>
