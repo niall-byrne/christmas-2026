@@ -832,6 +832,8 @@ describe("GameState", () => {
                 { recipient: "Bob", identifier: "Silver Star" },
                 { recipient: "Zoe", identifier: "Bronze Star" },
               ],
+              teamStandings: [],
+              bonusCardWinner: { teamIds: [] },
             },
           },
           teams: [],

@@ -1,24 +1,34 @@
 import "server-only"
-import { ApiErrorCode } from "@/contracts/game/api/data/error"
+import {
+  ApiErrorCode,
+  GAME_COMPLETE_LEVEL,
+  GAME_COMPLETE_TTL_SECONDS,
+} from "@/contracts/game/api/data"
 import { gameMutationValidation } from "@/game/api/redis/scripts/mutationValidation"
 import { levelTwoClock } from "@/game/api/redis/scripts/levelTwoClock"
 import { levelTwoValidation } from "@/game/api/redis/scripts/levelTwoValidation"
+import { levelOneClock } from "@/game/api/redis/scripts/levelOneClock"
+import { levelOneValidation } from "@/game/api/redis/scripts/levelOneValidation"
+import { completionExpiration } from "@/game/api/redis/scripts/completionExpiration"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 
 export const levelTwoDoneScript = `
   ${gameMutationValidation}
   ${levelTwoClock}
   ${levelTwoValidation}
+  ${levelOneClock}
+  ${levelOneValidation}
+  ${completionExpiration}
 
   local gameKey = KEYS[1]
-  local playerKey = KEYS[2]
-  local playersKey = KEYS[3]
-  local levelTwoKey = KEYS[4]
-  local teamsKey = KEYS[5]
+  local playerKey = KEYS[12]
+  local playersKey = KEYS[6]
+  local levelTwoKey = KEYS[10]
+  local teamsKey = KEYS[3]
 
   if redis.call("EXISTS", gameKey) == 0 then return { "${ApiErrorCode.GAME_NOT_FOUND}" } end
   local level = redis.call("HGET", gameKey, "level")
-  if level == "3" then return { "${GAME_SCRIPT_RESULT.NO_OP}", "3" } end
+  if level == "${GAME_COMPLETE_LEVEL}" then return { "${GAME_SCRIPT_RESULT.NO_OP}", "${GAME_COMPLETE_LEVEL}" } end
   if level ~= "2" then return { "${ApiErrorCode.ROUND_INACTIVE}" } end
   if not keyHasType(gameKey, "hash") or not revisionCanIncrement(gameKey)
     or redis.call("EXISTS", levelTwoKey) == 0
@@ -66,7 +76,35 @@ export const levelTwoDoneScript = `
     return { "${ApiErrorCode.ROUND_INACTIVE}" }
   end
 
-  redis.call("HSET", gameKey, "level", "3")
+  local levelOneKey = gameKey .. ":level:1"
+  if not keyHasType(levelOneKey, "hash") then
+    return { "${ApiErrorCode.INVALID_GAME_STATE}" }
+  end
+  local levelOneStatus = levelOnePhaseState(levelOneKey)
+  if levelOneStatus ~= "level_complete" then
+    return { "${ApiErrorCode.ROUND_INACTIVE}" }
+  end
+
+  local doneKey = levelTwoKey .. ":done"
+  redis.call("SADD", doneKey, ARGV[1])
+  local gameTtlMs = redis.call("PTTL", gameKey)
+  if gameTtlMs > 0 then redis.call("PEXPIRE", doneKey, gameTtlMs) end
+  if redis.call("SCARD", doneKey) < redis.call("SCARD", playersKey) then
+    redis.call("HINCRBY", gameKey, "revision", 1)
+    return { "${GAME_SCRIPT_RESULT.SUCCESS}", "waiting" }
+  end
+
+  local teamKeyPrefix = ARGV[2]
+  local teamPlayersSuffix = ARGV[3]
+  redis.call("HSET", gameKey, "level", "${GAME_COMPLETE_LEVEL}")
   redis.call("HINCRBY", gameKey, "revision", 1)
-  return { "${GAME_SCRIPT_RESULT.SUCCESS}", "3" }
+  expireGameCompletion(
+    gameKey,
+    ${GAME_COMPLETE_TTL_SECONDS},
+    teamKeyPrefix,
+    teamPlayersSuffix,
+    teamsKey,
+    playersKey
+  )
+  return { "${GAME_SCRIPT_RESULT.SUCCESS}", "${GAME_COMPLETE_LEVEL}" }
 `

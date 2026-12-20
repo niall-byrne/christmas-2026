@@ -15,12 +15,15 @@ import {
   CardStateSchema,
   GameCardsSchema,
 } from "@/schemas/game/api/data/card"
-import { GameIdSchema } from "@/schemas/game/api/data/common"
+import { GameIdSchema, TeamIdSchema } from "@/schemas/game/api/data/common"
 import {
   PlayerNameSchema,
   GamePlayerStateSchema,
 } from "@/schemas/game/api/data/player"
-import { TeamStateSchema } from "@/schemas/game/api/data/team"
+import {
+  TeamStandingSchema,
+  TeamStateSchema,
+} from "@/schemas/game/api/data/team"
 import { LevelOneSnapshotSchema } from "@/schemas/game/api/data/levelOne"
 import { LevelTwoSnapshotSchema } from "@/schemas/game/api/data/levelTwo"
 import { GameLobbySnapshotSchema } from "@/schemas/game/api/data/lobby"
@@ -187,6 +190,12 @@ const CompletedGameSnapshotSchema = SnapshotBaseSchema.extend({
       .object({
         bonusCard: BonusCardSchema,
         cards: z.array(CardStateSchema),
+        teamStandings: z.array(TeamStandingSchema),
+        bonusCardWinner: z
+          .object({
+            teamIds: z.array(TeamIdSchema),
+          })
+          .strict(),
       })
       .strict(),
   }).strict(),
@@ -278,6 +287,129 @@ export const GameReadResponseSchema: z.ZodType<GameReadResponse> = z
         message: "Level Two snapshot is required at Level Two",
         path: ["levels", "2"],
       })
+    }
+    if (snapshot.game.currentLevel === GAME_COMPLETE_LEVEL) {
+      if (!levelOne) {
+        context.addIssue({
+          code: "custom",
+          message: "Level One snapshot is required at Level Three",
+          path: ["levels", "1"],
+        })
+      }
+      if (!levelTwo) {
+        context.addIssue({
+          code: "custom",
+          message: "Level Two snapshot is required at Level Three",
+          path: ["levels", "2"],
+        })
+      }
+
+      if (!("completion" in snapshot.game)) {
+        return
+      }
+      const completion = snapshot.game.completion
+      const standingIds = new Set<string>()
+      const maxScore = snapshot.teams.reduce(
+        (highest, team) => Math.max(highest, team.score),
+        Number.NEGATIVE_INFINITY
+      )
+      const winningTeamIds = snapshot.teams
+        .filter((team) => team.score === maxScore)
+        .map((team) => team.teamId)
+        .sort((left, right) => left.localeCompare(right))
+
+      if (completion.teamStandings.length !== snapshot.teams.length) {
+        context.addIssue({
+          code: "custom",
+          message: "completion standings must cover every team",
+          path: ["game", "completion", "teamStandings"],
+        })
+      }
+      for (const standing of completion.teamStandings) {
+        if (standingIds.has(standing.teamId)) {
+          context.addIssue({
+            code: "custom",
+            message: "duplicate team standing",
+            path: ["game", "completion", "teamStandings"],
+          })
+        }
+        standingIds.add(standing.teamId)
+        const team = snapshot.teams.find(
+          (candidate) => candidate.teamId === standing.teamId
+        )
+        if (
+          !team ||
+          team.name !== standing.name ||
+          team.color !== standing.color ||
+          team.score !== standing.score
+        ) {
+          context.addIssue({
+            code: "custom",
+            message: "team standing does not match the authoritative team",
+            path: ["game", "completion", "teamStandings"],
+          })
+        }
+        if (standing.score === maxScore) {
+          if (standing.rank !== 1 || !standing.isWinner) {
+            context.addIssue({
+              code: "custom",
+              message: "top score must share rank 1 and isWinner",
+              path: ["game", "completion", "teamStandings"],
+            })
+          }
+        } else if (standing.isWinner) {
+          context.addIssue({
+            code: "custom",
+            message: "only top-score teams may be winners",
+            path: ["game", "completion", "teamStandings"],
+          })
+        }
+      }
+
+      const standingsSorted = [...completion.teamStandings].sort(
+        (left, right) =>
+          right.score - left.score || left.teamId.localeCompare(right.teamId)
+      )
+      if (
+        standingsSorted.length > 0 &&
+        standingsSorted.some(
+          (standing, index) =>
+            completion.teamStandings[index]?.teamId !== standing.teamId
+        )
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "completion standings must be ranked descending",
+          path: ["game", "completion", "teamStandings"],
+        })
+      }
+
+      for (const [index, standing] of completion.teamStandings.entries()) {
+        const expectedRank = standing.score === maxScore ? 1 : index + 1
+        if (standing.rank !== expectedRank) {
+          context.addIssue({
+            code: "custom",
+            message:
+              "completion standing rank does not match its sorted position",
+            path: ["game", "completion", "teamStandings", index, "rank"],
+          })
+        }
+      }
+
+      const winnerIds = [...completion.bonusCardWinner.teamIds].sort(
+        (left, right) => left.localeCompare(right)
+      )
+      if (
+        (snapshot.teams.length > 0 && winnerIds.length === 0) ||
+        winnerIds.length !== winningTeamIds.length ||
+        winnerIds.some((teamId, index) => teamId !== winningTeamIds[index])
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "bonus card winner must contain every tied top team",
+          path: ["game", "completion", "bonusCardWinner", "teamIds"],
+        })
+      }
     }
     if (levelTwo) {
       const readinessIds = Object.keys(levelTwo.readinessByPlayerId)

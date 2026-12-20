@@ -36,7 +36,12 @@ describe("GameStatePublishService", () => {
         revision: 1,
         createdAt: "2026-11-14T00:00:00.000Z",
         recipients: [],
-        completion: { bonusCard: "Bonus", cards: [] },
+        completion: {
+          bonusCard: "Bonus",
+          cards: [],
+          teamStandings: [],
+          bonusCardWinner: { teamIds: [] },
+        },
       },
       teams: [],
       players: [],

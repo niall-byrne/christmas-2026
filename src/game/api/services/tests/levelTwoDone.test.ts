@@ -61,15 +61,27 @@ describe("LevelTwoDoneService", () => {
         client,
         levelTwoDoneScript,
         [
-          redisKeys.game("game123"),
+          ...redisKeys.gameExpirationKeys("game123"),
           redisKeys.gamePlayer("game123", "alice"),
-          redisKeys.players("game123"),
-          redisKeys.levelTwo("game123"),
-          redisKeys.teams("game123"),
         ],
-        ["alice"],
+        ["alice", redisKeys.teamPrefix("game123"), redisKeys.teamPlayersSuffix],
         LEVEL_TWO_SCRIPT_ERROR_STATUSES
       )
+      expect(publishExecute).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe("when another player still needs to acknowledge the recap", () => {
+    it("returns Level Two while waiting", async () => {
+      vi.mocked(executeGameScript).mockResolvedValue(["waiting"])
+
+      await expect(
+        new LevelTwoDoneService(client, { execute: publishExecute }).execute({
+          gameId: TEST_FIXTURES.gameId,
+          player: TEST_FIXTURES.player,
+          logger: TEST_FIXTURES.logger,
+        })
+      ).resolves.toEqual({ currentLevel: 2 })
       expect(publishExecute).toHaveBeenCalledOnce()
     })
   })

@@ -3,6 +3,7 @@ import {
   GAME_COMPLETE_LEVEL,
   type GameReadResponse,
 } from "@/contracts/game/api/data/game"
+import { computeLevelThreeStandings } from "@/game/api/levelThree"
 import type { CardState } from "@/contracts/game/api/data/card"
 import type { TeamState } from "@/contracts/game/api/data/team"
 import type { GamePlayerState } from "@/contracts/game/api/data/player"
@@ -148,9 +149,21 @@ export class GameState {
       throw new InvalidGameStateError(
         InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
       )
+    } else if (level === GAME_COMPLETE_LEVEL) {
+      if (
+        !Object.prototype.hasOwnProperty.call(snapshot.levels, "1") ||
+        !Object.prototype.hasOwnProperty.call(snapshot.levels, "2")
+      ) {
+        throw new InvalidGameStateError(
+          InvalidGameStateReason.INVALID_REDIS_SNAPSHOT
+        )
+      }
     }
 
     if (level >= GAME_COMPLETE_LEVEL) {
+      const completionProjection = computeLevelThreeStandings(
+        this.getTeams(teams)
+      )
       return {
         snapshot: this.validate({
           ...snapshot,
@@ -159,6 +172,7 @@ export class GameState {
             completion: {
               bonusCard: rootHash.bonus_card ?? "",
               cards,
+              ...completionProjection,
             },
           },
         }),

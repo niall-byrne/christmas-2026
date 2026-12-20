@@ -50,20 +50,16 @@ describe("game schemas", () => {
   })
 
   describe("GameLevelSchema", () => {
-    it.each([
-      { level: 0 },
-      { level: 1 },
-      { level: 2 },
-      { level: 3 },
-      { level: 4 },
-      { level: 5 },
-    ])("accepts valid integer level $level", ({ level }) => {
-      expect(GameLevelSchema.parse(level)).toBe(level)
-    })
+    it.each([{ level: 0 }, { level: 1 }, { level: 2 }, { level: 3 }])(
+      "accepts valid integer level $level",
+      ({ level }) => {
+        expect(GameLevelSchema.parse(level)).toBe(level)
+      }
+    )
 
     it.each([
       { label: "negative integer", input: -1 },
-      { label: "integer above 5", input: 6 },
+      { label: "integer above 3", input: 4 },
       { label: "float", input: 2.5 },
       { label: "numeric string", input: "1" },
       { label: "NaN", input: Number.NaN },
@@ -209,11 +205,11 @@ describe("game schemas", () => {
       let parsed: unknown
 
       beforeEach(() => {
-        parsed = GameUpdateBodySchema.parse({ level: 5, name: "Championship" })
+        parsed = GameUpdateBodySchema.parse({ level: 3, name: "Championship" })
       })
 
       it("accepts level and name together", () => {
-        expect(parsed).toEqual({ level: 5, name: "Championship" })
+        expect(parsed).toEqual({ level: 3, name: "Championship" })
       })
     })
 
@@ -465,7 +461,21 @@ describe("game schemas", () => {
         game: {
           ...basePayload.game,
           currentLevel: GAME_COMPLETE_LEVEL,
-          completion: { bonusCard: "Gold Crown", cards: VALID_CARDS },
+          completion: {
+            bonusCard: "Gold Crown",
+            cards: VALID_CARDS,
+            teamStandings: [
+              {
+                teamId: VALID_TEAM_ID,
+                name: "Red Pandas",
+                color: "#ef4444",
+                score: 10,
+                rank: 1,
+                isWinner: true,
+              },
+            ],
+            bonusCardWinner: { teamIds: [VALID_TEAM_ID] },
+          },
         },
         levels: {
           1: {
@@ -522,6 +532,136 @@ describe("game schemas", () => {
       }
 
       expect(GameReadResponseSchema.parse(completed)).toEqual(completed)
+    })
+
+    it("rejects incorrect ranks in completed standings", () => {
+      const secondTeamId = "b2c3d4e5f6g7h8i9j0k1l2m3"
+      const completed = {
+        ...basePayload,
+        teams: [
+          ...basePayload.teams,
+          {
+            teamId: secondTeamId,
+            name: "Blue Pandas",
+            color: "#3b82f6",
+            score: 5,
+          },
+        ],
+        game: {
+          ...basePayload.game,
+          currentLevel: GAME_COMPLETE_LEVEL,
+          completion: {
+            bonusCard: "Gold Crown",
+            cards: VALID_CARDS,
+            teamStandings: [
+              {
+                teamId: VALID_TEAM_ID,
+                name: "Red Pandas",
+                color: "#ef4444",
+                score: 10,
+                rank: 1,
+                isWinner: true,
+              },
+              {
+                teamId: secondTeamId,
+                name: "Blue Pandas",
+                color: "#3b82f6",
+                score: 5,
+                rank: 99,
+                isWinner: false,
+              },
+            ],
+            bonusCardWinner: { teamIds: [VALID_TEAM_ID] },
+          },
+        },
+        levels: {
+          1: {
+            roundStatus: "level_complete",
+            roundStartedAt: "2026-12-12T21:00:00.000Z",
+            roundEndsAt: "2026-12-12T21:02:00.000Z",
+            completedAt: "2026-12-12T21:02:00.000Z",
+            readinessByPlayerId: { [VALID_PLAYER_ID]: false },
+            players: {
+              [VALID_PLAYER_ID]: {
+                activeLyric: null,
+                passedQueue: [],
+                answeredLyricIds: [],
+              },
+            },
+            passedLyricsByTeamId: {
+              [VALID_TEAM_ID]: [],
+              [secondTeamId]: [],
+            },
+            passedAnyByTeamId: {
+              [VALID_TEAM_ID]: false,
+              [secondTeamId]: false,
+            },
+            completionBonusAwardedByTeamId: {
+              [VALID_TEAM_ID]: false,
+              [secondTeamId]: false,
+            },
+          },
+          2: {
+            roundStatus: "level_complete",
+            roundStartedAt: "2026-12-13T21:00:00.000Z",
+            roundEndsAt: "2026-12-13T21:02:00.000Z",
+            completedAt: "2026-12-13T21:02:00.000Z",
+            readinessByPlayerId: { [VALID_PLAYER_ID]: false },
+            teamsById: {
+              [VALID_TEAM_ID]: {
+                planterPlayerId: VALID_PLAYER_ID,
+                decoratorPlayerId: null,
+                levelTwoPoints: 0,
+                remainingExpensiveOrnaments: 4,
+                lastDropAt: null,
+                tree: {
+                  positionX: 0,
+                  mode: "idle",
+                  plantReadyAt: null,
+                  stationarySince: null,
+                  tackledUntil: null,
+                  lastMovedAt: null,
+                  lastUpdatedAt: null,
+                },
+                dog: {
+                  status: "hidden",
+                  positionX: 100,
+                  spawnedAt: null,
+                  lastUpdatedAt: null,
+                },
+                hungOrnaments: [],
+                activeDrops: [],
+              },
+              [secondTeamId]: {
+                planterPlayerId: null,
+                decoratorPlayerId: null,
+                levelTwoPoints: 0,
+                remainingExpensiveOrnaments: 4,
+                lastDropAt: null,
+                tree: {
+                  positionX: 0,
+                  mode: "idle",
+                  plantReadyAt: null,
+                  stationarySince: null,
+                  tackledUntil: null,
+                  lastMovedAt: null,
+                  lastUpdatedAt: null,
+                },
+                dog: {
+                  status: "hidden",
+                  positionX: 100,
+                  spawnedAt: null,
+                  lastUpdatedAt: null,
+                },
+                hungOrnaments: [],
+                activeDrops: [],
+              },
+            },
+          },
+        },
+      }
+
+      expect(GameReadResponseSchema.safeParse(completed).success).toBe(false)
     })
 
     it("rejects completed level snapshots missing bonusCard or cards, and rejects out-of-range levels", () => {

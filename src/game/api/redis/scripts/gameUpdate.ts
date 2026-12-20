@@ -2,11 +2,21 @@ import "server-only"
 import { ApiErrorCode, GAME_COMPLETE_LEVEL } from "@/contracts/game/api/data"
 import { gameMutationValidation } from "@/game/api/redis/scripts/mutationValidation"
 import { playerRemovalPlan } from "@/game/api/redis/scripts/playerRemovalPlan"
+import { completionExpiration } from "@/game/api/redis/scripts/completionExpiration"
+import { levelOneClock } from "@/game/api/redis/scripts/levelOneClock"
+import { levelOneValidation } from "@/game/api/redis/scripts/levelOneValidation"
+import { levelTwoClock } from "@/game/api/redis/scripts/levelTwoClock"
+import { levelTwoValidation } from "@/game/api/redis/scripts/levelTwoValidation"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 
 export const gameUpdateScript = `
   ${gameMutationValidation}
   ${playerRemovalPlan}
+  ${completionExpiration}
+  ${levelOneClock}
+  ${levelOneValidation}
+  ${levelTwoClock}
+  ${levelTwoValidation}
 
   local gameKey = KEYS[1]
 
@@ -24,6 +34,43 @@ export const gameUpdateScript = `
   local completedPlayerIds = {}
   local pendingVoteKeys = {}
   if level == "${GAME_COMPLETE_LEVEL}" then
+    local currentLevel = redis.call("HGET", gameKey, "level")
+    if currentLevel ~= "2" then
+      return { "${ApiErrorCode.ROUND_INACTIVE}" }
+    end
+
+    local levelOneKey = gameKey .. ":level:1"
+    local levelTwoKey = gameKey .. ":level:2"
+    if not keyHasType(levelOneKey, "hash") or not keyHasType(levelTwoKey, "hash") then
+      return invalidGameState()
+    end
+
+    local levelOneStatus = levelOnePhaseState(levelOneKey)
+    local levelTwoStatus = levelTwoPhaseState(levelTwoKey)
+    if levelOneStatus ~= "level_complete" or levelTwoStatus ~= "level_complete" then
+      return { "${ApiErrorCode.ROUND_INACTIVE}" }
+    end
+
+    for _, playerId in ipairs(redis.call("SMEMBERS", KEYS[6])) do
+      local playerLevelKey = levelOneKey .. ":player:" .. playerId
+      if not keyHasType(playerLevelKey .. ":active", "hash")
+        or not keyHasType(playerLevelKey .. ":queue", "list")
+        or not keyHasType(playerLevelKey .. ":answered", "set")
+        or not keyHasType(playerLevelKey .. ":permutation", "list")
+        or redis.call("HGET", levelTwoKey, "readiness:" .. playerId) ~= "false" then
+        return invalidGameState()
+      end
+    end
+
+    for _, teamId in ipairs(redis.call("SMEMBERS", KEYS[3])) do
+      local levelOnePassedKey = levelOneKey .. ":team:" .. teamId .. ":passed"
+      local levelTwoTeamKey = levelTwoKey .. ":team:" .. teamId
+      if not keyHasType(levelOnePassedKey, "set")
+        or not levelTwoTeamValid(levelTwoTeamKey) then
+        return invalidGameState()
+      end
+    end
+
     if not keyHasType(KEYS[1], "hash")
       or not keyHasType(KEYS[3], "set")
       or not keyHasType(KEYS[6], "set")
@@ -117,35 +164,14 @@ export const gameUpdateScript = `
   end
 
   if level == "${GAME_COMPLETE_LEVEL}" then
-    for keyIndex = 1, #KEYS do
-      redis.call("EXPIRE", KEYS[keyIndex], ttlSeconds)
-    end
-
-    local levelOneKey = gameKey .. ":level:1"
-    local levelTwoKey = gameKey .. ":level:2"
-    redis.call("EXPIRE", levelOneKey, ttlSeconds)
-    redis.call("EXPIRE", levelOneKey .. ":ready", ttlSeconds)
-    redis.call("EXPIRE", levelTwoKey, ttlSeconds)
-    redis.call("EXPIRE", levelTwoKey .. ":ready", ttlSeconds)
-
-    for _, team in ipairs(completedTeams) do
-      local teamId = team.teamId
-      local teamKey = teamKeyPrefix .. teamId
-      local teamPlayersKey = teamKey .. teamPlayersSuffix
-      redis.call("EXPIRE", teamKey, ttlSeconds)
-      redis.call("EXPIRE", teamPlayersKey, ttlSeconds)
-      redis.call("EXPIRE", levelOneKey .. ":team:" .. teamId .. ":passed", ttlSeconds)
-      redis.call("EXPIRE", levelTwoKey .. ":team:" .. teamId, ttlSeconds)
-    end
-
-    for _, playerId in ipairs(completedPlayerIds) do
-      redis.call("EXPIRE", gameKey .. ":player:" .. playerId, ttlSeconds)
-      local playerLevelKey = levelOneKey .. ":player:" .. playerId
-      redis.call("EXPIRE", playerLevelKey .. ":active", ttlSeconds)
-      redis.call("EXPIRE", playerLevelKey .. ":queue", ttlSeconds)
-      redis.call("EXPIRE", playerLevelKey .. ":answered", ttlSeconds)
-      redis.call("EXPIRE", playerLevelKey .. ":permutation", ttlSeconds)
-    end
+    expireGameCompletion(
+      gameKey,
+      ttlSeconds,
+      teamKeyPrefix,
+      teamPlayersSuffix,
+      KEYS[3],
+      KEYS[6]
+    )
   end
 
   return { "${GAME_SCRIPT_RESULT.SUCCESS}", revision }
