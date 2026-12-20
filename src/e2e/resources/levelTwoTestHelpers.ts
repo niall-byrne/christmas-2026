@@ -23,7 +23,6 @@ export async function createLevelTwoScenario(
   const scenario = await createLevelOneScenario(playwright)
   const redis = createTestRedisClient()
 
-  await scenario.startRound()
   await redis.hset(
     redisKeys.levelOne(scenario.gameId),
     "roundStartedAt",

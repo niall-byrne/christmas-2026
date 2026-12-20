@@ -124,12 +124,20 @@ export function LobbyExperience({
         inFlight={inFlight}
         confirmRemoval={playerState.confirmRemoval}
         confirmRetract={playerState.confirmRetract}
+        confirmLeaveTeam={teamState.confirmLeaveTeam}
         onBack={() => playerState.setSelectedPlayerId(null)}
         onRetryStatus={() => void lobby.removalVote.refresh()}
         onOpenRemovalConfirm={() => playerState.setConfirmRemoval(true)}
         onOpenRetractConfirm={() => playerState.setConfirmRetract(true)}
         onCloseRemovalConfirm={() => playerState.setConfirmRemoval(false)}
         onCloseRetractConfirm={() => playerState.setConfirmRetract(false)}
+        onOpenLeaveTeam={() => teamState.setConfirmLeaveTeam(true)}
+        onCloseLeaveTeam={() => teamState.setConfirmLeaveTeam(false)}
+        onConfirmLeaveTeam={() =>
+          playerTeam
+            ? void lobby.leaveSelectedTeam(playerTeam.teamId)
+            : undefined
+        }
         onApproveRemoval={() =>
           void lobby.approveSelectedRemoval(player.playerId)
         }
@@ -164,7 +172,7 @@ export function LobbyExperience({
 
   const readiness = lobby.identity
     ? lobby.localTeam
-      ? (lobby.readinessOverride ?? lobby.localPlayer?.ready)
+      ? lobby.localPlayer?.ready
         ? "waiting"
         : "ready"
       : null

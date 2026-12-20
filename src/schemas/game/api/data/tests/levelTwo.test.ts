@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest"
+import { LEVEL_TWO_TUNING } from "@/contracts/game/api/data/levelTwo"
 import {
   LevelTwoDecoratorActionBodySchema,
   LevelTwoPlanterActionBodySchema,
@@ -8,6 +9,24 @@ import {
 } from "@/schemas/game/api/data/levelTwo"
 
 describe("Level Two schemas", () => {
+  it("uses 10-lane discrete tree movement increments that reach the center from lane zero", () => {
+    expect(LEVEL_TWO_TUNING.moveSpeedPerSec).toBe(10)
+    expect(LEVEL_TWO_TUNING.treeVisualSpeedPerSec).toBeGreaterThan(
+      LEVEL_TWO_TUNING.moveSpeedPerSec
+    )
+    expect(LEVEL_TWO_TUNING.dogChaseTargetX).toBe(40)
+
+    let position: number = LEVEL_TWO_TUNING.laneMinX
+    for (let step = 0; step < 5; step += 1) {
+      position = Math.min(
+        LEVEL_TWO_TUNING.laneMaxX,
+        position + LEVEL_TWO_TUNING.moveSpeedPerSec
+      )
+    }
+
+    expect(position).toBe(LEVEL_TWO_TUNING.decoratorCenterX)
+  })
+
   it("accepts role selection", () => {
     expect(LevelTwoRoleSelectBodySchema.parse({ role: "planter" })).toEqual({
       role: "planter",
@@ -18,11 +37,9 @@ describe("Level Two schemas", () => {
     expect(
       LevelTwoPlanterActionBodySchema.parse({
         action: "move_left",
-        positionX: 20,
       })
     ).toEqual({
       action: "move_left",
-      positionX: 20,
     })
     expect(
       LevelTwoDecoratorActionBodySchema.parse({

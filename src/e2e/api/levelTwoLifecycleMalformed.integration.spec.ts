@@ -476,7 +476,7 @@ test.describe("Level Two lifecycle and malformed state routes", () => {
         await scenario.aliceSession.post(
           gameApiPaths.levelTwoPlanter(scenario.gameId),
           {
-            data: { action: "sync_position", positionX: 20 },
+            data: { action: "move_right" },
           }
         )
       ).status()

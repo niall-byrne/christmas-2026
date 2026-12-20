@@ -39,10 +39,6 @@ export class LevelTwoPlanterService {
   async execute(
     input: LevelTwoPlanterInput
   ): Promise<LevelTwoPlanterActionResponse> {
-    const positionX =
-      "positionX" in input.body ? input.body.positionX : undefined
-    const dogPositionX =
-      "dogPositionX" in input.body ? input.body.dogPositionX : undefined
     const result = await executeGameScript(
       this.client,
       levelTwoPlanterScript,
@@ -53,12 +49,7 @@ export class LevelTwoPlanterService {
         redisKeys.teams(input.gameId),
         redisKeys.levelTwo(input.gameId),
       ],
-      [
-        input.player.playerId,
-        input.body.action,
-        positionX === undefined ? "" : String(positionX),
-        dogPositionX === undefined ? "" : String(dogPositionX),
-      ],
+      [input.player.playerId, input.body.action, "", ""],
       LEVEL_TWO_SCRIPT_ERROR_STATUSES
     )
     await this.publishState.execute({

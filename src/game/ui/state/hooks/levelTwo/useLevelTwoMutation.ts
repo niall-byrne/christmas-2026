@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { gameClientState } from "@/game/ui/state/clientState"
 
 export type LevelTwoMutate = <T>(
@@ -31,7 +31,6 @@ export function useLevelTwoMutation(gameId: string) {
   const [terminalError, setTerminalError] = useState<
     "unauthorized" | "not-found" | null
   >(null)
-  const inFlightRef = useRef(false)
 
   const observeServerTime = useCallback((response: Response) => {
     const dateHeader = response.headers.get("Date")
@@ -106,8 +105,6 @@ export function useLevelTwoMutation(gameId: string) {
 
   const mutate = useCallback<LevelTwoMutate>(
     async <T>(path: string, options?: RequestInit): Promise<T | null> => {
-      if (inFlightRef.current) return null
-      inFlightRef.current = true
       setMutationError(null)
       setInFlight(true)
       try {
@@ -128,14 +125,11 @@ export function useLevelTwoMutation(gameId: string) {
           await refreshSnapshot()
           return null
         }
-        const value = (await response.json()) as T
-        await refreshSnapshot()
-        return value
+        return (await response.json()) as T
       } catch {
         setMutationError("Unable to complete the request.")
         return null
       } finally {
-        inFlightRef.current = false
         setInFlight(false)
       }
     },

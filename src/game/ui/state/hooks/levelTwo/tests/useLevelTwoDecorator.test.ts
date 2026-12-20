@@ -30,39 +30,6 @@ describe("useLevelTwoDecorator", () => {
       } as LevelTwoDecoratorActionResponse,
       soundMethod: "levelTwoOrnamentDropped" as const,
     },
-    {
-      label: "successful land",
-      body: {
-        action: LevelTwoDecoratorActionType.LAND,
-        dropId: "drop-1",
-        landedAtX: 20,
-      } as LevelTwoDecoratorActionRequest,
-      response: {
-        action: LevelTwoDecoratorActionType.LAND,
-        activeDrops: [],
-        landed: true,
-        award: 10,
-        levelTwoPoints: 10,
-        teamScore: 10,
-      } as LevelTwoDecoratorActionResponse,
-      soundMethod: "levelTwoOrnamentLanded" as const,
-    },
-    {
-      label: "missed land",
-      body: {
-        action: LevelTwoDecoratorActionType.LAND,
-        dropId: "drop-1",
-        landedAtX: 20,
-      } as LevelTwoDecoratorActionRequest,
-      response: {
-        action: LevelTwoDecoratorActionType.LAND,
-        activeDrops: [],
-        landed: false,
-        levelTwoPoints: 0,
-        teamScore: 0,
-      } as LevelTwoDecoratorActionResponse,
-      soundMethod: "levelTwoOrnamentMissed" as const,
-    },
   ])("when $label is performed", ({ body, response, soundMethod }) => {
     let mutate: ReturnType<typeof vi.fn>
 

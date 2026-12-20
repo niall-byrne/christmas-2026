@@ -41,7 +41,7 @@ export const lobbyCopy = {
   ready: "READY!",
   waiting: "WAITING…",
   waitingTitle: "Waiting for other players...",
-  waitingAction: "I'm not ready yet.",
+  waitingAction: "I'm not ready!",
   close: "Close",
   countdownPrefix: "Game starts in",
   countdownSeconds: (seconds: number) => `${seconds} seconds`,

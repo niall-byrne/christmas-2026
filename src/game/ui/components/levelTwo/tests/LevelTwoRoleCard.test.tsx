@@ -32,5 +32,16 @@ describe("LevelTwoRoleCard", () => {
     it("offers a direct switch", () => {
       expect(onSwitch).toHaveBeenCalledWith(LevelTwoRole.DECORATOR)
     })
+
+    it("uses bottom-aligned role actions", () => {
+      const article = screen
+        .getByRole("heading", { name: "Planter" })
+        .closest("article")
+      expect(article?.className).toContain("h-full")
+      expect(
+        screen.getByRole("button", { name: "Deselect Role" }).parentElement
+          ?.className
+      ).toContain("mt-auto")
+    })
   })
 })

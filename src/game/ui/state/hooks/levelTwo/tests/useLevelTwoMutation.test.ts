@@ -113,10 +113,14 @@ describe("useLevelTwoMutation", () => {
       })
     })
 
-    it("refreshes the snapshot and leaves mutation state clear", () => {
+    it("does not issue a redundant snapshot GET after a successful mutation", () => {
+      const snapshotCalls = fetchMock.mock.calls.filter(
+        ([input]) => input === `/api/v1/games/${TEST_FIXTURES.gameId}`
+      )
+      expect(snapshotCalls).toHaveLength(0)
       expect(fetchMock).toHaveBeenCalledWith(
-        `/api/v1/games/${TEST_FIXTURES.gameId}`,
-        { cache: "no-store" }
+        `/api/v1/games/${TEST_FIXTURES.gameId}/levels/2/ready`,
+        { method: "POST" }
       )
     })
   })

@@ -100,6 +100,7 @@ const LevelTwoActiveDropSchema = z
         { message: ApiErrorCode.INVALID_REQUEST }
       ),
     startedAt: IsoDatetimeSchema,
+    landed: z.boolean().optional(),
   })
   .strict()
 
@@ -250,49 +251,12 @@ export const LevelTwoRoleSelectBodySchema = z
   .object({ role: LevelTwoRoleSchema })
   .strict()
 
-const MovementBodyFields = {
-  positionX: LanePositionSchema.optional(),
-  dogPositionX: LanePositionSchema.optional(),
-}
-
 export const LevelTwoPlanterActionBodySchema = z.union([
+  z.object({ action: z.literal(LevelTwoPlanterActionType.MOVE_LEFT) }).strict(),
   z
-    .object({
-      action: z.literal(LevelTwoPlanterActionType.MOVE_LEFT),
-      ...MovementBodyFields,
-    })
+    .object({ action: z.literal(LevelTwoPlanterActionType.MOVE_RIGHT) })
     .strict(),
-  z
-    .object({
-      action: z.literal(LevelTwoPlanterActionType.MOVE_RIGHT),
-      ...MovementBodyFields,
-    })
-    .strict(),
-  z
-    .object({
-      action: z.literal(LevelTwoPlanterActionType.SYNC_POSITION),
-      ...MovementBodyFields,
-    })
-    .strict(),
-  z
-    .object({
-      action: z.literal(LevelTwoPlanterActionType.PLANT),
-      positionX: LanePositionSchema.optional(),
-      dogPositionX: LanePositionSchema.optional(),
-    })
-    .strict()
-    .superRefine((body, context) => {
-      if (
-        body.positionX !== undefined &&
-        body.positionX <= LEVEL_TWO_TUNING.minPlantX
-      ) {
-        context.addIssue({
-          code: "custom",
-          message: ApiErrorCode.INVALID_REQUEST,
-          path: ["positionX"],
-        })
-      }
-    }),
+  z.object({ action: z.literal(LevelTwoPlanterActionType.PLANT) }).strict(),
 ])
 
 export const LevelTwoDecoratorActionBodySchema = z.union([
@@ -304,13 +268,6 @@ export const LevelTwoDecoratorActionBodySchema = z.union([
         LevelTwoOrnamentKind.EXPENSIVE,
       ]),
       targetX: LanePositionSchema.optional(),
-    })
-    .strict(),
-  z
-    .object({
-      action: z.literal(LevelTwoDecoratorActionType.LAND),
-      dropId: z.string().min(1, ApiErrorCode.INVALID_REQUEST),
-      landedAtX: LanePositionSchema.optional(),
     })
     .strict(),
 ])

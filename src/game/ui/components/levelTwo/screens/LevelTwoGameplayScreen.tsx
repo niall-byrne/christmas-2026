@@ -1,6 +1,7 @@
 "use client"
 
 import Image from "next/image"
+import { useEffect } from "react"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import {
   LEVEL_TWO_TUNING,
@@ -17,13 +18,13 @@ import type { LobbyIdentity } from "@/game/ui/state/hooks/lobby/useLobbyControll
 import { Button } from "@/ui/components/primitives/button"
 import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
 import { useLevelTwoGameplayController } from "@/game/ui/state/hooks/levelTwo/useLevelTwoGameplayController"
+import { gameActionStyles } from "@/game/ui/strings/actionStyles"
 
 export function LevelTwoGameplayScreen({
   snapshot,
   identity,
   levelTwo,
   serverOffsetMs,
-  inFlight,
   mutationError,
   onPlanterAction,
   onDecoratorAction,
@@ -32,12 +33,16 @@ export function LevelTwoGameplayScreen({
   identity: LobbyIdentity
   levelTwo: LevelTwoSnapshot
   serverOffsetMs: number
-  inFlight: boolean
   mutationError: string | null
-  onPlanterAction: (body: LevelTwoPlanterActionRequest) => void
-  onDecoratorAction: (body: LevelTwoDecoratorActionRequest) => void
+  onPlanterAction: (
+    body: LevelTwoPlanterActionRequest
+  ) => Promise<unknown> | void
+  onDecoratorAction: (
+    body: LevelTwoDecoratorActionRequest
+  ) => Promise<unknown> | void
 }) {
   const {
+    nowMs,
     countdown,
     teamState,
     team,
@@ -48,14 +53,18 @@ export function LevelTwoGameplayScreen({
     isDecorator,
     roleLabel,
     plantHint,
+    plantingRemainingMs,
     plantDisabled,
     movementLocked,
+    movementAnimating,
     dropDisabled,
     canDropExpensive,
     cooldownRemainingMs,
-    tackledUsesDecoratedSprite,
     displayTreePositionX,
     displayDogPositionX,
+    ornamentFeedback,
+    ornamentFeedbackRevision,
+    runLocalDecoratorAction,
     runLocalPlanterAction,
   } = useLevelTwoGameplayController({
     snapshot,
@@ -65,6 +74,47 @@ export function LevelTwoGameplayScreen({
     onPlanterAction,
     onDecoratorAction,
   })
+
+  const ornamentIsVisible = (drop: (typeof activeDrops)[number]) => {
+    const startedAtMs = new Date(drop.startedAt).getTime()
+    if (!Number.isFinite(startedAtMs)) return true
+    const elapsedMs = Math.max(0, nowMs - startedAtMs)
+    const durationMs = drop.landed
+      ? LEVEL_TWO_TUNING.ornamentFallDurationMs / 2
+      : LEVEL_TWO_TUNING.ornamentFallDurationMs
+    return elapsedMs < durationMs
+  }
+
+  const visibleActiveDrops = activeDrops.filter(ornamentIsVisible)
+
+  const controlsMovementLocked = movementLocked || movementAnimating
+
+  useEffect(() => {
+    if (!isPlanter || controlsMovementLocked) return
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat) return
+      if (event.key === "ArrowLeft") {
+        event.preventDefault()
+        runLocalPlanterAction({
+          action: LevelTwoPlanterActionType.MOVE_LEFT,
+        })
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault()
+        runLocalPlanterAction({
+          action: LevelTwoPlanterActionType.MOVE_RIGHT,
+        })
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [controlsMovementLocked, isPlanter, runLocalPlanterAction])
+
+  function handlePlant() {
+    if (plantDisabled) return
+    void onPlanterAction({ action: LevelTwoPlanterActionType.PLANT })
+  }
 
   return (
     <GameScreenShell
@@ -100,13 +150,50 @@ export function LevelTwoGameplayScreen({
           className="relative h-[320px] overflow-hidden rounded-xl border-2 bg-sky-100 sm:h-[420px]"
           aria-label="Level Two gameplay lane"
         >
-          <div className="absolute right-0 bottom-[72px] left-0 border-b-4 border-amber-950" />
+          {ornamentFeedback && (
+            <p
+              key={ornamentFeedbackRevision}
+              role="status"
+              aria-live="polite"
+              className={`level-two-score-popup absolute top-3 left-1/2 z-[60] w-[min(90%,32rem)] -translate-x-1/2 rounded-lg border-2 px-4 py-3 text-center text-lg font-black shadow-xl ${
+                ornamentFeedback.includes("hit")
+                  ? gameActionStyles.success
+                  : gameActionStyles.error
+              }`}
+            >
+              {ornamentFeedback}
+            </p>
+          )}
+          <div
+            className={`absolute right-0 bottom-[72px] left-0 border-b-4 border-amber-950`}
+          />
+          <div
+            aria-label="Decoration crane and grabber"
+            className="pointer-events-none absolute top-[-28px] left-1/2 z-30 h-[88px] -translate-x-1/2"
+          >
+            <div className="absolute top-0 left-1/2 h-[48px] w-1 -translate-x-1/2 bg-amber-950" />
+            <Image
+              src={
+                visibleActiveDrops.length > 0
+                  ? "/level-two/grabber-open.png"
+                  : "/level-two/grabber-closed.png"
+              }
+              width={120}
+              height={120}
+              unoptimized
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              tabIndex={-1}
+              className="absolute top-[38px] left-1/2 w-[74px] max-w-[74px] -translate-x-1/2 object-contain"
+            />
+          </div>
           {teamState && (
             <>
               {tree?.mode === LevelTwoTreeMode.TACKLED ? (
                 <Image
                   src={
-                    tackledUsesDecoratedSprite
+                    teamState.hungOrnaments.length > 0
                       ? "/level-two/tree-decorated-tackled.gif"
                       : "/level-two/tree-bare-tackled.gif"
                   }
@@ -121,9 +208,13 @@ export function LevelTwoGameplayScreen({
                 <>
                   <Image
                     src={
-                      teamState.hungOrnaments.length > 0
-                        ? "/level-two/tree-decorated.png"
-                        : "/level-two/tree-bare.png"
+                      tree?.mode === LevelTwoTreeMode.PLANTED
+                        ? teamState.hungOrnaments.length > 0
+                          ? "/level-two/tree-decorated-planted.png"
+                          : "/level-two/tree-bare-planted.png"
+                        : teamState.hungOrnaments.length > 0
+                          ? "/level-two/tree-decorated.png"
+                          : "/level-two/tree-bare.png"
                     }
                     width={145}
                     height={240}
@@ -135,52 +226,32 @@ export function LevelTwoGameplayScreen({
                     className="absolute bottom-[72px] z-20 max-h-[48%] w-[20%] max-w-[145px] -translate-x-1/2 object-contain"
                     style={{ left: `${displayTreePositionX}%` }}
                   />
-                  {dog?.status === LevelTwoDogStatus.CHASING && (
+                  {(dog?.status === LevelTwoDogStatus.CHASING ||
+                    dog?.status === LevelTwoDogStatus.RETREATING) && (
                     <Image
                       src="/level-two/dog-running.gif"
                       width={181}
                       height={140}
                       unoptimized
-                      alt="Running dog chasing the tree"
-                      className="absolute bottom-[72px] z-30 max-h-[28%] w-[18%] max-w-[181px] -translate-x-1/2 -scale-x-100 object-contain"
-                      style={{ left: `${displayDogPositionX}%` }}
-                    />
-                  )}
-                  {dog?.status === LevelTwoDogStatus.RETREATING && (
-                    <Image
-                      src="/level-two/dog-running.gif"
-                      width={181}
-                      height={140}
-                      unoptimized
-                      alt="Dog retreating"
-                      className="absolute bottom-[72px] z-30 max-h-[28%] w-[18%] max-w-[181px] -translate-x-1/2 -scale-x-100 object-contain"
+                      alt={
+                        dog.status === LevelTwoDogStatus.CHASING
+                          ? "Running dog chasing the tree"
+                          : "Dog retreating"
+                      }
+                      aria-hidden="true"
+                      draggable={false}
+                      tabIndex={-1}
+                      className={`linear pointer-events-none absolute bottom-[72px] z-30 max-h-[22%] w-[11%] max-w-[120px] -translate-x-1/2 object-contain ${
+                        dog.status === LevelTwoDogStatus.CHASING
+                          ? "scale-x-[-1]"
+                          : ""
+                      }`}
                       style={{ left: `${displayDogPositionX}%` }}
                     />
                   )}
                 </>
               )}
-              {tree?.mode !== LevelTwoTreeMode.TACKLED &&
-                teamState.hungOrnaments.map((ornament) => (
-                  <Image
-                    key={ornament.id}
-                    src={
-                      ornament.kind === LevelTwoOrnamentKind.EXPENSIVE
-                        ? "/level-two/ornament-expensive.png"
-                        : "/level-two/ornament-standard.png"
-                    }
-                    width={
-                      ornament.kind === LevelTwoOrnamentKind.EXPENSIVE ? 30 : 49
-                    }
-                    height={70}
-                    alt=""
-                    className="absolute z-40 w-[5%] max-w-[49px] -translate-x-1/2 -translate-y-1/2"
-                    style={{
-                      left: `${Math.max(0, Math.min(100, ornament.offsetX))}%`,
-                      bottom: `calc(72px + ${Math.max(0, Math.min(100, ornament.offsetY))}% )`,
-                    }}
-                  />
-                ))}
-              {activeDrops.map((drop) => (
+              {visibleActiveDrops.map((drop) => (
                 <Image
                   key={drop.dropId}
                   src={
@@ -191,13 +262,52 @@ export function LevelTwoGameplayScreen({
                   width={drop.kind === LevelTwoOrnamentKind.EXPENSIVE ? 30 : 49}
                   height={70}
                   alt=""
-                  className="level-two-falling-ornament absolute z-50 w-[5%] max-w-[49px] -translate-x-1/2"
-                  style={{ left: `${drop.targetX}%`, top: "8%" }}
+                  style={{
+                    left: "50%",
+                    top: "8%",
+                    width:
+                      drop.kind === LevelTwoOrnamentKind.EXPENSIVE ? 30 : 49,
+                    marginLeft:
+                      drop.kind === LevelTwoOrnamentKind.EXPENSIVE
+                        ? -15
+                        : -24.5,
+                    animationDuration: `${
+                      drop.landed
+                        ? LEVEL_TWO_TUNING.ornamentFallDurationMs / 2
+                        : LEVEL_TWO_TUNING.ornamentFallDurationMs
+                    }ms`,
+                  }}
+                  className={`level-two-falling-ornament absolute z-50 object-contain ${
+                    drop.landed
+                      ? "level-two-ornament-fall-hit"
+                      : "level-two-ornament-fall-miss"
+                  }`}
                 />
               ))}
             </>
           )}
         </div>
+
+        <div
+          className="mt-3 min-h-14 w-full rounded-lg border-2 px-4 py-3 text-center text-lg font-black"
+          role="status"
+          aria-live="polite"
+          aria-label="Ornament status"
+        >
+          <span aria-hidden="true">&nbsp;</span>
+        </div>
+
+        {(dog?.status === LevelTwoDogStatus.CHASING ||
+          tree?.mode === LevelTwoTreeMode.TACKLED) && (
+          <p
+            role="status"
+            className="mt-4 rounded-lg border-2 border-amber-800 bg-amber-100 px-4 py-3 text-center font-black text-amber-950"
+          >
+            {tree?.mode === LevelTwoTreeMode.TACKLED
+              ? `Tree tackled — ${plantHint?.replace("Tackled — ", "") ?? "please wait"}`
+              : "Dog chasing — move the tree away from the center!"}
+          </p>
+        )}
 
         {mutationError && (
           <p
@@ -211,8 +321,8 @@ export function LevelTwoGameplayScreen({
         {isPlanter && (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Button
-              variant="outline"
-              disabled={inFlight || movementLocked}
+              className="min-h-12 text-base font-black"
+              disabled={controlsMovementLocked}
               onClick={() =>
                 runLocalPlanterAction({
                   action: LevelTwoPlanterActionType.MOVE_LEFT,
@@ -222,8 +332,8 @@ export function LevelTwoGameplayScreen({
               Move Left
             </Button>
             <Button
-              variant="outline"
-              disabled={inFlight || movementLocked}
+              className="min-h-12 text-base font-black"
+              disabled={controlsMovementLocked}
               onClick={() =>
                 runLocalPlanterAction({
                   action: LevelTwoPlanterActionType.MOVE_RIGHT,
@@ -233,15 +343,15 @@ export function LevelTwoGameplayScreen({
               Move Right
             </Button>
             <Button
-              className="col-span-2 sm:col-span-1"
-              disabled={inFlight || plantDisabled}
-              onClick={() =>
-                onPlanterAction({ action: LevelTwoPlanterActionType.PLANT })
-              }
+              className="col-span-2 min-h-12 text-base font-black sm:col-span-1"
+              disabled={plantDisabled}
+              onClick={handlePlant}
             >
-              Plant
+              {plantingRemainingMs > 0
+                ? `Planting — ${(plantingRemainingMs / 1000).toFixed(1)}s`
+                : "Plant"}
             </Button>
-            {plantHint && (
+            {plantHint && tree?.mode !== LevelTwoTreeMode.TACKLED && (
               <p
                 role="status"
                 className="col-span-full rounded-lg border-2 px-4 py-3 text-center font-bold"
@@ -255,23 +365,26 @@ export function LevelTwoGameplayScreen({
         {isDecorator && (
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <Button
-              disabled={inFlight || dropDisabled}
+              className="min-h-12 text-base font-black"
+              disabled={dropDisabled}
               onClick={() =>
-                onDecoratorAction({
+                runLocalDecoratorAction({
                   action: LevelTwoDecoratorActionType.DROP,
                   kind: LevelTwoOrnamentKind.STANDARD,
+                  targetX: LEVEL_TWO_TUNING.decoratorCenterX,
                 })
               }
             >
               Drop Standard
             </Button>
             <Button
-              variant="outline"
-              disabled={inFlight || dropDisabled || !canDropExpensive}
+              className="min-h-12 text-base font-black"
+              disabled={dropDisabled || !canDropExpensive}
               onClick={() =>
-                onDecoratorAction({
+                runLocalDecoratorAction({
                   action: LevelTwoDecoratorActionType.DROP,
                   kind: LevelTwoOrnamentKind.EXPENSIVE,
+                  targetX: LEVEL_TWO_TUNING.decoratorCenterX,
                 })
               }
             >

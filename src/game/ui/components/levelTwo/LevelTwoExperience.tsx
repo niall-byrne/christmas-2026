@@ -77,7 +77,6 @@ export function LevelTwoExperience({
       identity={identity}
       levelTwo={levelTwo}
       serverOffsetMs={controller.serverOffsetMs}
-      inFlight={controller.inFlight}
       mutationError={controller.mutationError}
       onPlanterAction={controller.runPlanterAction}
       onDecoratorAction={controller.runDecoratorAction}

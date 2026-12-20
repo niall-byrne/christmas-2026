@@ -5,6 +5,7 @@ import { GameModal } from "@/game/ui/components/common/GameModal"
 import { LobbyMutationError } from "@/game/ui/components/lobby/components/LobbyMutationError"
 import { GameCountdown } from "@/game/ui/components/common/GameCountdown"
 import { lobbyCopy } from "@/game/ui/strings/lobby"
+import { gameActionStyles } from "@/game/ui/strings/actionStyles"
 
 export function LobbyWaitingDialog({
   onClose,
@@ -22,11 +23,7 @@ export function LobbyWaitingDialog({
   countdownAnnouncement: string
 }) {
   return (
-    <GameModal
-      title={lobbyCopy.waitingTitle}
-      onClose={onClose}
-      closeOnBackdropClick={false}
-    >
+    <GameModal title={lobbyCopy.waitingTitle} onClose={onClose}>
       {countdown !== null && countdown > 0 && (
         <GameCountdown
           countdown={countdown}
@@ -37,7 +34,7 @@ export function LobbyWaitingDialog({
       )}
       <Button
         variant="outline"
-        className="min-h-12 w-full border-red-800 bg-red-100 text-red-950 hover:bg-red-200 dark:border-red-200 dark:bg-red-950 dark:text-red-100 dark:hover:bg-red-900"
+        className={`min-h-12 w-full ${gameActionStyles.cancel}`}
         disabled={inFlight}
         onClick={onClearReadiness}
       >

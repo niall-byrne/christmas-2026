@@ -39,15 +39,9 @@ export class LevelTwoDecoratorService {
   async execute(
     input: LevelTwoDecoratorInput
   ): Promise<LevelTwoDecoratorActionResponse> {
-    const kind = input.body.action === "drop" ? input.body.kind : ""
+    const kind = input.body.kind
     const targetOrDropId =
-      input.body.action === "drop"
-        ? input.body.targetX === undefined
-          ? ""
-          : String(input.body.targetX)
-        : input.body.dropId
-    const landedAtX =
-      input.body.action === "land" ? input.body.landedAtX : undefined
+      input.body.targetX === undefined ? "" : String(input.body.targetX)
     const result = await executeGameScript(
       this.client,
       levelTwoDecoratorScript,
@@ -58,13 +52,7 @@ export class LevelTwoDecoratorService {
         redisKeys.teams(input.gameId),
         redisKeys.levelTwo(input.gameId),
       ],
-      [
-        input.player.playerId,
-        input.body.action,
-        kind,
-        targetOrDropId,
-        landedAtX === undefined ? "" : String(landedAtX),
-      ],
+      [input.player.playerId, input.body.action, kind, targetOrDropId, ""],
       LEVEL_TWO_SCRIPT_ERROR_STATUSES
     )
     await this.publishState.execute({
@@ -87,7 +75,7 @@ export class LevelTwoDecoratorService {
     const activeDrops = JSON.parse(
       String(result[1] ?? "[]")
     ) as LevelTwoDecoratorActionResponse["activeDrops"]
-    if (action === "land") {
+    if (action === "drop") {
       return {
         action,
         activeDrops,
