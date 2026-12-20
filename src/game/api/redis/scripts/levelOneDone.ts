@@ -41,7 +41,16 @@ export const levelOneDoneScript = `
     return { "${ApiErrorCode.INVALID_GAME_STATE}" }
   end
   if redis.call("EXISTS", levelTwoKey) == 1 then
-    return { "${ApiErrorCode.INVALID_GAME_STATE}" }
+    return { "${GAME_SCRIPT_RESULT.NO_OP}", "2" }
+  end
+
+  local doneKey = levelOneKey .. ":done"
+  redis.call("SADD", doneKey, playerId)
+  local acknowledged = redis.call("SCARD", doneKey)
+  local claimed = redis.call("SCARD", playersKey)
+  if acknowledged < claimed then
+    redis.call("HINCRBY", gameKey, "revision", 1)
+    return { "${GAME_SCRIPT_RESULT.SUCCESS}", "waiting" }
   end
 
   for _, teamId in ipairs(redis.call("SMEMBERS", teamsKey)) do
@@ -89,7 +98,7 @@ export const levelOneDoneScript = `
       "treeLastUpdatedAt", "",
       "treeSyncGraceRemaining", "${LEVEL_TWO_TUNING.positionGracePxOrLanePct}",
       "dogStatus", "hidden",
-      "dogPositionX", "${LEVEL_TWO_TUNING.laneMinX}",
+      "dogPositionX", "${LEVEL_TWO_TUNING.laneMaxX}",
       "dogSpawnedAt", "",
       "dogLastUpdatedAt", "",
       "dogSyncGraceRemaining", "${LEVEL_TWO_TUNING.positionGracePxOrLanePct}",

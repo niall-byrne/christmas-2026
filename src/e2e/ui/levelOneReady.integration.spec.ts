@@ -56,10 +56,10 @@ test.describe("Level One UI", () => {
       await page.reload()
     })
 
-    test("shows I'm not ready yet. after reconciliation", async ({ page }) => {
+    test("shows I'm not ready! after reconciliation", async ({ page }) => {
       await expect(
         page.getByRole("button", {
-          name: "I'm not ready yet.",
+          name: "I'm not ready!",
           exact: true,
         })
       ).toBeVisible()

@@ -13,6 +13,7 @@ import { GameCountdown } from "@/game/ui/components/common/GameCountdown"
 import { useLevelTwoInstructionsController } from "@/game/ui/state/hooks/levelTwo/useLevelTwoInstructionsController"
 import { LevelTwoRoleCard } from "@/game/ui/components/levelTwo/LevelTwoRoleCard"
 import { useLevelTwoAssetPreload } from "@/game/ui/state/hooks/levelTwo/useLevelTwoAssetPreload"
+import { gameActionStyles } from "@/game/ui/strings/actionStyles"
 
 export function LevelTwoInstructionsScreen({
   snapshot,
@@ -58,12 +59,28 @@ export function LevelTwoInstructionsScreen({
   return (
     <GameScreenShell title="Level 2 — Christmas Tree Decorating">
       <section className="mx-auto max-w-3xl rounded-xl border-2 p-4 sm:p-6">
-        <h2 className="text-2xl font-black">Choose your team roles</h2>
-        <p className="mt-2 leading-relaxed">
-          Planters move the tree and avoid the dog. Decorators drop ornaments
-          onto the planted tree. Both roles must be filled before the team can
-          begin.
-        </p>
+        <h2 className="text-2xl font-black">
+          {countdownEndsAt == null
+            ? "Choose your team roles"
+            : "Roles selected — game starting"}
+        </h2>
+        <div className="mt-2 space-y-2 leading-relaxed">
+          <p>
+            Planters move the tree, press Plant, and wait for planting to
+            finish. After planting, move the tree again before planting it
+            again.
+          </p>
+          <p>
+            Decorators drop ornaments toward the tree. An ornament scores only
+            while the tree is planted and the ornament reaches it; successful
+            ornaments add 10 times their base points.
+          </p>
+          <p>
+            Keep a planted tree moving to avoid the dog. A tackle locks the
+            tree, clears its hung ornaments, and ends after the tackle timer.
+            Both roles must be filled before the team can begin.
+          </p>
+        </div>
 
         {assetStatus !== "ready" && (
           <p
@@ -127,9 +144,21 @@ export function LevelTwoInstructionsScreen({
           </p>
         )}
 
+        {countdownEndsAt == null && ready === true && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="mt-5 rounded-lg border-2 border-amber-950 bg-amber-100 px-4 py-3 text-center font-black text-amber-950"
+          >
+            Waiting for all players...
+          </p>
+        )}
+
         {countdownEndsAt == null ? (
           <Button
-            className="mt-6 min-h-12 w-full text-base font-black"
+            className={`mt-6 min-h-12 w-full text-base font-black ${
+              ready ? gameActionStyles.cancel : gameActionStyles.ready
+            }`}
             disabled={
               inFlight ||
               ready === null ||
@@ -148,17 +177,17 @@ export function LevelTwoInstructionsScreen({
                   : !rolesReady
                     ? "Fill both role slots before readying"
                     : ready
-                      ? "Wait"
+                      ? "I'm not ready!"
                       : "Ready"}
           </Button>
         ) : (
           <Button
             variant="outline"
-            className="mt-6 min-h-12 w-full border-red-800 bg-red-100 text-red-950"
+            className={`mt-6 min-h-12 w-full ${gameActionStyles.cancel}`}
             disabled={inFlight}
             onClick={onWait}
           >
-            Cancel Ready
+            I&apos;m not ready!
           </Button>
         )}
       </section>

@@ -129,18 +129,90 @@ test.describe("Level Two UI", () => {
       const plant = page.getByRole("button", { name: "Plant", exact: true })
       await expect(plant).toBeDisabled()
 
-      for (let index = 0; index < 4; index += 1) {
+      for (let index = 0; index < 5; index += 1) {
         await page.getByRole("button", { name: "Move Right" }).click()
-        await page.waitForTimeout(300)
+        await expect
+          .poll(async () => {
+            const state = await gameRead(scenario.roomSession, scenario.gameId)
+            return state.levels[2]?.teamsById[scenario.teamId]?.tree.positionX
+          })
+          .toBe((index + 1) * 10)
       }
 
-      const syncResponse = await scenario.aliceSession.post(
-        gameApiPaths.levelTwoPlanter(scenario.gameId),
-        { data: { action: "sync_position", positionX: 50 } }
-      )
-      expect(syncResponse.status()).toBe(200)
-
       await expect(plant).toBeEnabled({ timeout: 5_000 })
+
+      const stateAtCenter = await gameRead(
+        scenario.roomSession,
+        scenario.gameId
+      )
+      expect(
+        stateAtCenter.levels[2]?.teamsById[scenario.teamId]?.tree.positionX
+      ).toBe(50)
+    })
+
+    test("Plant releases at the planted deadline and movement is enabled", async ({
+      page,
+    }) => {
+      await openLevelTwo(page, scenario.gameId)
+
+      for (let index = 0; index < 5; index += 1) {
+        await page.getByRole("button", { name: "Move Right" }).click()
+        await expect
+          .poll(async () => {
+            const state = await gameRead(scenario.roomSession, scenario.gameId)
+            return state.levels[2]?.teamsById[scenario.teamId]?.tree.positionX
+          })
+          .toBe((index + 1) * 10)
+      }
+
+      const plant = page.getByRole("button", { name: "Plant", exact: true })
+      await expect(plant).toBeEnabled({ timeout: 5_000 })
+      await plant.click()
+
+      await expect(page.getByText(/Planting —/)).toBeVisible()
+      await expect(
+        page.getByRole("button", { name: "Move Left" })
+      ).toBeDisabled()
+
+      await expect(page.getByText(/Tree planted —/)).toBeVisible({
+        timeout: 5_000,
+      })
+      await expect(page.getByRole("button", { name: "Move Left" })).toBeEnabled(
+        { timeout: 5_000 }
+      )
+      await expect(
+        page.getByRole("button", { name: "Move Right" })
+      ).toBeEnabled({ timeout: 5_000 })
+    })
+
+    test("tackle expiry releases movement controls", async ({ page }) => {
+      await scenario.redis.hset(
+        redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
+        "treeMode",
+        "tackled",
+        "treeTackledUntil",
+        new Date(Date.now() + 2_000).toISOString(),
+        "treePositionX",
+        "0",
+        "dogStatus",
+        "retreating",
+        "dogPositionX",
+        "50"
+      )
+
+      await openLevelTwo(page, scenario.gameId)
+      await expect(
+        page.getByRole("button", { name: "Move Left" })
+      ).toBeDisabled()
+
+      await expect(page.getByRole("button", { name: "Move Left" })).toBeEnabled(
+        { timeout: 5_000 }
+      )
+
+      const state = await gameRead(scenario.roomSession, scenario.gameId)
+      expect(state.levels[2]?.teamsById[scenario.teamId]?.tree.mode).toBe(
+        "idle"
+      )
     })
 
     test("shows Decorator drop controls", async ({ browser }) => {

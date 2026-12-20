@@ -93,11 +93,11 @@ export const levelTwoSetReadyScript = `
       teamsById[teamId] = {
         planterPlayerId = levelTwoNullable(redis.call("HGET", teamStateKey, "planterPlayerId")),
         decoratorPlayerId = levelTwoNullable(redis.call("HGET", teamStateKey, "decoratorPlayerId")),
-        levelTwoPoints = tonumber(redis.call("HGET", teamStateKey, "levelTwoPoints") or "0"),
-        remainingExpensiveOrnaments = tonumber(redis.call("HGET", teamStateKey, "remainingExpensiveOrnaments") or "0"),
+        levelTwoPoints = tonumber(redis.call("HGET", teamStateKey, "levelTwoPoints") or "100"),
+        remainingExpensiveOrnaments = tonumber(redis.call("HGET", teamStateKey, "remainingExpensiveOrnaments") or "100"),
         lastDropAt = levelTwoNullable(redis.call("HGET", teamStateKey, "lastDropAt")),
         tree = {
-          positionX = tonumber(redis.call("HGET", teamStateKey, "treePositionX") or "0"),
+          positionX = tonumber(redis.call("HGET", teamStateKey, "treePositionX") or "100"),
           mode = redis.call("HGET", teamStateKey, "treeMode") or "idle",
           plantReadyAt = levelTwoNullable(redis.call("HGET", teamStateKey, "treePlantReadyAt")),
           stationarySince = levelTwoNullable(redis.call("HGET", teamStateKey, "treeStationarySince")),
@@ -107,7 +107,7 @@ export const levelTwoSetReadyScript = `
         },
         dog = {
           status = redis.call("HGET", teamStateKey, "dogStatus") or "hidden",
-          positionX = tonumber(redis.call("HGET", teamStateKey, "dogPositionX") or "0"),
+          positionX = tonumber(redis.call("HGET", teamStateKey, "dogPositionX") or "100"),
           spawnedAt = levelTwoNullable(redis.call("HGET", teamStateKey, "dogSpawnedAt")),
           lastUpdatedAt = levelTwoNullable(redis.call("HGET", teamStateKey, "dogLastUpdatedAt"))
         },
@@ -227,7 +227,7 @@ export const levelTwoSetReadyScript = `
           "treeLastUpdatedAt", nowIso,
           "treeSyncGraceRemaining", "${LEVEL_TWO_TUNING.positionGracePxOrLanePct}",
           "dogStatus", "hidden",
-          "dogPositionX", "${LEVEL_TWO_TUNING.laneMinX}",
+          "dogPositionX", "${LEVEL_TWO_TUNING.laneMaxX}",
           "dogSpawnedAt", "",
           "dogLastUpdatedAt", nowIso,
           "dogSyncGraceRemaining", "${LEVEL_TWO_TUNING.positionGracePxOrLanePct}",
@@ -249,7 +249,7 @@ export const levelTwoSetReadyScript = `
   local readiness = {}
   for _, registeredPlayerId in ipairs(redis.call("SMEMBERS", playersKey)) do
     local ready = redis.call("HGET", levelTwoKey, "readiness:" .. registeredPlayerId) == "true"
-    table.insert(readiness, registeredPlayerId .. "=" .. (ready and "1" or "0"))
+    table.insert(readiness, registeredPlayerId .. "=" .. (ready and "1" or "100"))
   end
 
   local teamsById = {}
@@ -261,11 +261,11 @@ export const levelTwoSetReadyScript = `
     teamsById[teamId] = {
       planterPlayerId = levelTwoNullable(redis.call("HGET", teamStateKey, "planterPlayerId")),
       decoratorPlayerId = levelTwoNullable(redis.call("HGET", teamStateKey, "decoratorPlayerId")),
-      levelTwoPoints = tonumber(redis.call("HGET", teamStateKey, "levelTwoPoints") or "0"),
-      remainingExpensiveOrnaments = tonumber(redis.call("HGET", teamStateKey, "remainingExpensiveOrnaments") or "0"),
+      levelTwoPoints = tonumber(redis.call("HGET", teamStateKey, "levelTwoPoints") or "100"),
+      remainingExpensiveOrnaments = tonumber(redis.call("HGET", teamStateKey, "remainingExpensiveOrnaments") or "100"),
       lastDropAt = levelTwoNullable(redis.call("HGET", teamStateKey, "lastDropAt")),
       tree = {
-        positionX = tonumber(redis.call("HGET", teamStateKey, "treePositionX") or "0"),
+        positionX = tonumber(redis.call("HGET", teamStateKey, "treePositionX") or "100"),
         mode = redis.call("HGET", teamStateKey, "treeMode") or "idle",
         plantReadyAt = levelTwoNullable(redis.call("HGET", teamStateKey, "treePlantReadyAt")),
         stationarySince = levelTwoNullable(redis.call("HGET", teamStateKey, "treeStationarySince")),
@@ -275,7 +275,7 @@ export const levelTwoSetReadyScript = `
       },
       dog = {
         status = redis.call("HGET", teamStateKey, "dogStatus") or "hidden",
-        positionX = tonumber(redis.call("HGET", teamStateKey, "dogPositionX") or "0"),
+        positionX = tonumber(redis.call("HGET", teamStateKey, "dogPositionX") or "100"),
         spawnedAt = levelTwoNullable(redis.call("HGET", teamStateKey, "dogSpawnedAt")),
         lastUpdatedAt = levelTwoNullable(redis.call("HGET", teamStateKey, "dogLastUpdatedAt"))
       },
