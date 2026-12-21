@@ -1,5 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import type { LobbyIdentity } from "@/game/ui/state/hooks/lobby/useLobbyController"
 import {
@@ -8,22 +8,20 @@ import {
 } from "@/contracts/game/api/data/levelTwo"
 import { LevelTwoExperience } from "@/game/ui/components/levelTwo/LevelTwoExperience"
 
+const useLevelTwoControllerMock = vi.hoisted(() => vi.fn())
+
 vi.mock("@/game/ui/state/hooks/levelTwo/useLevelTwoController", () => ({
-  useLevelTwoController: () => ({
-    inFlight: false,
-    mutationError: null,
-    serverOffsetMs: 0,
-    snapshotError: false,
-    terminalError: null,
-    setReadyForRound: vi.fn(),
-    waitForRound: vi.fn(),
-    selectRole: vi.fn(),
-    deselectRole: vi.fn(),
-    runPlanterAction: vi.fn(),
-    runDecoratorAction: vi.fn(),
-    finishLevelTwo: vi.fn(),
-    retryTerminal: vi.fn(),
-  }),
+  useLevelTwoController: useLevelTwoControllerMock,
+}))
+vi.mock("@/game/ui/components/lobby/screens/LobbyUnavailableScreen", () => ({
+  LobbyUnavailableScreen: ({ onRetry }: { onRetry: () => void }) => (
+    <button onClick={onRetry}>Unavailable Retry</button>
+  ),
+}))
+vi.mock("@/game/ui/components/lobby/screens/LobbyRecoveryScreen", () => ({
+  LobbyRecoveryScreen: ({ onRetry }: { onRetry: () => void }) => (
+    <button onClick={onRetry}>Recovery Retry</button>
+  ),
 }))
 
 const TEST_FIXTURES = {
@@ -95,42 +93,168 @@ function makeSnapshot(
 }
 
 describe("LevelTwoExperience", () => {
+  beforeEach(() => {
+    useLevelTwoControllerMock.mockReturnValue({
+      inFlight: false,
+      mutationError: null,
+      serverOffsetMs: 0,
+      snapshotError: false,
+      terminalError: null,
+      setReadyForRound: vi.fn(),
+      waitForRound: vi.fn(),
+      selectRole: vi.fn(),
+      deselectRole: vi.fn(),
+      runPlanterAction: vi.fn(),
+      runDecoratorAction: vi.fn(),
+      finishLevelTwo: vi.fn(),
+      retryTerminal: vi.fn(),
+    })
+  })
+
   afterEach(() => {
     cleanup()
     vi.unstubAllGlobals()
   })
 
-  it("renders role instructions during instructions", () => {
-    vi.stubGlobal(
-      "Image",
-      class {
-        onload: (() => void) | null = null
-        onerror: (() => void) | null = null
-        set src(_value: string) {
-          queueMicrotask(() => this.onload?.())
+  describe("during instructions", () => {
+    beforeEach(() => {
+      vi.stubGlobal(
+        "Image",
+        class {
+          onload: (() => void) | null = null
+          onerror: (() => void) | null = null
+          set src(_value: string) {
+            queueMicrotask(() => this.onload?.())
+          }
         }
-      }
-    )
-    render(
-      <LevelTwoExperience
-        gameId="game-1"
-        snapshot={makeSnapshot("level_instructions")}
-        identity={TEST_FIXTURES.identity}
-      />
-    )
+      )
+      render(
+        <LevelTwoExperience
+          gameId="game-1"
+          snapshot={makeSnapshot("level_instructions")}
+          identity={TEST_FIXTURES.identity}
+        />
+      )
+    })
 
-    expect(screen.getByText("Choose your team roles")).toBeTruthy()
+    it("renders role instructions", () => {
+      expect(screen.getByText("Choose your team roles")).toBeTruthy()
+    })
   })
 
-  it("renders the recap when the round is complete", () => {
-    render(
-      <LevelTwoExperience
-        gameId="game-1"
-        snapshot={makeSnapshot("level_complete")}
-        identity={TEST_FIXTURES.identity}
-      />
-    )
+  describe("when the round is complete", () => {
+    beforeEach(() => {
+      render(
+        <LevelTwoExperience
+          gameId="game-1"
+          snapshot={makeSnapshot("level_complete")}
+          identity={TEST_FIXTURES.identity}
+        />
+      )
+    })
 
-    expect(screen.getByText("Tree Decorating Recap")).toBeTruthy()
+    it("renders the recap", () => {
+      expect(screen.getByText("Tree Decorating Recap")).toBeTruthy()
+    })
+  })
+
+  describe("during an active round", () => {
+    beforeEach(() => {
+      render(
+        <LevelTwoExperience
+          gameId="game-1"
+          snapshot={makeSnapshot("level_in_progress")}
+          identity={TEST_FIXTURES.identity}
+        />
+      )
+    })
+
+    it("renders the gameplay screen", () => {
+      expect(screen.getByText(/Playing as:/)).toBeTruthy()
+    })
+  })
+
+  describe("when snapshot synchronization fails", () => {
+    beforeEach(() => {
+      useLevelTwoControllerMock.mockReturnValue({
+        inFlight: false,
+        mutationError: null,
+        serverOffsetMs: 0,
+        snapshotError: true,
+        terminalError: null,
+        setReadyForRound: vi.fn(),
+        waitForRound: vi.fn(),
+        selectRole: vi.fn(),
+        deselectRole: vi.fn(),
+        runPlanterAction: vi.fn(),
+        runDecoratorAction: vi.fn(),
+        finishLevelTwo: vi.fn(),
+        retryTerminal: vi.fn(),
+      })
+      render(
+        <LevelTwoExperience
+          gameId="game-1"
+          snapshot={makeSnapshot("level_instructions")}
+          identity={TEST_FIXTURES.identity}
+        />
+      )
+    })
+
+    it("renders recovery", () => {
+      expect(
+        screen.getByRole("button", { name: "Recovery Retry" })
+      ).toBeTruthy()
+    })
+  })
+
+  describe("for a terminal room error", () => {
+    beforeEach(() => {
+      useLevelTwoControllerMock.mockReturnValue({
+        inFlight: false,
+        mutationError: null,
+        serverOffsetMs: 0,
+        snapshotError: false,
+        terminalError: "not-found",
+        setReadyForRound: vi.fn(),
+        waitForRound: vi.fn(),
+        selectRole: vi.fn(),
+        deselectRole: vi.fn(),
+        runPlanterAction: vi.fn(),
+        runDecoratorAction: vi.fn(),
+        finishLevelTwo: vi.fn(),
+        retryTerminal: vi.fn(),
+      })
+      render(
+        <LevelTwoExperience
+          gameId="game-1"
+          snapshot={makeSnapshot("level_instructions")}
+          identity={TEST_FIXTURES.identity}
+        />
+      )
+    })
+
+    it("renders unavailable", () => {
+      expect(
+        screen.getByRole("button", { name: "Unavailable Retry" })
+      ).toBeTruthy()
+    })
+  })
+
+  describe("when level data is missing", () => {
+    beforeEach(() => {
+      const snapshot = makeSnapshot("level_instructions")
+      snapshot.levels = {}
+      render(
+        <LevelTwoExperience
+          gameId="game-1"
+          snapshot={snapshot}
+          identity={TEST_FIXTURES.identity}
+        />
+      )
+    })
+
+    it("renders instructions", () => {
+      expect(screen.getByText("Choose your team roles")).toBeTruthy()
+    })
   })
 })

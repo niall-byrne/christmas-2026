@@ -97,15 +97,18 @@ vi.mock("@/game/ui/components/lobby/screens/LobbyPlayerDetailsScreen", () => ({
     onBack,
     onApproveRemoval,
     onRetractRemoval,
+    onConfirmLeaveTeam,
   }: {
     onBack: () => void
     onApproveRemoval: () => void
     onRetractRemoval: () => void
+    onConfirmLeaveTeam: () => void
   }) => (
     <div data-testid="player">
       <button onClick={onBack}>Player back</button>
       <button onClick={onApproveRemoval}>Approve removal</button>
       <button onClick={onRetractRemoval}>Retract removal</button>
+      <button onClick={onConfirmLeaveTeam}>Confirm player leave team</button>
     </div>
   ),
 }))
@@ -200,6 +203,7 @@ describe("LobbyExperience", () => {
     snapshot?: GameReadResponse | null
     selectedTeam?: object | null
     selectedPlayer?: object | null
+    identity?: object | null
   }) {
     const currentSnapshot =
       options && "snapshot" in options ? options.snapshot : snapshot()
@@ -216,11 +220,14 @@ describe("LobbyExperience", () => {
         joinTeam: callbackMocks.joinTeam,
       },
       snapshot: currentSnapshot,
-      identity: {
-        playerId: TEST_FIXTURES.playerId,
-        name: "Alex",
-        teamId: TEST_FIXTURES.teamId,
-      },
+      identity:
+        options && "identity" in options
+          ? options.identity
+          : {
+              playerId: TEST_FIXTURES.playerId,
+              name: "Alex",
+              teamId: TEST_FIXTURES.teamId,
+            },
       displayPlayers:
         currentSnapshot?.players.map((player) => ({
           ...player,
@@ -564,6 +571,120 @@ describe("LobbyExperience", () => {
     it("requests claiming a name", () => {
       fireEvent.click(screen.getByRole("button", { name: "Claim overview" }))
       expect(callbackMocks.claimName).toHaveBeenCalledWith("Sam")
+    })
+  })
+
+  describe("when the game has started", () => {
+    beforeEach(() => {
+      useLobbyExperienceControllerMock.mockReturnValue(
+        lobbyResult({ snapshot: snapshot({ currentLevel: 3 }) })
+      )
+      render(
+        <LobbyExperience gameId={TEST_FIXTURES.gameId} initialPassword={null} />
+      )
+    })
+
+    it("renders the started screen", () => {
+      expect(screen.getByTestId("started")).toBeTruthy()
+    })
+  })
+
+  describe("when Level One has started without a local identity", () => {
+    beforeEach(() => {
+      useLobbyExperienceControllerMock.mockReturnValue(
+        lobbyResult({
+          snapshot: snapshot({ currentLevel: 1 }),
+          identity: null,
+        })
+      )
+      render(
+        <LobbyExperience gameId={TEST_FIXTURES.gameId} initialPassword={null} />
+      )
+    })
+
+    it("renders the started screen instead of Level One", () => {
+      expect(screen.getByTestId("started")).toBeTruthy()
+    })
+  })
+
+  describe("when an unknown level is active", () => {
+    beforeEach(() => {
+      useLobbyExperienceControllerMock.mockReturnValue(
+        lobbyResult({
+          snapshot: snapshot({
+            currentLevel: 4 as GameReadResponse["game"]["currentLevel"],
+          }),
+        })
+      )
+      render(
+        <LobbyExperience gameId={TEST_FIXTURES.gameId} initialPassword={null} />
+      )
+    })
+
+    it("renders the started screen", () => {
+      expect(screen.getByTestId("started")).toBeTruthy()
+    })
+  })
+
+  describe("when Level Two has started without a local identity", () => {
+    beforeEach(() => {
+      useLobbyExperienceControllerMock.mockReturnValue(
+        lobbyResult({
+          snapshot: snapshot({ currentLevel: 2 }),
+          identity: null,
+        })
+      )
+      render(
+        <LobbyExperience gameId={TEST_FIXTURES.gameId} initialPassword={null} />
+      )
+    })
+
+    it("renders the started screen instead of Level Two", () => {
+      expect(screen.getByTestId("started")).toBeTruthy()
+    })
+  })
+
+  describe("when an unassigned player details screen is shown", () => {
+    beforeEach(() => {
+      useLobbyExperienceControllerMock.mockReturnValue(
+        lobbyResult({
+          selectedPlayer: {
+            player: {
+              playerId: TEST_FIXTURES.playerId,
+              name: "Alex",
+              teamId: null,
+            },
+            team: null,
+          },
+        })
+      )
+      render(
+        <LobbyExperience gameId={TEST_FIXTURES.gameId} initialPassword={null} />
+      )
+      fireEvent.click(
+        screen.getByRole("button", { name: "Confirm player leave team" })
+      )
+    })
+
+    it("does not submit a leave-team action without a team", () => {
+      expect(callbackMocks.leaveSelectedTeam).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("when ready overview mutations are open", () => {
+    beforeEach(() => {
+      const result = lobbyResult()
+      result.teamState.createOpen = true
+      result.gameState.waitingOpen = true
+      result.gameState.confirmLeaveGame = true
+      useLobbyExperienceControllerMock.mockReturnValue(result)
+      render(
+        <LobbyExperience gameId={TEST_FIXTURES.gameId} initialPassword={null} />
+      )
+    })
+
+    it("renders the ready overview", () => {
+      expect(screen.getByTestId("ready")).toBeTruthy()
     })
   })
 

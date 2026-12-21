@@ -18,6 +18,11 @@ vi.mock("@/game/ui/components/lobby/screens/LobbyUnavailableScreen", () => ({
     <button onClick={onRetry}>Unavailable Retry</button>
   ),
 }))
+vi.mock("@/game/ui/components/lobby/screens/LobbyRecoveryScreen", () => ({
+  LobbyRecoveryScreen: ({ onRetry }: { onRetry: () => void }) => (
+    <button onClick={onRetry}>Recovery Retry</button>
+  ),
+}))
 vi.mock(
   "@/game/ui/components/levelOne/screens/LevelOneInstructionsScreen",
   () => ({
@@ -112,6 +117,7 @@ describe("LevelOneExperience", () => {
   describe("for a normal instructions snapshot", () => {
     beforeEach(() => {
       useLevelOneControllerMock.mockReturnValue({
+        snapshotError: false,
         terminalError: null,
         retryTerminal: vi.fn(),
         inFlight: false,
@@ -135,6 +141,140 @@ describe("LevelOneExperience", () => {
 
     it("renders instructions", () => {
       expect(screen.getByText("Instructions")).toBeTruthy()
+    })
+  })
+
+  describe("when snapshot synchronization fails", () => {
+    beforeEach(() => {
+      useLevelOneControllerMock.mockReturnValue({
+        snapshotError: true,
+        terminalError: null,
+        retryTerminal: vi.fn(),
+        inFlight: false,
+        mutationError: null,
+        setReadyForRound: vi.fn(),
+        waitForRound: vi.fn(),
+        finishLevelOne: vi.fn(),
+        drawNextLyric: vi.fn(),
+        passLyric: vi.fn(),
+        answerLyric: vi.fn(),
+        serverOffsetMs: 0,
+      })
+      render(
+        <LevelOneExperience
+          gameId="game-1"
+          snapshot={snapshot}
+          identity={identity}
+        />
+      )
+    })
+
+    it("renders the recovery screen", () => {
+      expect(
+        screen.getByRole("button", { name: "Recovery Retry" })
+      ).toBeTruthy()
+    })
+  })
+
+  describe("when level data is missing", () => {
+    beforeEach(() => {
+      useLevelOneControllerMock.mockReturnValue({
+        snapshotError: false,
+        terminalError: null,
+        retryTerminal: vi.fn(),
+        inFlight: false,
+        mutationError: null,
+        setReadyForRound: vi.fn(),
+        waitForRound: vi.fn(),
+        finishLevelOne: vi.fn(),
+        drawNextLyric: vi.fn(),
+        passLyric: vi.fn(),
+        answerLyric: vi.fn(),
+        serverOffsetMs: 0,
+      })
+      render(
+        <LevelOneExperience
+          gameId="game-1"
+          snapshot={{ ...snapshot, levels: {} }}
+          identity={identity}
+        />
+      )
+    })
+
+    it("renders instructions", () => {
+      expect(screen.getByText("Instructions")).toBeTruthy()
+    })
+  })
+
+  describe("for an active round", () => {
+    beforeEach(() => {
+      useLevelOneControllerMock.mockReturnValue({
+        snapshotError: false,
+        terminalError: null,
+        retryTerminal: vi.fn(),
+        inFlight: false,
+        mutationError: null,
+        setReadyForRound: vi.fn(),
+        waitForRound: vi.fn(),
+        finishLevelOne: vi.fn(),
+        drawNextLyric: vi.fn(),
+        passLyric: vi.fn(),
+        answerLyric: vi.fn(),
+        serverOffsetMs: 0,
+      })
+      const activeSnapshot: GameReadResponse = {
+        ...snapshot,
+        levels: {
+          1: { ...snapshot.levels[1]!, roundStatus: "level_in_progress" },
+        },
+      }
+      render(
+        <LevelOneExperience
+          gameId="game-1"
+          snapshot={activeSnapshot}
+          identity={identity}
+        />
+      )
+    })
+
+    it("renders gameplay", () => {
+      expect(screen.getByText("Gameplay")).toBeTruthy()
+    })
+  })
+
+  describe("when level one is complete", () => {
+    beforeEach(() => {
+      useLevelOneControllerMock.mockReturnValue({
+        snapshotError: false,
+        terminalError: null,
+        retryTerminal: vi.fn(),
+        inFlight: false,
+        mutationError: null,
+        setReadyForRound: vi.fn(),
+        waitForRound: vi.fn(),
+        finishLevelOne: vi.fn(),
+        drawNextLyric: vi.fn(),
+        passLyric: vi.fn(),
+        answerLyric: vi.fn(),
+        serverOffsetMs: 0,
+      })
+      const completeSnapshot: GameReadResponse = {
+        ...snapshot,
+        levels: {
+          1: { ...snapshot.levels[1]!, roundStatus: "level_complete" },
+        },
+      }
+      render(
+        <LevelOneExperience
+          gameId="game-1"
+          snapshot={completeSnapshot}
+          identity={identity}
+        />
+      )
+    })
+
+    it("renders the recap", () => {
+      expect(screen.getByText("Recap")).toBeTruthy()
     })
   })
 })

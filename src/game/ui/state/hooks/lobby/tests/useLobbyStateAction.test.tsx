@@ -32,7 +32,36 @@ describe("useLobbyStateAction", () => {
     })
   })
 
-  describe("when an action is pending", () => {
+  describe("while another action is already running", () => {
+    let concurrentResult: unknown
+    let resolveActiveAction: (() => void) | undefined
+
+    beforeEach(async () => {
+      hook = renderHook(() => useLobbyStateAction())
+      await act(async () => {
+        void hook.result.current.run(
+          () =>
+            new Promise<void>((resolve) => {
+              resolveActiveAction = resolve
+            })
+        )
+        concurrentResult = await hook.result.current.run(async () => "blocked")
+      })
+    })
+
+    afterEach(async () => {
+      if (resolveActiveAction) {
+        await act(async () => resolveActiveAction?.())
+      }
+    })
+
+    it("rejects concurrent invocation while preserving the active action", () => {
+      expect(concurrentResult).toBeNull()
+      expect(hook.result.current.inFlight).toBe(true)
+    })
+  })
+
+  describe("while an action is pending", () => {
     let resolveAction: (() => void) | undefined
 
     beforeEach(async () => {

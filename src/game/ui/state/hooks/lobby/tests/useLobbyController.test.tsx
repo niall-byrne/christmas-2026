@@ -674,6 +674,88 @@ describe("useLobbyController", () => {
       expect(hook.result.current.joining).toBe(false))
   })
 
+  describe("when a removal vote is approved", () => {
+    let hook: HookResult
+    let result: unknown
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input)
+          if (url.endsWith("/players/me"))
+            return new Response(null, { status: 401 })
+          if (
+            url.includes(
+              `/players/${TEST_FIXTURES.voteTargetId}/remove-vote`
+            ) &&
+            init?.method === "POST"
+          )
+            return Response.json({ approved: true })
+          return Response.json(snapshot())
+        })
+      )
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "claim")
+          throw new Error("Claim state has not loaded")
+      })
+      await act(async () => {
+        result = await hook.result.current.approveRemoval(
+          TEST_FIXTURES.voteTargetId
+        )
+      })
+    })
+
+    it("submits the removal approval", () => {
+      expect(result).toEqual({ approved: true })
+    })
+  })
+
+  describe("when a removal vote is retracted", () => {
+    let hook: HookResult
+    let result: unknown
+
+    beforeEach(async () => {
+      useGameStateMock.mockReturnValue(null)
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input)
+          if (url.endsWith("/players/me"))
+            return new Response(null, { status: 401 })
+          if (
+            url.includes(
+              `/players/${TEST_FIXTURES.voteTargetId}/remove-vote`
+            ) &&
+            init?.method === "DELETE"
+          )
+            return Response.json({ retracted: true })
+          return Response.json(snapshot())
+        })
+      )
+      hook = renderHook(() =>
+        useLobbyController(TEST_FIXTURES.gameId, null)
+      ) as HookResult
+      await waitFor(() => {
+        if (hook.result.current.view !== "claim")
+          throw new Error("Claim state has not loaded")
+      })
+      await act(async () => {
+        result = await hook.result.current.retractRemoval(
+          TEST_FIXTURES.voteTargetId
+        )
+      })
+    })
+
+    it("submits the removal retraction", () => {
+      expect(result).toEqual({ retracted: true })
+    })
+  })
+
   describe("when removal status is requested for one target", () => {
     let hook: HookResult
     let status: PlayerRemovalVoteStatusResponse | null
