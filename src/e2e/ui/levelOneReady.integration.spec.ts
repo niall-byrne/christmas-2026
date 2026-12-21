@@ -236,6 +236,17 @@ test.describe("Level One UI", () => {
       await scenario.bobSession.post(
         gameApiPaths.levelOneReady(scenario.gameId)
       )
+      const countdownRedis = createTestRedisClient()
+      const countdownNow = Date.now()
+      await countdownRedis.hset(
+        redisKeys.levelOne(scenario.gameId),
+        "roundStartedAt",
+        new Date(countdownNow - 16_000).toISOString(),
+        "roundEndsAt",
+        new Date(countdownNow - 1_000).toISOString()
+      )
+      await gameRead(scenario.roomSession, scenario.gameId)
+      await countdownRedis.quit()
       await page
         .getByRole("textbox", { name: "Your answer", exact: true })
         .waitFor({ state: "visible" })
@@ -269,7 +280,7 @@ test.describe("Level One UI", () => {
       await scenario.bobSession.post(gameApiPaths.levelOneDone(scenario.gameId))
       await expect(
         page.getByRole("heading", {
-          name: "Level 2 — Christmas Tree Decorating",
+          name: "Level 2",
           exact: true,
         })
       ).toBeVisible()
