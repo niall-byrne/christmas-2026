@@ -38,6 +38,16 @@ export const lobbyCopy = {
   leaveGameConfirmBody:
     "You will lose your claimed name and can claim a name again later.",
   leaveGameConfirmAction: "Leave game",
+  qrCode: "QR Code",
+  qrTitle: "Lobby invitation",
+  qrDescription:
+    "Share this QR code or link to invite others. It includes the lobby password.",
+  qrInvitationLabel: "Invitation link",
+  qrCopy: "Copy link",
+  qrCopied: "Invitation link copied.",
+  qrCopyError: "Could not copy the link. Select and copy it manually.",
+  qrLoadError: "Could not generate the QR code. Use the invitation link below.",
+  qrGenerating: "Generating QR code…",
   ready: "READY!",
   waiting: "WAITING…",
   waitingTitle: "Waiting for other players...",

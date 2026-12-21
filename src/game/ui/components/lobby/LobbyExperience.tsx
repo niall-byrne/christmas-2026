@@ -116,6 +116,8 @@ export function LobbyExperience({
         onOpenLeave={() => teamState.setConfirmLeaveTeam(true)}
         onCloseLeave={() => teamState.setConfirmLeaveTeam(false)}
         onConfirmLeave={() => void lobby.leaveSelectedTeam(team.teamId)}
+        gameId={gameId}
+        password={gameState.password}
       />
     )
   }
@@ -155,6 +157,8 @@ export function LobbyExperience({
         onRetractRemoval={() =>
           void lobby.retractSelectedRemoval(player.playerId)
         }
+        gameId={gameId}
+        password={gameState.password}
       />
     )
   }
@@ -196,6 +200,7 @@ export function LobbyExperience({
       inFlight={inFlight}
       mutationError={controller.mutationError}
       waitingOpen={gameState.waitingOpen}
+      password={gameState.password}
       createTeamOpen={teamState.createOpen}
       leaveGameOpen={gameState.confirmLeaveGame}
       teamName={teamState.teamName}

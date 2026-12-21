@@ -6,6 +6,7 @@ import type { LobbyIdentity } from "@/game/ui/state/hooks/lobby/useLobbyControll
 import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
 import { LobbyLeaveTeamDialog } from "@/game/ui/components/lobby/dialogs/LobbyLeaveTeamDialog"
 import { LobbyTeamRoster } from "@/game/ui/components/lobby/components/LobbyTeamRoster"
+import { LobbyQrInvitation } from "@/game/ui/components/lobby/dialogs/LobbyQrInvitationDialog"
 
 export function LobbyTeamScreen({
   team,
@@ -19,6 +20,8 @@ export function LobbyTeamScreen({
   onOpenLeave,
   onCloseLeave,
   onConfirmLeave,
+  gameId,
+  password,
 }: {
   team: TeamState
   players: LobbyDisplayPlayer[]
@@ -31,9 +34,18 @@ export function LobbyTeamScreen({
   onOpenLeave: () => void
   onCloseLeave: () => void
   onConfirmLeave: () => void
+  gameId?: string
+  password?: string
 }) {
   return (
-    <GameScreenShell title={team.name}>
+    <GameScreenShell
+      title={team.name}
+      headerStatus={
+        gameId && password?.trim() ? (
+          <LobbyQrInvitation gameId={gameId} password={password} />
+        ) : null
+      }
+    >
       <LobbyTeamRoster
         team={team}
         players={players}

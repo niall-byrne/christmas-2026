@@ -5,6 +5,7 @@ import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
 import { LobbyCreateTeamDialog } from "@/game/ui/components/lobby/dialogs/LobbyCreateTeamDialog"
 import { LobbyLeaveGameDialog } from "@/game/ui/components/lobby/dialogs/LobbyLeaveGameDialog"
 import { LobbyWaitingDialog } from "@/game/ui/components/lobby/dialogs/LobbyWaitingDialog"
+import { LobbyQrInvitation } from "@/game/ui/components/lobby/dialogs/LobbyQrInvitationDialog"
 import {
   LobbyOverviewScreen,
   type LobbyOverviewScreenProps,
@@ -19,6 +20,7 @@ export function LobbyReadyScreen({
   waitingOpen,
   createTeamOpen,
   leaveGameOpen,
+  password,
   teamName,
   teamColor,
   onReadiness,
@@ -39,6 +41,7 @@ export function LobbyReadyScreen({
   waitingOpen: boolean
   createTeamOpen: boolean
   leaveGameOpen: boolean
+  password: string
   teamName: string
   teamColor: string
   onReadiness: () => void
@@ -60,6 +63,11 @@ export function LobbyReadyScreen({
       onReadiness={onReadiness}
       readinessLabel={{ ready: lobbyCopy.ready, waiting: lobbyCopy.waiting }}
       identityLabel={overview.identity?.name}
+      headerStatus={
+        password.trim() ? (
+          <LobbyQrInvitation gameId={overview.gameId} password={password} />
+        ) : null
+      }
       leaveLabel={lobbyCopy.leaveGame}
       onLeave={onOpenLeaveGame}
     >

@@ -9,6 +9,7 @@ import { LobbyLeaveTeamDialog } from "@/game/ui/components/lobby/dialogs/LobbyLe
 import { Button } from "@/ui/components/primitives/button"
 import { lobbyCopy } from "@/game/ui/strings/lobby"
 import { gameActionStyles } from "@/game/ui/strings/actionStyles"
+import { LobbyQrInvitation } from "@/game/ui/components/lobby/dialogs/LobbyQrInvitationDialog"
 
 export type LobbyPlayerDetailsScreenProps = {
   player: LobbyDisplayPlayer
@@ -33,6 +34,8 @@ export type LobbyPlayerDetailsScreenProps = {
   onConfirmLeaveTeam: () => void
   onApproveRemoval: () => void
   onRetractRemoval: () => void
+  gameId?: string
+  password?: string
 }
 
 export function LobbyPlayerDetailsScreen({
@@ -58,9 +61,18 @@ export function LobbyPlayerDetailsScreen({
   onConfirmLeaveTeam,
   onApproveRemoval,
   onRetractRemoval,
+  gameId,
+  password,
 }: LobbyPlayerDetailsScreenProps) {
   return (
-    <GameScreenShell title={lobbyCopy.playerDetails}>
+    <GameScreenShell
+      title={lobbyCopy.playerDetails}
+      headerStatus={
+        gameId && password?.trim() ? (
+          <LobbyQrInvitation gameId={gameId} password={password} />
+        ) : null
+      }
+    >
       <section className="rounded-xl border-2 p-5">
         <Button variant="outline" className="mb-4 min-h-12" onClick={onBack}>
           ← {lobbyCopy.teamBack}

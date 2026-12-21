@@ -4,9 +4,11 @@ import {
   useEffect,
   useId,
   useRef,
+  useSyncExternalStore,
   type KeyboardEvent,
   type ReactNode,
 } from "react"
+import { createPortal } from "react-dom"
 
 export function GameModal({
   title,
@@ -20,8 +22,15 @@ export function GameModal({
   const ref = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const previousFocus = useRef<HTMLElement | null>(null)
+  const mounted = useSyncExternalStore(
+    () => () => undefined,
+    () => true,
+    () => false
+  )
 
   useEffect(() => {
+    if (!mounted) return
+
     previousFocus.current =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
@@ -34,7 +43,7 @@ export function GameModal({
     return () => {
       if (previousFocus.current?.isConnected) previousFocus.current.focus()
     }
-  }, [])
+  }, [mounted])
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "Escape") {
@@ -74,9 +83,11 @@ export function GameModal({
     }
   }
 
-  return (
+  if (!mounted) return null
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex items-end bg-black/65 p-0 sm:items-center sm:justify-center sm:p-6"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/65 p-3 sm:p-6"
       role="presentation"
       onKeyDown={handleKeyDown}
     >
@@ -86,13 +97,14 @@ export function GameModal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="max-h-[85dvh] w-full overflow-y-auto rounded-t-2xl border-2 border-zinc-950 bg-white p-4 text-zinc-950 shadow-2xl sm:max-w-lg sm:rounded-2xl dark:border-white dark:bg-zinc-950 dark:text-white"
+        className="max-h-[calc(100dvh-1.5rem)] w-full overflow-y-auto rounded-2xl border-2 border-zinc-950 bg-white p-4 text-zinc-950 shadow-2xl sm:max-h-[85dvh] sm:max-w-lg dark:border-white dark:bg-zinc-950 dark:text-white"
       >
         <h2 id={titleId} className="text-xl font-bold">
           {title}
         </h2>
         <div className="mt-4">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

@@ -25,6 +25,9 @@ describe("GameModal", () => {
     })
 
     it("marks the dialog as modal and focuses the first enabled control", () => {
+      const backdrop = screen.getByRole("presentation")
+      expect(backdrop.className).toContain("items-center")
+      expect(backdrop.className).toContain("justify-center")
       expect(screen.getByRole("dialog").getAttribute("aria-modal")).toBe("true")
       expect(screen.getByRole("button", { name: "First" })).toBe(
         document.activeElement

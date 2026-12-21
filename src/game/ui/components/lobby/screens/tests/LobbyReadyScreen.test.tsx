@@ -64,6 +64,7 @@ describe("LobbyReadyScreen", () => {
           waitingOpen
           createTeamOpen
           leaveGameOpen
+          password="rudolph"
           teamName="North"
           teamColor="#991b1b"
           onReadiness={vi.fn()}
