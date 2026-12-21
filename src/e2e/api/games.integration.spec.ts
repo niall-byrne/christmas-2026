@@ -10,6 +10,12 @@ import { gameCreate, gameRead } from "@/e2e/resources/games"
 import { TEST_FIXTURES } from "@/e2e/resources/fixtures"
 import { playerClaim } from "@/e2e/resources/players"
 import { teamCreate } from "@/e2e/resources/teams"
+import { redisKeys } from "@/game/api/redis/redisKeys"
+import {
+  assignLevelTwoRoles,
+  createLevelTwoScenario,
+  type LevelTwoScenario,
+} from "@/e2e/resources/levelTwoTestHelpers"
 
 test.describe("Full game lifecycle", () => {
   let scenario: {
@@ -183,41 +189,62 @@ test.describe("Full game lifecycle", () => {
   })
 
   test.describe("When completing a started game", () => {
-    let game: Awaited<ReturnType<typeof createReadyGame>>
+    let levelTwoGame: LevelTwoScenario | null = null
     let completionStatus: number
     let completionBody: unknown
     let completedState: Awaited<ReturnType<typeof gameRead>>
 
+    test.afterEach(async () => {
+      await levelTwoGame?.dispose()
+    })
+
     test.beforeEach(async ({ playwright }) => {
-      game = await createReadyGame(playwright)
+      levelTwoGame = await createLevelTwoScenario(playwright)
 
-      const start = await startGame(
-        game.gameId,
-        game.session,
-        game.readyState.game.revision
+      await assignLevelTwoRoles(levelTwoGame)
+
+      const now = Date.now()
+      await levelTwoGame.redis.hset(
+        redisKeys.levelTwo(levelTwoGame.gameId),
+        "roundStatus",
+        "level_complete",
+        "roundStartedAt",
+        new Date(now - 120_000).toISOString(),
+        "roundEndsAt",
+        new Date(now).toISOString(),
+        "completedAt",
+        new Date(now).toISOString()
       )
-      expect(start.status()).toBe(200)
 
-      const completion = await game.session.patch(
-        `/api/v1/games/${game.gameId}`,
+      const beforeCompletion = await gameRead(
+        levelTwoGame.roomSession,
+        levelTwoGame.gameId
+      )
+      expect(beforeCompletion.game.currentLevel).toBe(2)
+
+      const completion = await levelTwoGame.roomSession.patch(
+        `/api/v1/games/${levelTwoGame.gameId}`,
         {
           data: { level: GAME_COMPLETE_LEVEL },
         }
       )
       completionStatus = completion.status()
       completionBody = await completion.json()
-      completedState = await gameRead(game.session, game.gameId)
+      completedState = await gameRead(
+        levelTwoGame.roomSession,
+        levelTwoGame.gameId
+      )
     })
 
     test("completes the game", () => {
-      expect(completionStatus).toBe(200)
+      expect(completionStatus, JSON.stringify(completionBody)).toBe(200)
       expect(completionBody).toMatchObject({
-        gameId: game.gameId,
+        gameId: levelTwoGame!.gameId,
         level: GAME_COMPLETE_LEVEL,
       })
       expect(completedState).toMatchObject({
         game: {
-          gameId: game.gameId,
+          gameId: levelTwoGame!.gameId,
           currentLevel: GAME_COMPLETE_LEVEL,
         },
       })

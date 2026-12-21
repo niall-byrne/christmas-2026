@@ -28,6 +28,11 @@ import {
 import { TEST_FIXTURES } from "@/e2e/resources/fixtures"
 import { teamCreate } from "@/e2e/resources/teams"
 import { redisKeys } from "@/game/api/redis/redisKeys"
+import {
+  assignLevelTwoRoles,
+  createLevelTwoScenario,
+  type LevelTwoScenario,
+} from "@/e2e/resources/levelTwoTestHelpers"
 import { GameEventType } from "@/contracts/game/api/data"
 
 const RATE_LIMITED_CLIENT_IP = "2001:db8::1"
@@ -648,17 +653,31 @@ test.describe("Game endpoints", () => {
           keyTTLs: { key: string; ttl: number }[]
         }
 
-        test.beforeEach(async ({ playwright }) => {
-          const activeSession = requireGameSession(session)
+        let levelTwo: LevelTwoScenario | null = null
 
-          const { teamId } = await teamCreate(activeSession, scenario.gameId)
-          await playerAdd(activeSession, scenario.gameId, teamId)
-          const unassignedSession = await createPlayerApiContext(
-            playwright,
-            activeSession
+        test.afterEach(async () => {
+          await levelTwo?.dispose()
+        })
+
+        test.beforeEach(async ({ playwright }) => {
+          levelTwo = await createLevelTwoScenario(playwright)
+          await assignLevelTwoRoles(levelTwo)
+
+          const now = Date.now()
+          await levelTwo.redis.hset(
+            redisKeys.levelTwo(levelTwo.gameId),
+            "roundStatus",
+            "level_complete",
+            "roundStartedAt",
+            new Date(now - 120_000).toISOString(),
+            "roundEndsAt",
+            new Date(now).toISOString(),
+            "completedAt",
+            new Date(now).toISOString()
           )
-          await playerClaim(unassignedSession, scenario.gameId, "Bob")
-          await unassignedSession.dispose()
+
+          scenario.gameId = levelTwo.gameId
+          const activeSession = levelTwo.roomSession
           const response = await activeSession.patch(
             `/api/v1/games/${scenario.gameId}`,
             { data: { level: GAME_COMPLETE_LEVEL } }
@@ -691,6 +710,7 @@ test.describe("Game endpoints", () => {
       })
 
       test.describe("when completing a game with an invalid team-player index", () => {
+        let levelTwo: LevelTwoScenario | null = null
         let redis: ReturnType<typeof createTestRedisClient>
         let teamId: string
         let gameHashBefore: Record<string, string>
@@ -698,13 +718,28 @@ test.describe("Game endpoints", () => {
         let keyTTLsBefore: { key: string; ttl: number }[]
         let responseStatus: number
 
-        test.beforeEach(async () => {
-          const activeSession = requireGameSession(session)
+        test.beforeEach(async ({ playwright }) => {
+          levelTwo = await createLevelTwoScenario(playwright)
+          await assignLevelTwoRoles(levelTwo)
 
-          redis = createTestRedisClient()
-          const team = await teamCreate(activeSession, scenario.gameId)
-          teamId = team.teamId
-          await playerAdd(activeSession, scenario.gameId, teamId)
+          const now = Date.now()
+          await levelTwo.redis.hset(
+            redisKeys.levelTwo(levelTwo.gameId),
+            "roundStatus",
+            "level_complete",
+            "roundStartedAt",
+            new Date(now - 120_000).toISOString(),
+            "roundEndsAt",
+            new Date(now).toISOString(),
+            "completedAt",
+            new Date(now).toISOString()
+          )
+
+          scenario.gameId = levelTwo.gameId
+          redis = levelTwo.redis
+          const activeSession = levelTwo.roomSession
+          const state = await gameRead(activeSession, scenario.gameId)
+          teamId = state.teams[0]!.teamId
           gameHashBefore = await redis.hgetall(redisKeys.game(scenario.gameId))
           teamHashBefore = await redis.hgetall(
             redisKeys.team(scenario.gameId, teamId)
@@ -723,7 +758,7 @@ test.describe("Game endpoints", () => {
         })
 
         test.afterEach(async () => {
-          await redis.quit()
+          await levelTwo?.dispose()
         })
 
         test("keeps game state and expiration times unchanged", async () => {

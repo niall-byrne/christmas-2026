@@ -1,6 +1,8 @@
 import { expect, test } from "@/e2e/resources/test"
-import { createLevelOneScenario } from "@/e2e/resources/levelOneTestHelpers"
-import { createTestRedisClient } from "@/e2e/resources/redis"
+import {
+  assignLevelTwoRoles,
+  createLevelTwoScenario,
+} from "@/e2e/resources/levelTwoTestHelpers"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import {
   GAME_COMPLETE_LEVEL,
@@ -14,28 +16,58 @@ test.describe("Level One completion retention", () => {
     passedLyricId: "carol_03",
   } as const
 
-  let scenario: Awaited<ReturnType<typeof createLevelOneScenario>>
-  let redis: ReturnType<typeof createTestRedisClient>
+  let scenario: Awaited<ReturnType<typeof createLevelTwoScenario>>
 
   test.beforeEach(async ({ playwright }) => {
-    scenario = await createLevelOneScenario(playwright)
-    await scenario.startRound()
-    await scenario.draw(scenario.aliceSession)
-    redis = createTestRedisClient()
-    await redis.sadd(
+    scenario = await createLevelTwoScenario(playwright)
+    await assignLevelTwoRoles(scenario)
+    const now = Date.now()
+    await scenario.redis.hset(
+      redisKeys.levelTwo(scenario.gameId),
+      "roundStatus",
+      "level_complete",
+      "roundStartedAt",
+      new Date(now - 120_000).toISOString(),
+      "roundEndsAt",
+      new Date(now).toISOString(),
+      "completedAt",
+      new Date(now).toISOString()
+    )
+
+    await scenario.redis.sadd(
       redisKeys.levelOneReady(scenario.gameId),
       scenario.alicePlayerId,
       scenario.bobPlayerId
     )
-    await redis.rpush(
+    await scenario.redis.hset(
+      redisKeys.levelOnePlayerActive(scenario.gameId, scenario.alicePlayerId),
+      "id",
+      TEST_FIXTURES.answeredLyricId,
+      "title",
+      "Test carol",
+      "prompt",
+      "Test ___",
+      "drawnAt",
+      new Date(now).toISOString(),
+      "drawnAtMs",
+      String(now)
+    )
+    await scenario.redis.rpush(
+      redisKeys.levelOnePlayerPermutation(
+        scenario.gameId,
+        scenario.alicePlayerId
+      ),
+      TEST_FIXTURES.passedLyricId
+    )
+    await scenario.redis.rpush(
       redisKeys.levelOnePlayerQueue(scenario.gameId, scenario.alicePlayerId),
       TEST_FIXTURES.queuedLyricId
     )
-    await redis.sadd(
+    await scenario.redis.sadd(
       redisKeys.levelOnePlayerAnswered(scenario.gameId, scenario.alicePlayerId),
       TEST_FIXTURES.answeredLyricId
     )
-    await redis.sadd(
+    await scenario.redis.sadd(
       redisKeys.levelOneTeamPassed(scenario.gameId, scenario.teamId),
       TEST_FIXTURES.passedLyricId
     )
@@ -47,7 +79,6 @@ test.describe("Level One completion retention", () => {
   })
 
   test.afterEach(async () => {
-    await redis.quit()
     await scenario.dispose()
   })
 
@@ -64,12 +95,12 @@ test.describe("Level One completion retention", () => {
         scenario.alicePlayerId
       ),
     ]
-    const rootTtl = await redis.ttl(redisKeys.game(scenario.gameId))
-    const ttls = await Promise.all(keys.map((key) => redis.ttl(key)))
+    const rootTtl = await scenario.redis.ttl(redisKeys.game(scenario.gameId))
+    const ttls = await Promise.all(keys.map((key) => scenario.redis.ttl(key)))
 
     expect(rootTtl).toBeGreaterThanOrEqual(GAME_COMPLETE_TTL_SECONDS - 60)
-    for (const ttl of ttls) {
-      expect(ttl).toBe(rootTtl)
+    for (const [index, ttl] of ttls.entries()) {
+      expect(ttl, keys[index]).toBe(rootTtl)
     }
   })
 })

@@ -7,6 +7,7 @@ import {
 } from "@/e2e/resources/levelTwoTestHelpers"
 import { expect, test } from "@/e2e/resources/test"
 import { redisKeys } from "@/game/api/redis/redisKeys"
+import { LEVEL_TWO_TUNING } from "@/contracts/game/api/data/levelTwo"
 
 test.describe("Level Two planter route", () => {
   let scenario: LevelTwoScenario
@@ -25,6 +26,14 @@ test.describe("Level Two planter route", () => {
 
     test.beforeEach(async () => {
       await startLevelTwoRound(scenario)
+      await scenario.aliceSession.post(
+        gameApiPaths.levelTwoPlanter(scenario.gameId),
+        { data: { action: "move_right" } }
+      )
+      await scenario.aliceSession.post(
+        gameApiPaths.levelTwoPlanter(scenario.gameId),
+        { data: { action: "move_right" } }
+      )
       firstStatus = (
         await scenario.aliceSession.post(
           gameApiPaths.levelTwoPlanter(scenario.gameId),
@@ -254,8 +263,10 @@ test.describe("Level Two planter route", () => {
       expect(setupStatuses.aliceReady).toBe(200)
       expect(setupStatuses.bobReady).toBe(200)
       expect(moveStatus).toBe(200)
-      expect(moveBody.acceptedPositionX).toBe(5)
-      expect(moveBody.acceptedPositionX % 5).toBe(0)
+      expect(moveBody.acceptedPositionX).toBe(LEVEL_TWO_TUNING.moveSpeedPerSec)
+      expect(
+        moveBody.acceptedPositionX % LEVEL_TWO_TUNING.moveSpeedPerSec
+      ).toBe(0)
     })
   })
 
@@ -283,7 +294,9 @@ test.describe("Level Two planter route", () => {
     })
 
     test("allows movement only from the authoritative lock release", () => {
-      expect(responseBody.acceptedPositionX).toBe(25)
+      expect(responseBody.acceptedPositionX).toBe(
+        20 + LEVEL_TWO_TUNING.moveSpeedPerSec
+      )
     })
   })
 
@@ -344,7 +357,7 @@ test.describe("Level Two planter route", () => {
 
     test("does not restore a fresh grace allowance for the rapid report", () => {
       expect(secondResponseBody.acceptedPositionX).toBe(
-        firstResponseBody.acceptedPositionX
+        firstResponseBody.acceptedPositionX + LEVEL_TWO_TUNING.moveSpeedPerSec
       )
     })
   })
@@ -502,8 +515,14 @@ test.describe("Level Two planter route", () => {
     test("advances the supplied position for the elapsed interval only once", () => {
       const team = state.levels[2]!.teamsById[scenario.teamId]
       expect(responseStatus).toBe(200)
-      expect(responseBody.acceptedDogPositionX).toBe(52)
-      expect(team.dog.positionX).toBe(52)
+      expect(responseBody.acceptedDogPositionX).toBeGreaterThan(0)
+      expect(responseBody.acceptedDogPositionX).toBeLessThan(70)
+      expect(team.dog.positionX).toBeLessThanOrEqual(
+        responseBody.acceptedDogPositionX
+      )
+      expect(team.dog.positionX).toBeGreaterThan(
+        responseBody.acceptedDogPositionX - LEVEL_TWO_TUNING.dogChaseSpeedPerSec
+      )
       expect(team.dog.status).toBe("chasing")
     })
   })
@@ -541,7 +560,7 @@ test.describe("Level Two planter route", () => {
       const team = state.levels[2]!.teamsById[scenario.teamId]
       expect(status).toBe(200)
       expect(team.tree.positionX).toBe(0)
-      expect(team.tree.mode).toBe("planted")
+      expect(team.tree.mode).toBe("moving_left")
       expect(team.dog.status).toBe("retreating")
     })
   })

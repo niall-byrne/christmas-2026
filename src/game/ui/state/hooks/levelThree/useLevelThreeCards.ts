@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import type { CardState } from "@/contracts/game/api/data/card"
 import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 import { levelThreeCopy } from "@/game/ui/strings/levelThree"
@@ -13,12 +13,13 @@ export function useLevelThreeCards({
   cards: CardState[]
 }) {
   const [revealedCards, setRevealedCards] = useState<Set<number>>(new Set())
+  const revealedCardsRef = useRef<Set<number>>(new Set())
   const [announcement, setAnnouncement] = useState("")
 
   function toggleCard(index: number) {
     const card = cards[index]
-    const isRevealed = revealedCards.has(index)
-    const next = new Set(revealedCards)
+    const isRevealed = revealedCardsRef.current.has(index)
+    const next = new Set(revealedCardsRef.current)
 
     if (isRevealed) {
       next.delete(index)
@@ -33,17 +34,21 @@ export function useLevelThreeCards({
       gameSoundEvents.cardRevealed(gameId)
     }
 
+    revealedCardsRef.current = next
     setRevealedCards(next)
   }
 
   function revealAll() {
-    setRevealedCards(new Set(cards.map((_, index) => index)))
+    const next = new Set(cards.map((_, index) => index))
+    revealedCardsRef.current = next
+    setRevealedCards(next)
     setAnnouncement(levelThreeCopy.allCardsRevealedAnnouncement(cards.length))
     if (cards.length > 0) gameSoundEvents.cardRevealed(gameId)
   }
 
   function hideAll() {
-    setRevealedCards(new Set())
+    revealedCardsRef.current = new Set()
+    setRevealedCards(revealedCardsRef.current)
     setAnnouncement(levelThreeCopy.allCardsHiddenAnnouncement)
   }
 

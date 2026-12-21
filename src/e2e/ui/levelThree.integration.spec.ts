@@ -126,5 +126,8 @@ test.describe("Level Three Game Over UI", () => {
 
     await expect(page.getByText("Test bonus card").first()).toBeVisible()
     await expect(page.getByText("Winning team")).toBeVisible()
+    await expect(page.getByText("Alice").last()).toBeVisible()
+    await expect(page.getByText("Bob").last()).toBeVisible()
+    await expect(page.getByText("Unassigned")).toHaveCount(0)
   })
 })

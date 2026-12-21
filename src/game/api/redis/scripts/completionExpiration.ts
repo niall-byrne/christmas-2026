@@ -8,6 +8,7 @@ export const completionExpiration = `
     local levelTwoKey = gameKey .. ":level:2"
     redis.call("EXPIRE", levelOneKey, ttlSeconds)
     redis.call("EXPIRE", levelOneKey .. ":ready", ttlSeconds)
+    redis.call("EXPIRE", levelOneKey .. ":done", ttlSeconds)
     redis.call("EXPIRE", levelTwoKey, ttlSeconds)
     redis.call("EXPIRE", levelTwoKey .. ":ready", ttlSeconds)
     redis.call("EXPIRE", levelTwoKey .. ":done", ttlSeconds)
