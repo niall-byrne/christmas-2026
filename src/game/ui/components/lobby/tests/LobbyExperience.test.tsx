@@ -70,6 +70,9 @@ vi.mock("@/game/ui/components/levelOne/LevelOneExperience", () => ({
 vi.mock("@/game/ui/components/levelTwo/LevelTwoExperience", () => ({
   LevelTwoExperience: () => <div data-testid="level-two" />,
 }))
+vi.mock("@/game/ui/components/levelThree/LevelThreeExperience", () => ({
+  LevelThreeExperience: () => <div data-testid="level-three" />,
+}))
 vi.mock("@/game/ui/components/lobby/screens/LobbyClaimScreen", () => ({
   LobbyClaimScreen: ({ onClaim }: { onClaim: (name: string) => void }) => (
     <div data-testid="claim">
@@ -411,6 +414,16 @@ describe("LobbyExperience", () => {
       <LobbyExperience gameId={TEST_FIXTURES.gameId} initialPassword={null} />
     )
     expect(screen.getByTestId("level-two")).toBeTruthy()
+  })
+
+  it("renders the Level Three Game Over experience after the game completes", () => {
+    useLobbyExperienceControllerMock.mockReturnValue(
+      lobbyResult({ snapshot: snapshot({ currentLevel: 3 }) })
+    )
+    render(
+      <LobbyExperience gameId={TEST_FIXTURES.gameId} initialPassword={null} />
+    )
+    expect(screen.getByTestId("level-three")).toBeTruthy()
   })
 
   it("renders the claim screen for an unclaimed player", () => {

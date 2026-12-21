@@ -54,6 +54,26 @@ const SOUND_CONFIG_SCENARIOS: Array<{
     config: SAMPLE("/sounds/tada_397355.mp3"),
   },
   {
+    label: "game over",
+    event: { type: "game-over", gameId: TEST_FIXTURES.gameId },
+    config: SILENT,
+  },
+  {
+    label: "game over tie",
+    event: { type: "game-over-tie", gameId: TEST_FIXTURES.gameId },
+    config: SILENT,
+  },
+  {
+    label: "card revealed",
+    event: { type: "card-revealed", gameId: TEST_FIXTURES.gameId },
+    config: SAMPLE("/sounds/tada_397355.mp3"),
+  },
+  {
+    label: "bonus card delivered",
+    event: { type: "bonus-card-delivered", gameId: TEST_FIXTURES.gameId },
+    config: SAMPLE("/sounds/tada_397355.mp3"),
+  },
+  {
     label: "countdown tick",
     event: {
       type: "countdown-tick",

@@ -7,6 +7,10 @@ export type GameSoundConfig =
   | { type: "silent" }
 
 export const GAME_SOUND_CONFIG = {
+  "game-over": { type: "silent" },
+  "game-over-tie": { type: "silent" },
+  "card-revealed": { type: "sample", path: "/sounds/tada_397355.mp3" },
+  "bonus-card-delivered": { type: "sample", path: "/sounds/tada_397355.mp3" },
   bonus: { type: "sample", path: "/sounds/tada_397355.mp3" },
   "countdown-tick": { type: "synth", preset: "countdown-tick" },
   error: { type: "synth", preset: "error" },

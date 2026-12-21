@@ -10,6 +10,7 @@ import { LobbyRecoveryScreen } from "@/game/ui/components/lobby/screens/LobbyRec
 import { LobbyStartedScreen } from "@/game/ui/components/lobby/screens/LobbyStartedScreen"
 import { LevelOneExperience } from "@/game/ui/components/levelOne/LevelOneExperience"
 import { LevelTwoExperience } from "@/game/ui/components/levelTwo/LevelTwoExperience"
+import { LevelThreeExperience } from "@/game/ui/components/levelThree/LevelThreeExperience"
 import { LobbyTeamScreen } from "@/game/ui/components/lobby/screens/LobbyTeamScreen"
 import { LobbyUnavailableScreen } from "@/game/ui/components/lobby/screens/LobbyUnavailableScreen"
 import { useLobbyExperienceController } from "@/game/ui/state/hooks/lobby/useLobbyExperienceController"
@@ -48,6 +49,16 @@ export function LobbyExperience({
       <LobbyRecoveryScreen
         inFlight={inFlight}
         onRetry={() => void action.run(controller.retry)}
+      />
+    )
+  }
+
+  if (lobby.snapshot.game.currentLevel === 3) {
+    return (
+      <LevelThreeExperience
+        gameId={gameId}
+        snapshot={lobby.snapshot}
+        identity={lobby.identity}
       />
     )
   }
