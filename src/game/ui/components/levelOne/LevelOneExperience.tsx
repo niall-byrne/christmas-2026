@@ -1,5 +1,6 @@
 "use client"
 
+import type { ReactNode } from "react"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import type { LobbyIdentity } from "@/game/ui/state/hooks/lobby/useLobbyController"
 import { useLevelOneController } from "@/game/ui/state/hooks/levelOne/useLevelOneController"
@@ -9,6 +10,7 @@ import { LevelOneGameplayScreen } from "@/game/ui/components/levelOne/screens/Le
 import { LevelOneRecapScreen } from "@/game/ui/components/levelOne/screens/LevelOneRecapScreen"
 import { LobbyUnavailableScreen } from "@/game/ui/components/lobby/screens/LobbyUnavailableScreen"
 import { LobbyRecoveryScreen } from "@/game/ui/components/lobby/screens/LobbyRecoveryScreen"
+import { GameMessageToastStack } from "@/game/ui/components/messages/GameMessageToastStack"
 
 export function LevelOneExperience({
   gameId,
@@ -26,6 +28,13 @@ export function LevelOneExperience({
     controller.setReadyForRound,
     controller.waitForRound
   )
+  const withMessages = (screen: ReactNode) => (
+    <>
+      {screen}
+      <GameMessageToastStack gameId={gameId} />
+    </>
+  )
+
   if (controller.snapshotError) {
     return (
       <LobbyRecoveryScreen
@@ -42,7 +51,7 @@ export function LevelOneExperience({
   }
 
   if (!levelOne) {
-    return (
+    return withMessages(
       <LevelOneInstructionsScreen
         gameId={gameId}
         ready={readiness.ready}
@@ -60,7 +69,7 @@ export function LevelOneExperience({
     levelOne.roundStatus === "level_instructions" ||
     levelOne.roundStatus === "level_countdown"
   ) {
-    return (
+    return withMessages(
       <LevelOneInstructionsScreen
         gameId={gameId}
         ready={readiness.ready}
@@ -79,7 +88,7 @@ export function LevelOneExperience({
   }
 
   if (levelOne.roundStatus === "level_complete") {
-    return (
+    return withMessages(
       <LevelOneRecapScreen
         snapshot={snapshot}
         identity={identity}
@@ -90,7 +99,7 @@ export function LevelOneExperience({
     )
   }
 
-  return (
+  return withMessages(
     <LevelOneGameplayScreen
       gameId={gameId}
       snapshot={snapshot}

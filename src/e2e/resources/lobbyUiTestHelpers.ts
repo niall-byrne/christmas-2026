@@ -52,7 +52,9 @@ export async function createAndJoinAliceTeam(
   await openLobby(ui, gameId)
   await claimAlice(ui)
   await createLobbyTeam(ui, "North", "Blue")
-  await ui.joinTeamButton("North").click()
+  if (!(await ui.teamCard("North").getByText("Alice (You)").isVisible())) {
+    await ui.joinTeamButton("North").click()
+  }
   await expect(ui.teamCard("North")).toContainText("Alice (You)")
   return gameId
 }

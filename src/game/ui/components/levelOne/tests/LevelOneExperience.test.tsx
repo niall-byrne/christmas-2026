@@ -13,6 +13,9 @@ vi.mock("@/game/ui/state/hooks/levelOne/useLevelOneController", () => ({
 vi.mock("@/game/ui/state/hooks/levelOne/useLevelOneReady", () => ({
   useLevelOneReady: useLevelOneReadyMock,
 }))
+vi.mock("@/game/ui/components/messages/GameMessageToastStack", () => ({
+  GameMessageToastStack: () => <div>Messages</div>,
+}))
 vi.mock("@/game/ui/components/lobby/screens/LobbyUnavailableScreen", () => ({
   LobbyUnavailableScreen: ({ onRetry }: { onRetry: () => void }) => (
     <button onClick={onRetry}>Unavailable Retry</button>

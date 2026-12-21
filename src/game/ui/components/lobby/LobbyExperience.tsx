@@ -200,7 +200,7 @@ export function LobbyExperience({
       leaveGameOpen={gameState.confirmLeaveGame}
       teamName={teamState.teamName}
       teamColor={teamState.teamColor}
-      onReadiness={lobby.handleReadiness}
+      onReadiness={() => void lobby.handleReadiness()}
       onCloseWaiting={() => gameState.setWaitingOpen(false)}
       onClearReadiness={() => void lobby.clearReadiness()}
       onCloseCreateTeam={() => teamState.setCreateOpen(false)}

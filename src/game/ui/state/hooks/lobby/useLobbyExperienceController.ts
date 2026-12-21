@@ -76,7 +76,7 @@ export function useLobbyExperienceController(
     void action.run(() => controller.joinRoom(gameState.password))
   }
 
-  function handleReadiness() {
+  async function handleReadiness() {
     const ready = localPlayer?.ready ?? false
     if (ready) {
       gameState.setWaitingOpen(true)
@@ -84,7 +84,8 @@ export function useLobbyExperienceController(
     }
 
     gameState.setWaitingOpen(true)
-    void action.run(() => controller.setReady(true))
+    const updated = await action.run(() => controller.setReady(true))
+    if (!updated) gameState.setWaitingOpen(false)
   }
 
   function submitCreateTeam(event: FormEvent) {
@@ -117,8 +118,8 @@ export function useLobbyExperienceController(
   }
 
   async function clearReadiness() {
-    gameState.setWaitingOpen(false)
-    await action.run(() => controller.setReady(false))
+    const updated = await action.run(() => controller.setReady(false))
+    if (updated) gameState.setWaitingOpen(false)
   }
 
   return {

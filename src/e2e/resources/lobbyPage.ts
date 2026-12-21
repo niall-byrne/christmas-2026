@@ -13,6 +13,10 @@ export class LobbyPage {
     await this.page.goto(url.toString())
   }
 
+  get levelOneInstructions() {
+    return this.page.getByRole("region", { name: "Level 1 instructions" })
+  }
+
   get heading() {
     return this.page.getByRole("heading", {
       name: "Lobby",
@@ -106,8 +110,7 @@ export class LobbyPage {
 
   playingAsButton(name: string) {
     return this.page.getByRole("button", {
-      name: `${name} (You)`,
-      exact: true,
+      name: new RegExp(`^${name} \\(You\\).*View details`),
     })
   }
 

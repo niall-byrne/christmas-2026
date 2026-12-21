@@ -135,6 +135,17 @@ test.describe("Level One UI", () => {
       await scenario.bobSession.post(
         gameApiPaths.levelOneReady(scenario.gameId)
       )
+      const redis = createTestRedisClient()
+      const now = Date.now()
+      await redis.hset(
+        redisKeys.levelOne(scenario.gameId),
+        "roundStartedAt",
+        new Date(now - 16_000).toISOString(),
+        "roundEndsAt",
+        new Date(now - 1_000).toISOString()
+      )
+      await redis.quit()
+      await page.reload()
       await expect(
         page.getByRole("textbox", { name: "Your answer" })
       ).toBeVisible()
@@ -181,7 +192,9 @@ test.describe("Level One UI", () => {
       })
 
       test("shows correct award feedback", async ({ page }) => {
-        await expect(page.getByRole("status")).toContainText("points awarded")
+        await expect(
+          page.getByRole("status").filter({ hasText: "points awarded" })
+        ).toBeVisible()
       })
     })
 
@@ -251,7 +264,14 @@ test.describe("Level One UI", () => {
       await installPlayerIdentity(page, scenario, "alice")
       await page.getByRole("button", { name: "Done", exact: true }).click()
       await expect(
-        page.getByRole("heading", { name: "Game already started", exact: true })
+        page.getByRole("button", { name: "Waiting for all players..." })
+      ).toBeVisible()
+      await scenario.bobSession.post(gameApiPaths.levelOneDone(scenario.gameId))
+      await expect(
+        page.getByRole("heading", {
+          name: "Level 2 — Christmas Tree Decorating",
+          exact: true,
+        })
       ).toBeVisible()
     })
   })
