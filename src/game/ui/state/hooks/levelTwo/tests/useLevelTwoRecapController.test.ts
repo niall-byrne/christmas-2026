@@ -28,6 +28,21 @@ describe("useLevelTwoRecapController", () => {
         createdAt: "2026-01-01T00:00:00.000Z",
         currentLevel: 3,
         recipients: [],
+        completion: {
+          bonusCard: "Gold Crown",
+          cards: [],
+          teamStandings: [
+            {
+              teamId: "team-a",
+              name: "Team A",
+              color: "red",
+              score: 80,
+              rank: 1,
+              isWinner: true,
+            },
+          ],
+          bonusCardWinner: { teamIds: ["team-a"] },
+        },
       },
       teams: [{ teamId: "team-a", name: "Team A", color: "red", score: 80 }],
       players: [
@@ -36,6 +51,28 @@ describe("useLevelTwoRecapController", () => {
       ],
       lobby: { readinessByPlayerId: { alice: false, bob: false } },
       levels: {
+        1: {
+          roundStatus: "level_complete",
+          roundStartedAt: "2026-01-01T00:00:00.000Z",
+          roundEndsAt: "2026-01-01T00:02:00.000Z",
+          completedAt: "2026-01-01T00:02:00.000Z",
+          readinessByPlayerId: { alice: false, bob: false },
+          players: {
+            alice: {
+              activeLyric: null,
+              passedQueue: [],
+              answeredLyricIds: [],
+            },
+            bob: {
+              activeLyric: null,
+              passedQueue: [],
+              answeredLyricIds: [],
+            },
+          },
+          passedLyricsByTeamId: { "team-a": [] },
+          passedAnyByTeamId: { "team-a": false },
+          completionBonusAwardedByTeamId: { "team-a": false },
+        },
         2: {
           roundStatus: "level_complete",
           roundStartedAt: "2026-01-01T00:00:00.000Z",

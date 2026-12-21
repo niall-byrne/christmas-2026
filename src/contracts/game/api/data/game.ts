@@ -10,7 +10,7 @@ type LessThan<
 > = Acc["length"] extends N ? Acc[number] : LessThan<N, [...Acc, Acc["length"]]>
 
 export const GAME_LOBBY_LEVEL = 0 as const
-export const GAME_COMPLETE_LEVEL = 5 as const
+export const GAME_COMPLETE_LEVEL = 3 as const
 export const GAME_COMPLETE_TTL_SECONDS = 86_400 as const
 
 export const LOBBY_TUNING = {
@@ -53,9 +53,22 @@ interface GameSnapshotMetadata {
   recipients: string[]
 }
 
+export interface TeamStanding {
+  teamId: string
+  name: string
+  color: string
+  score: number
+  rank: number
+  isWinner: boolean
+}
+
 interface GameCompletionState {
   bonusCard: string
   cards: CardState[]
+  teamStandings: TeamStanding[]
+  bonusCardWinner: {
+    teamIds: string[]
+  }
 }
 
 interface GameLobbyState {

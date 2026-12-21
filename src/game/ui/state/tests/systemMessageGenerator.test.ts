@@ -23,17 +23,22 @@ function snapshot(options?: {
     levels: options?.levels ?? {},
   }
   const level = options?.level ?? 0
-  if (level === 5) {
+  if (level === 3) {
     return {
       ...base,
       game: {
         gameId: TEST_FIXTURES.gameId,
         name: "Game",
-        currentLevel: 5,
+        currentLevel: 3,
         revision: options?.revision ?? 1,
         createdAt: "2026-12-12T00:00:00.000Z",
         recipients: ["Alex"],
-        completion: { bonusCard: "Gold Crown", cards: [] },
+        completion: {
+          bonusCard: "Gold Crown",
+          cards: [],
+          teamStandings: [],
+          bonusCardWinner: { teamIds: [] },
+        },
       },
     }
   }
@@ -68,7 +73,7 @@ describe("generateGameSystemMessage", () => {
     beforeEach(() => {
       message = generateGameSystemMessage(
         snapshot({ level: 1 }),
-        snapshot({ level: 5, revision: 3 })
+        snapshot({ level: 3, revision: 3 })
       )?.text
     })
     it("announces completion", () =>

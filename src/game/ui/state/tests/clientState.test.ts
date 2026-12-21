@@ -209,6 +209,29 @@ describe("game client state", () => {
           completion: {
             bonusCard: "Secret bonus",
             cards: [{ recipient: "Alice", identifier: "Secret card" }],
+            teamStandings: [],
+            bonusCardWinner: { teamIds: [] },
+          },
+        },
+        levels: {
+          1: {
+            roundStatus: "level_complete",
+            roundStartedAt: "2026-12-12T21:00:00.000Z",
+            roundEndsAt: "2026-12-12T21:02:00.000Z",
+            completedAt: "2026-12-12T21:02:00.000Z",
+            readinessByPlayerId: {},
+            players: {},
+            passedLyricsByTeamId: {},
+            passedAnyByTeamId: {},
+            completionBonusAwardedByTeamId: {},
+          },
+          2: {
+            roundStatus: "level_complete",
+            roundStartedAt: "2026-12-13T21:00:00.000Z",
+            roundEndsAt: "2026-12-13T21:02:00.000Z",
+            completedAt: "2026-12-13T21:02:00.000Z",
+            readinessByPlayerId: {},
+            teamsById: {},
           },
         },
       }

@@ -1,6 +1,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
+import {
+  LevelTwoDogStatus,
+  LevelTwoTreeMode,
+} from "@/contracts/game/api/data/levelTwo"
 import { LobbyExperience } from "@/game/ui/components/lobby/LobbyExperience"
 
 const useLobbyExperienceControllerMock = vi.hoisted(() => vi.fn())
@@ -65,6 +69,9 @@ vi.mock("@/game/ui/components/levelOne/LevelOneExperience", () => ({
 }))
 vi.mock("@/game/ui/components/levelTwo/LevelTwoExperience", () => ({
   LevelTwoExperience: () => <div data-testid="level-two" />,
+}))
+vi.mock("@/game/ui/components/levelThree/LevelThreeExperience", () => ({
+  LevelThreeExperience: () => <div data-testid="level-three" />,
 }))
 vi.mock("@/game/ui/components/lobby/screens/LobbyClaimScreen", () => ({
   LobbyClaimScreen: ({ onClaim }: { onClaim: (name: string) => void }) => (
@@ -171,17 +178,85 @@ describe("LobbyExperience", () => {
       lobby: { readinessByPlayerId: { [TEST_FIXTURES.playerId]: true } },
       levels: {},
     }
-    if (currentLevel === 5) {
+    if (currentLevel === 3) {
       return {
         ...base,
         game: {
           gameId: TEST_FIXTURES.gameId,
           name: "Lobby",
-          currentLevel: 5,
+          currentLevel: 3,
           revision: 3,
           createdAt: "2026-12-12T00:00:00.000Z",
           recipients: ["Alex", "Sam"],
-          completion: { bonusCard: "Gold Crown", cards: [] },
+          completion: {
+            bonusCard: "Gold Crown",
+            cards: [],
+            teamStandings: [
+              {
+                teamId: TEST_FIXTURES.teamId,
+                name: "North",
+                color: "#991b1b",
+                score: 0,
+                rank: 1,
+                isWinner: true,
+              },
+            ],
+            bonusCardWinner: { teamIds: [TEST_FIXTURES.teamId] },
+          },
+        },
+        levels: {
+          1: {
+            roundStatus: "level_complete",
+            roundStartedAt: "2026-12-12T19:00:00.000Z",
+            roundEndsAt: "2026-12-12T19:02:00.000Z",
+            completedAt: "2026-12-12T19:02:00.000Z",
+            readinessByPlayerId: { [TEST_FIXTURES.playerId]: false },
+            players: {
+              [TEST_FIXTURES.playerId]: {
+                activeLyric: null,
+                passedQueue: [],
+                answeredLyricIds: [],
+              },
+            },
+            passedLyricsByTeamId: { [TEST_FIXTURES.teamId]: [] },
+            passedAnyByTeamId: { [TEST_FIXTURES.teamId]: false },
+            completionBonusAwardedByTeamId: {
+              [TEST_FIXTURES.teamId]: false,
+            },
+          },
+          2: {
+            roundStatus: "level_complete",
+            roundStartedAt: "2026-12-12T21:00:00.000Z",
+            roundEndsAt: "2026-12-12T21:02:00.000Z",
+            completedAt: "2026-12-12T21:02:00.000Z",
+            readinessByPlayerId: { [TEST_FIXTURES.playerId]: false },
+            teamsById: {
+              [TEST_FIXTURES.teamId]: {
+                planterPlayerId: TEST_FIXTURES.playerId,
+                decoratorPlayerId: null,
+                levelTwoPoints: 0,
+                remainingExpensiveOrnaments: 4,
+                lastDropAt: null,
+                tree: {
+                  positionX: 0,
+                  mode: LevelTwoTreeMode.IDLE,
+                  plantReadyAt: null,
+                  stationarySince: null,
+                  tackledUntil: null,
+                  lastMovedAt: null,
+                  lastUpdatedAt: null,
+                },
+                dog: {
+                  status: LevelTwoDogStatus.HIDDEN,
+                  positionX: 100,
+                  spawnedAt: null,
+                  lastUpdatedAt: null,
+                },
+                hungOrnaments: [],
+                activeDrops: [],
+              },
+            },
+          },
         },
       }
     }
@@ -346,6 +421,16 @@ describe("LobbyExperience", () => {
       <LobbyExperience gameId={TEST_FIXTURES.gameId} initialPassword={null} />
     )
     expect(screen.getByTestId("level-two")).toBeTruthy()
+  })
+
+  it("renders the Level Three Game Over experience after the game completes", () => {
+    useLobbyExperienceControllerMock.mockReturnValue(
+      lobbyResult({ snapshot: snapshot({ currentLevel: 3 }) })
+    )
+    render(
+      <LobbyExperience gameId={TEST_FIXTURES.gameId} initialPassword={null} />
+    )
+    expect(screen.getByTestId("level-three")).toBeTruthy()
   })
 
   it("renders the claim screen for an unclaimed player", () => {
@@ -571,21 +656,6 @@ describe("LobbyExperience", () => {
     it("requests claiming a name", () => {
       fireEvent.click(screen.getByRole("button", { name: "Claim overview" }))
       expect(callbackMocks.claimName).toHaveBeenCalledWith("Sam")
-    })
-  })
-
-  describe("when the game has started", () => {
-    beforeEach(() => {
-      useLobbyExperienceControllerMock.mockReturnValue(
-        lobbyResult({ snapshot: snapshot({ currentLevel: 3 }) })
-      )
-      render(
-        <LobbyExperience gameId={TEST_FIXTURES.gameId} initialPassword={null} />
-      )
-    })
-
-    it("renders the started screen", () => {
-      expect(screen.getByTestId("started")).toBeTruthy()
     })
   })
 

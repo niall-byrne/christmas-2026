@@ -20,6 +20,17 @@ export const TeamColorSchema = z
   .regex(TEAM_HEX_COLOR_REGEX, ApiErrorCode.INVALID_TEAM_COLOUR)
   .transform((val) => val.toLowerCase())
 
+export const TeamStandingSchema = z
+  .object({
+    teamId: TeamIdSchema,
+    name: TeamNameSchema,
+    color: TeamColorSchema,
+    score: z.number().int(),
+    rank: z.number().int().min(1),
+    isWinner: z.boolean(),
+  })
+  .strict()
+
 export const TeamCreateBodySchema: z.ZodType<TeamCreateRequest> = z.object({
   name: TeamNameSchema,
   color: TeamColorSchema,

@@ -34,7 +34,9 @@ export const gameReadSnapshotScript = `
       local phaseStartedMs
       levelOnePhase, phaseStartedMs, levelOneDeadlineMs = levelOnePhaseState(levelOneKey)
       if not levelOnePhase then return { "INVALID_GAME_STATE" } end
-      levelOnePhase, phaseStartedMs, levelOneDeadlineMs = normalizeLevelOneCountdown(KEYS[1], levelOneKey, levelOnePhase, phaseStartedMs, levelOneDeadlineMs)
+      if level == "1" then
+        levelOnePhase, phaseStartedMs, levelOneDeadlineMs = normalizeLevelOneCountdown(KEYS[1], levelOneKey, levelOnePhase, phaseStartedMs, levelOneDeadlineMs)
+      end
     elseif levelOneType ~= "none" then
       return { "INVALID_GAME_STATE" }
     end
@@ -98,16 +100,18 @@ export const gameReadSnapshotScript = `
     end
 
     local countdownNormalized
-    levelTwoPhase, levelTwoStartedMs, levelTwoDeadlineMs, countdownNormalized = normalizeLevelTwoCountdown(KEYS[1], levelTwoKey, levelTwoPhase, levelTwoStartedMs, levelTwoDeadlineMs, true)
-    if countdownNormalized then
-      gameHash = redis.call("HGETALL", KEYS[1])
-      for _, playerId in ipairs(gamePlayerIds) do
-        readinessByPlayerId[playerId] = "false"
-      end
-      if levelTwoPhase == "level_in_progress" then
-        countdownStarted = "1"
-      else
-        expired = "1"
+    if level == "2" then
+      levelTwoPhase, levelTwoStartedMs, levelTwoDeadlineMs, countdownNormalized = normalizeLevelTwoCountdown(KEYS[1], levelTwoKey, levelTwoPhase, levelTwoStartedMs, levelTwoDeadlineMs, true)
+      if countdownNormalized then
+        gameHash = redis.call("HGETALL", KEYS[1])
+        for _, playerId in ipairs(gamePlayerIds) do
+          readinessByPlayerId[playerId] = "false"
+        end
+        if levelTwoPhase == "level_in_progress" then
+          countdownStarted = "1"
+        else
+          expired = "1"
+        end
       end
     end
 

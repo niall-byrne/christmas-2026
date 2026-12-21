@@ -1,6 +1,7 @@
 "use client"
 
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
+import { GAME_COMPLETE_LEVEL } from "@/contracts/game/api/data/game"
 import { GameReadResponseSchema } from "@/schemas/game/api/data/game"
 import { gameMessageState } from "@/game/ui/state/gameMessageState"
 import { generateGameSystemMessage } from "@/game/ui/state/systemMessageGenerator"
@@ -39,6 +40,16 @@ class GameClientState {
     if (current) {
       const systemMessage = generateGameSystemMessage(current, parsed.data)
       if (systemMessage) gameMessageState.addSystemMessage(systemMessage)
+
+      if (
+        current.game.currentLevel !== GAME_COMPLETE_LEVEL &&
+        parsed.data.game.currentLevel === GAME_COMPLETE_LEVEL
+      ) {
+        gameSoundEvents.gameOver(gameId)
+        if (parsed.data.game.completion.bonusCardWinner.teamIds.length > 1) {
+          gameSoundEvents.gameOverTie(gameId)
+        }
+      }
 
       const previousLevelOne = current.levels[1]
       const nextLevelOne = parsed.data.levels[1]

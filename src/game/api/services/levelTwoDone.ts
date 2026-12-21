@@ -37,13 +37,14 @@ export class LevelTwoDoneService {
       this.client,
       levelTwoDoneScript,
       [
-        redisKeys.game(input.gameId),
+        ...redisKeys.gameExpirationKeys(input.gameId),
         redisKeys.gamePlayer(input.gameId, input.player.playerId),
-        redisKeys.players(input.gameId),
-        redisKeys.levelTwo(input.gameId),
-        redisKeys.teams(input.gameId),
       ],
-      [input.player.playerId],
+      [
+        input.player.playerId,
+        redisKeys.teamPrefix(input.gameId),
+        redisKeys.teamPlayersSuffix,
+      ],
       LEVEL_TWO_SCRIPT_ERROR_STATUSES
     )
     await this.publishState.execute({
@@ -57,6 +58,6 @@ export class LevelTwoDoneService {
     if (result[0] === "ROUND_INACTIVE") {
       throw new ApiRouteError(ApiErrorCode.ROUND_INACTIVE, 410)
     }
-    return { currentLevel: result[0] === "2" ? 2 : 3 }
+    return { currentLevel: result[0] === "3" ? 3 : 2 }
   }
 }

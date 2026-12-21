@@ -3,6 +3,22 @@
 import { gameSoundEventChannel } from "@/game/ui/sound/gameSoundEventChannel"
 
 class GameSoundEventGenerator {
+  gameOver(gameId: string): void {
+    gameSoundEventChannel.publish({ type: "game-over", gameId })
+  }
+
+  gameOverTie(gameId: string): void {
+    gameSoundEventChannel.publish({ type: "game-over-tie", gameId })
+  }
+
+  cardRevealed(gameId: string): void {
+    gameSoundEventChannel.publish({ type: "card-revealed", gameId })
+  }
+
+  bonusCardDelivered(gameId: string): void {
+    gameSoundEventChannel.publish({ type: "bonus-card-delivered", gameId })
+  }
+
   readySelected(gameId = ""): void {
     gameSoundEventChannel.publish({ type: "ready-selected", gameId })
   }
