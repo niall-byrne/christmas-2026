@@ -139,6 +139,7 @@ test.describe("Level One malformed Redis state", () => {
           scenario.gameId,
           scenario.alicePlayerId
         )
+        await redis.del(activeKey)
         await redis.hset(activeKey, "id", "carol_01")
         beforeRevision = await redis.hget(
           redisKeys.game(scenario.gameId),

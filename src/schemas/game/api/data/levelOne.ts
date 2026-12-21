@@ -143,13 +143,13 @@ export const LevelOneSnapshotSchema = z
             path: ["completedAt"],
           })
         } else if (
-          snapshot.roundEndsAt &&
+          snapshot.roundStartedAt &&
           new Date(snapshot.completedAt).getTime() <
-            new Date(snapshot.roundEndsAt).getTime()
+            new Date(snapshot.roundStartedAt).getTime()
         ) {
           context.addIssue({
             code: "custom",
-            message: "completedAt cannot precede roundEndsAt",
+            message: "completedAt cannot precede roundStartedAt",
             path: ["completedAt"],
           })
         }

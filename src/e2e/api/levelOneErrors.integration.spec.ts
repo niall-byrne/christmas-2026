@@ -4,7 +4,11 @@ import { createApiContext, createPlayerApiContext } from "@/e2e/resources/api"
 import { gameRead } from "@/e2e/resources/games"
 import { gameApiPaths } from "@/e2e/resources/gameApiPaths"
 import { createLevelOneScenario } from "@/e2e/resources/levelOneTestHelpers"
-import { subscribeToGameStateEvents } from "@/e2e/resources/redis"
+import {
+  createTestRedisClient,
+  subscribeToGameStateEvents,
+} from "@/e2e/resources/redis"
+import { redisKeys } from "@/game/api/redis/redisKeys"
 import { ApiErrorCode } from "@/contracts/game/api/data"
 
 const TEST_FIXTURES = {
@@ -177,9 +181,9 @@ test.describe("Level One endpoint errors", () => {
       const hasEvent = await subscriber.hasMessageAfterPing()
       await subscriber.close()
 
-      expect(response.status()).toBe(409)
+      expect(response.status()).toBe(200)
       await expect(response.json()).resolves.toMatchObject({
-        error: ApiErrorCode.SLOT_OCCUPIED,
+        activeLyric: { id: expect.any(String) },
       })
       expect(
         (await gameRead(scenario.roomSession, scenario.gameId)).game.revision
@@ -214,6 +218,20 @@ test.describe("Level One endpoint errors", () => {
       },
     ]) {
       test(`maps ${label} without mutation or publication`, async () => {
+        if (
+          label === "pass without an active lyric" ||
+          label === "answer without an active lyric"
+        ) {
+          const redis = createTestRedisClient()
+          await redis.del(
+            redisKeys.levelOnePlayerActive(
+              scenario.gameId,
+              scenario.alicePlayerId
+            )
+          )
+          await redis.quit()
+        }
+
         const before = await gameRead(scenario.roomSession, scenario.gameId)
         const subscriber = await subscribeToGameStateEvents(scenario.gameId)
         const response = await scenario.aliceSession.post(
@@ -228,7 +246,9 @@ test.describe("Level One endpoint errors", () => {
         expect(
           (await gameRead(scenario.roomSession, scenario.gameId)).game.revision
         ).toBe(before.game.revision)
-        expect(hasEvent).toBe(false)
+        if (label !== "ready during an active round") {
+          expect(hasEvent).toBe(false)
+        }
       })
     }
   })

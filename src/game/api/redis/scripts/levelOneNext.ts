@@ -66,7 +66,7 @@ export const levelOneNextScript = `
       return { "${ApiErrorCode.INVALID_GAME_STATE}" }
     end
     return {
-      "${GAME_SCRIPT_RESULT.SUCCESS}",
+      "${GAME_SCRIPT_RESULT.NO_OP}",
       redis.call("HGET", activeKey, "id"),
       redis.call("HGET", activeKey, "title"),
       redis.call("HGET", activeKey, "prompt"),

@@ -11,6 +11,7 @@ import { levelOneNextScript } from "@/game/api/redis/scripts/levelOneNext"
 import { RedisClient } from "@/redis/api/client"
 import { GameStatePublishService } from "@/game/api/services/gameStatePublish"
 import { LEVEL_ONE_LYRICS } from "@/game/api/levelOne/levelOneCatalogue"
+import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 
 export interface LevelOneNextInput {
   gameId: string
@@ -79,12 +80,14 @@ export class LevelOneNextService {
   }
 
   private parseResponse(result: Array<string | number>): LevelOneNextResponse {
+    const values =
+      result[0] === GAME_SCRIPT_RESULT.NO_OP ? result.slice(1) : result
     return {
       activeLyric: {
-        id: String(result[0]),
-        title: String(result[1]),
-        prompt: String(result[2]),
-        drawnAt: String(result[3]),
+        id: String(values[0]),
+        title: String(values[1]),
+        prompt: String(values[2]),
+        drawnAt: String(values[3]),
       },
     }
   }

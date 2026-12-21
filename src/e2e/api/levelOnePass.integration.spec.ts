@@ -114,6 +114,9 @@ test.describe("Level One passing", () => {
     let delivered: { id: string }
 
     test.beforeEach(async () => {
+      await redis.del(
+        redisKeys.levelOnePlayerActive(scenario.gameId, scenario.bobPlayerId)
+      )
       expect(
         (
           await scenario.aliceSession.post(

@@ -34,7 +34,7 @@ export const levelOneValidation = `
 
     if status == "level_complete" then
       local completedMs = levelOneDeadline(completedRaw)
-      if not completedMs or completedMs < endsMs then return nil end
+      if not completedMs or completedMs < startedMs then return nil end
       return status, startedMs, endsMs, completedMs
     end
 

@@ -103,10 +103,14 @@ test.describe("Level One recap", () => {
       expect(
         await redis.pexpire(redisKeys.game(scenario.gameId), TEST_TTL_MS)
       ).toBe(1)
-      const response = await scenario.aliceSession.post(
+      const aliceResponse = await scenario.aliceSession.post(
         gameApiPaths.levelOneDone(scenario.gameId)
       )
-      expect(response.status()).toBe(200)
+      expect(aliceResponse.status()).toBe(200)
+      const bobResponse = await scenario.bobSession.post(
+        gameApiPaths.levelOneDone(scenario.gameId)
+      )
+      expect(bobResponse.status()).toBe(200)
     }
 
     test("propagates the TTL to the Level Two hash and team hash", async () => {

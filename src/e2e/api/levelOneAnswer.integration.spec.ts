@@ -79,6 +79,18 @@ async function createMultiTeamLevelOneScenario(playwright: PlaywrightTestHost) {
     ).toBe(200)
   }
 
+  const redis = createTestRedisClient()
+  const now = Date.now()
+  await redis.hset(
+    redisKeys.levelOne(fixture.gameId),
+    "roundStartedAt",
+    new Date(now - 16_000).toISOString(),
+    "roundEndsAt",
+    new Date(now - 1_000).toISOString()
+  )
+  await gameRead(fixture.session, fixture.gameId)
+  await redis.quit()
+
   return {
     ...fixture,
     playerSessions,
@@ -390,11 +402,9 @@ test.describe("Level One answers", () => {
         .post(gameApiPaths.levelOneAnswer(multiTeam.gameId), {
           data: { answer: finalLyric.answers[0] },
         })
-      expect(retry.status()).toBe(200)
+      expect(retry.status()).toBe(410)
       await expect(retry.json()).resolves.toMatchObject({
-        correct: false,
-        award: 0,
-        teamScore: 650,
+        error: "ROUND_EXPIRED",
       })
       const retriedState = await gameRead(multiTeam.session, multiTeam.gameId)
       expect(

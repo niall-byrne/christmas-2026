@@ -116,6 +116,7 @@ test.describe("Level One deadline boundaries", () => {
             new Date(deadline).toISOString()
           )
           if (action === "next") {
+            await redis.del(`${playerKey}:active`)
             await redis.del(`${playerKey}:permutation`)
             await redis.rpush(
               `${playerKey}:permutation`,
