@@ -76,7 +76,7 @@ export interface LevelTwoAssetManifest {
 }
 
 export const LEVEL_TWO_TUNING = {
-  countdownDurationMs: 3_000,
+  countdownDurationMs: 15_000,
   roundDurationMs: 120_000,
   laneMinX: 0,
   laneMaxX: 100,

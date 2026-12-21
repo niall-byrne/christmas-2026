@@ -45,6 +45,10 @@ export const lobbyCopy = {
   close: "Close",
   countdownPrefix: "Game starts in",
   countdownSeconds: (seconds: number) => `${seconds} seconds`,
+  countdownConsensus: (seconds: number) =>
+    `Lobby consensus reached. Game starts in ${seconds} seconds.`,
+  countdownAnnouncement: (seconds: number) =>
+    `Game starts in ${seconds} seconds.`,
   countdownSecondsLabel: "seconds",
   consensusBreak: "Countdown cancelled because lobby readiness changed.",
   gameStarted: "Game already started",

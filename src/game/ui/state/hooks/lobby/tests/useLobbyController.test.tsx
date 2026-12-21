@@ -838,21 +838,31 @@ describe("useLobbyController", () => {
         useLobbyController(TEST_FIXTURES.gameId, null)
       ) as HookResult
       await waitFor(() => {
-        if (hook.result.current.countdown !== 3)
+        if (hook.result.current.countdown !== 15)
           throw new Error("Lobby countdown has not started")
       })
     })
 
-    it("starts a 3-second countdown", () => {
-      expect(hook.result.current.countdown).toBe(3)
+    it("starts a 15-second countdown with a non-excessive announcement cadence", async () => {
+      expect(hook.result.current.countdown).toBe(15)
+
+      await waitFor(
+        () => {
+          if (hook.result.current.countdown !== 10)
+            throw new Error("Countdown has not reached ten seconds")
+        },
+        { timeout: 7_000 }
+      )
+
+      expect(hook.result.current.countdown).toBe(10)
       expect(hook.result.current.countdownAnnouncement).toBe(
-        "Lobby consensus reached. Game starts in 3 seconds."
+        "Game starts in 10 seconds."
       )
       expect(gameSoundEvents.countdownTick).toHaveBeenCalledWith(
         TEST_FIXTURES.gameId,
-        3
+        10
       )
-    })
+    }, 8_000)
   })
 
   describe("when consensus breaks during the countdown", () => {
@@ -865,7 +875,7 @@ describe("useLobbyController", () => {
         useLobbyController(TEST_FIXTURES.gameId, null)
       ) as HookResult
       await waitFor(() => {
-        if (hook.result.current.countdown !== 3)
+        if (hook.result.current.countdown !== 15)
           throw new Error("Lobby countdown has not started")
       })
       useGameStateMock.mockReturnValue(

@@ -14,7 +14,7 @@ export const GAME_COMPLETE_LEVEL = 3 as const
 export const GAME_COMPLETE_TTL_SECONDS = 86_400 as const
 
 export const LOBBY_TUNING = {
-  countdownDurationMs: 3_000,
+  countdownDurationMs: 15_000,
 } as const
 
 export type ActiveGameLevel = LessThan<typeof GAME_COMPLETE_LEVEL>

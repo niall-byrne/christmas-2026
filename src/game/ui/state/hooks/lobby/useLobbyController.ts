@@ -1,9 +1,11 @@
 "use client"
 
-import { LOBBY_TUNING } from "@/contracts/game/api/data/game"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ApiErrorCode } from "@/contracts/game/api/data/error"
-import type { GameReadResponse } from "@/contracts/game/api/data/game"
+import {
+  LOBBY_TUNING,
+  type GameReadResponse,
+} from "@/contracts/game/api/data/game"
 import type { PlayerRemovalVoteStatusResponse } from "@/contracts/game/api/data/player"
 import { gameClientState } from "@/game/ui/state/clientState"
 import { useGameState } from "@/game/ui/state/hooks/useGameState"
@@ -405,17 +407,15 @@ export function useLobbyController(
   )
 
   useEffect(() => {
+    const countdownSeconds = LOBBY_TUNING.countdownDurationMs / 1000
     if (!consensus) {
       const clearTimer = window.setTimeout(() => setCountdown(null), 0)
       return () => window.clearTimeout(clearTimer)
     }
 
-    const countdownSeconds = LOBBY_TUNING.countdownDurationMs / 1000
     const startTimer = window.setTimeout(() => {
       setCountdown(countdownSeconds)
-      setCountdownAnnouncement(
-        `Lobby consensus reached. Game starts in ${countdownSeconds} seconds.`
-      )
+      setCountdownAnnouncement(lobbyCopy.countdownConsensus(countdownSeconds))
       gameSoundEvents.countdownTick(gameId, countdownSeconds)
     }, 0)
     const startedAt = Date.now()
@@ -430,8 +430,8 @@ export function useLobbyController(
         gameSoundEvents.countdownTick(gameId, remaining)
         lastSoundCountdown = remaining
       }
-      if (remaining === 2 || remaining === 1)
-        setCountdownAnnouncement(`Game starts in ${remaining} seconds.`)
+      if (remaining === 10 || remaining === 5)
+        setCountdownAnnouncement(lobbyCopy.countdownAnnouncement(remaining))
       if (remaining === 0) {
         window.clearInterval(timer)
         void (async () => {

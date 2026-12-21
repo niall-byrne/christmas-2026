@@ -109,9 +109,9 @@ test.describe("Lobby game start UI", () => {
       await page.clock.install()
       await ui.readinessButton.click()
       await expect(ui.countdownLabel).toBeVisible()
-      await expect(ui.countdownValue).toContainText("3")
-      await page.clock.fastForward(4_000)
-      await expect(ui.gameStartedHeading).toBeVisible()
+      await expect(ui.countdownValue).toContainText("15")
+      await page.clock.fastForward(16_000)
+      await expect(ui.levelOneInstructions).toBeVisible()
     })
 
     test("shows the game-start game-update toast", async ({ page }) => {
@@ -126,10 +126,8 @@ test.describe("Lobby game start UI", () => {
       ).toBeVisible()
     })
 
-    test("explains that new players can no longer join", async ({ page }) => {
-      await expect(
-        page.getByText(/New players can no longer join\./)
-      ).toBeVisible()
+    test("shows Level One instructions to a participating player", async () => {
+      await expect(ui.levelOneInstructions).toBeVisible()
     })
 
     test("shows the started-game notice to a newcomer opening the game", async ({
@@ -154,15 +152,15 @@ test.describe("Lobby game start UI", () => {
     await page.clock.install()
     await ui.readinessButton.click()
     await expect(ui.countdownLabel).toBeVisible()
-    await expect(ui.countdownValue).toContainText("3")
+    await expect(ui.countdownValue).toContainText("15")
     const countdownDialog = ui.countdownLabel.locator(
       "xpath=ancestor::*[@role='dialog']"
     )
     await expect(countdownDialog).toBeVisible()
 
-    await page.clock.fastForward(4_000)
+    await page.clock.fastForward(16_000)
 
-    await expect(ui.gameStartedHeading).toBeVisible()
+    await expect(ui.levelOneInstructions).toBeVisible()
   })
 
   test("cancels the countdown when readiness breaks and restarts after recovery", async ({
@@ -179,7 +177,7 @@ test.describe("Lobby game start UI", () => {
 
     await page.clock.install()
     await ui.readinessButton.click()
-    await expect(ui.countdownValue).toContainText("3")
+    await expect(ui.countdownValue).toContainText("15")
 
     const withdrawResponse = await bobSession.delete(
       gameApiPaths.ready(fixture.gameId)
@@ -191,7 +189,7 @@ test.describe("Lobby game start UI", () => {
       gameApiPaths.ready(fixture.gameId)
     )
     expect(restoreResponse.status()).toBe(200)
-    await expect(ui.countdownValue).toContainText("3")
+    await expect(ui.countdownValue).toContainText("15")
   })
 
   test("keeps the countdown running and recovers snapshots during an SSE interruption", async ({
@@ -205,7 +203,7 @@ test.describe("Lobby game start UI", () => {
       true
     )
     await ui.readinessButton.click()
-    await expect(ui.countdownValue).toContainText("3")
+    await expect(ui.countdownValue).toContainText("15")
 
     const recoveredSnapshot = page.waitForRequest((request) => {
       const requestUrl = new URL(request.url())
@@ -244,14 +242,14 @@ test.describe("Lobby game start UI", () => {
 
     await page.clock.install()
     await ui.readinessButton.click()
-    await expect(ui.countdownValue).toContainText("3")
-    await page.clock.fastForward(4_000)
+    await expect(ui.countdownValue).toContainText("15")
+    await page.clock.fastForward(16_000)
 
-    await expect(ui.countdownValue).toContainText("3")
+    await expect(ui.countdownValue).toContainText("15")
     await expect(ui.gameStartedHeading).toBeHidden()
-    await page.clock.fastForward(4_000)
+    await page.clock.fastForward(16_000)
 
-    await expect(ui.gameStartedHeading).toBeVisible()
+    await expect(ui.levelOneInstructions).toBeVisible()
   })
 
   test("shows a retry state after a non-conflict start failure", async ({
@@ -275,15 +273,15 @@ test.describe("Lobby game start UI", () => {
 
     await page.clock.install()
     await ui.readinessButton.click()
-    await expect(ui.countdownValue).toContainText("3")
-    await page.clock.fastForward(4_000)
+    await expect(ui.countdownValue).toContainText("15")
+    await page.clock.fastForward(16_000)
 
     await expect(ui.alert("The lobby is out of sync. Try again.")).toBeVisible()
     await expect(ui.countdownLabel).toBeHidden()
     await ui.retryButton.click()
 
-    await expect(ui.countdownValue).toContainText("3")
-    await page.clock.fastForward(4_000)
-    await expect(ui.gameStartedHeading).toBeVisible()
+    await expect(ui.countdownValue).toContainText("15")
+    await page.clock.fastForward(16_000)
+    await expect(ui.levelOneInstructions).toBeVisible()
   })
 })

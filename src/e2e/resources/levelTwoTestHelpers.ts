@@ -4,6 +4,7 @@ import { createLevelOneScenario } from "@/e2e/resources/levelOneTestHelpers"
 import { createTestRedisClient } from "@/e2e/resources/redis"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { gameRead } from "@/e2e/resources/games"
+import { LEVEL_TWO_TUNING } from "@/contracts/game/api/data/levelTwo"
 
 const TEST_FIXTURES = {
   levelOneRoundStartedAt: "2020-01-01T00:00:00.000Z",
@@ -91,7 +92,7 @@ export async function startLevelTwoRound(scenario: LevelTwoScenario) {
     "roundStatus",
     "level_countdown",
     "roundStartedAt",
-    new Date(now - 3_000).toISOString(),
+    new Date(now - LEVEL_TWO_TUNING.countdownDurationMs).toISOString(),
     "roundEndsAt",
     new Date(now).toISOString(),
     "completedAt",

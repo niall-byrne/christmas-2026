@@ -89,10 +89,9 @@ export const GameLobbyTransitionBodySchema = z
 export const GameUpdateGenericBodySchema = z
   .object({
     level: z
-      .union(
-        [z.literal(0), z.literal(2), z.literal(3), z.literal(4), z.literal(5)],
-        { error: ApiErrorCode.INVALID_LEVEL }
-      )
+      .union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)], {
+        error: ApiErrorCode.INVALID_LEVEL,
+      })
       .optional(),
     name: GameNameSchema.optional(),
   })

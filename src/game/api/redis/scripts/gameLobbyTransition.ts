@@ -1,6 +1,5 @@
 import "server-only"
 import { ApiErrorCode } from "@/contracts/game/api/data"
-import { LEVEL_TWO_TUNING } from "@/contracts/game/api/data/levelTwo"
 import { gameMutationValidation } from "@/game/api/redis/scripts/mutationValidation"
 import { GAME_SCRIPT_RESULT } from "@/game/api/redis/scripts/resultCodes"
 
@@ -15,7 +14,7 @@ enum LobbyReadyState {
 
 enum LobbyLevel {
   LOBBY = "0",
-  STARTED = "2",
+  STARTED = "1",
 }
 
 enum LobbyStartInvalidStateReason {
@@ -205,7 +204,6 @@ export const gameLobbyTransitionScript = `
   local levelOneKey = gameKey .. ":level:1"
   redis.call("DEL", levelOneKey)
   redis.call("DEL", levelOneKey .. ":ready")
-  redis.call("DEL", levelOneKey .. ":done")
   redis.call("HSET", levelOneKey,
     "roundStatus", "level_instructions",
     "roundStartedAt", "",
@@ -225,42 +223,6 @@ export const gameLobbyTransitionScript = `
       playerLevelKey .. ":answered",
       playerLevelKey .. ":permutation")
   end
-
-  local levelTwoKey = gameKey .. ":level:2"
-  redis.call("DEL", levelTwoKey)
-  redis.call("DEL", levelTwoKey .. ":ready")
-  redis.call("HSET", levelTwoKey,
-    "roundStatus", "level_instructions",
-    "roundStartedAt", "",
-    "roundEndsAt", "",
-    "completedAt", "")
-  for _, playerId in ipairs(claimedIds) do
-    redis.call("HSET", levelTwoKey, "readiness:" .. playerId, "false")
-  end
-  for _, teamId in ipairs(teamIds) do
-    redis.call("HSET", levelTwoKey .. ":team:" .. teamId,
-      "planterPlayerId", "",
-      "decoratorPlayerId", "",
-      "levelTwoPoints", "0",
-      "remainingExpensiveOrnaments", "${LEVEL_TWO_TUNING.startingExpensiveOrnaments}",
-      "lastDropAt", "",
-      "treePositionX", "${LEVEL_TWO_TUNING.laneMinX}",
-      "treeMode", "idle",
-      "treePlantReadyAt", "",
-      "treeStationarySince", "",
-      "treeTackledUntil", "",
-      "treeLastMovedAt", "",
-      "treeLastUpdatedAt", "",
-      "treeSyncGraceRemaining", "${LEVEL_TWO_TUNING.positionGracePxOrLanePct}",
-      "dogStatus", "hidden",
-      "dogPositionX", "${LEVEL_TWO_TUNING.laneMaxX}",
-      "dogSpawnedAt", "",
-      "dogLastUpdatedAt", "",
-      "dogSyncGraceRemaining", "${LEVEL_TWO_TUNING.positionGracePxOrLanePct}",
-      "hungOrnaments", "[]",
-      "activeDrops", "[]")
-  end
-
   local revision = redis.call("HINCRBY", gameKey, "revision", 1)
 
   return { "${GAME_SCRIPT_RESULT.SUCCESS}", revision }

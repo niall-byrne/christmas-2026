@@ -137,7 +137,7 @@ describe("LevelTwoInstructionsScreen", () => {
       if (!levelTwo) throw new Error("Missing Level Two snapshot")
       levelTwo.roundStatus = "level_countdown"
       levelTwo.roundStartedAt = "2026-01-01T00:00:00.000Z"
-      levelTwo.roundEndsAt = "2026-01-01T00:00:03.000Z"
+      levelTwo.roundEndsAt = "2026-01-01T00:00:15.000Z"
       levelTwo.teamsById["team-a"].decoratorPlayerId = "bob"
 
       renderScreen(snapshot)
