@@ -4,6 +4,7 @@ import {
   render,
   screen,
   within,
+  waitFor,
 } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
@@ -139,6 +140,7 @@ describe("GameOverScreen integration", () => {
 
   afterEach(() => {
     cleanup()
+    vi.unstubAllGlobals()
     cardRevealedMock.mockReset()
     bonusCardDeliveredMock.mockReset()
   })
@@ -207,6 +209,106 @@ describe("GameOverScreen integration", () => {
         { key: "Home" }
       )
       expect(teamScoresTab.getAttribute("aria-selected")).toBe("true")
+    })
+  })
+
+  describe("when Play Again is requested", () => {
+    beforeEach(() => {
+      render(
+        <GameOverScreen
+          gameId={TEST_FIXTURES.gameId}
+          snapshot={snapshot}
+          hasPlayerIdentity
+        />
+      )
+      fireEvent.click(screen.getByRole("button", { name: "Play Again" }))
+    })
+
+    it("opens the password dialog", () => {
+      expect(screen.getByRole("dialog", { name: "Play Again" })).toBeTruthy()
+      expect(screen.getByLabelText("New room password")).toBeTruthy()
+      expect(
+        screen.getByRole("button", { name: "Create New Game" })
+      ).toBeTruthy()
+      expect(
+        screen.getByLabelText("New room password").getAttribute("maxlength")
+      ).toBe("128")
+    })
+
+    describe("when the API returns an invalid game ID", () => {
+      beforeEach(async () => {
+        vi.stubGlobal(
+          "fetch",
+          vi.fn().mockResolvedValue(
+            new Response(JSON.stringify({ gameId: "invalid" }), {
+              status: 201,
+              headers: { "Content-Type": "application/json" },
+            })
+          )
+        )
+        fireEvent.change(screen.getByLabelText("New room password"), {
+          target: { value: "new-password" },
+        })
+        fireEvent.click(screen.getByRole("button", { name: "Create New Game" }))
+      })
+
+      it("shows an invalid-game-ID error", async () => {
+        await waitFor(() => {
+          expect(screen.getByRole("alert").textContent).toBe(
+            "The game was created, but its ID was invalid."
+          )
+        })
+      })
+    })
+
+    describe("when the API request fails", () => {
+      beforeEach(async () => {
+        vi.stubGlobal(
+          "fetch",
+          vi.fn().mockResolvedValue(
+            new Response(
+              JSON.stringify({ message: "Could not create the rematch." }),
+              {
+                status: 503,
+                headers: { "Content-Type": "application/json" },
+              }
+            )
+          )
+        )
+        fireEvent.change(screen.getByLabelText("New room password"), {
+          target: { value: "new-password" },
+        })
+        fireEvent.click(screen.getByRole("button", { name: "Create New Game" }))
+      })
+
+      it("shows the server error and keeps the dialog open", async () => {
+        await waitFor(() => {
+          expect(screen.getByRole("alert").textContent).toBe(
+            "Could not create the rematch."
+          )
+        })
+        expect(screen.getByRole("dialog", { name: "Play Again" })).toBeTruthy()
+      })
+    })
+
+    describe("when the password is blank", () => {
+      it("keeps rematch creation disabled", () => {
+        expect(
+          screen
+            .getByRole("button", { name: "Create New Game" })
+            .hasAttribute("disabled")
+        ).toBe(true)
+      })
+    })
+
+    describe("when the rematch dialog is cancelled", () => {
+      beforeEach(() => {
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+      })
+
+      it("closes the dialog", () => {
+        expect(screen.queryByRole("dialog", { name: "Play Again" })).toBeNull()
+      })
     })
   })
 

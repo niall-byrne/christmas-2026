@@ -173,6 +173,14 @@ export class GameState {
               bonusCard: rootHash.bonus_card ?? "",
               cards,
               ...completionProjection,
+              ...(rootHash.rematch_game_id && rootHash.rematch_password
+                ? {
+                    rematch: {
+                      gameId: rootHash.rematch_game_id,
+                      password: rootHash.rematch_password,
+                    },
+                  }
+                : {}),
             },
           },
         }),

@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, type KeyboardEvent } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
 import { GameMessagingPanel } from "@/game/ui/components/common/GameMessagingPanel"
@@ -13,6 +13,9 @@ import { TeamScoresPanel } from "@/game/ui/components/levelThree/screens/TeamSco
 import { CardDeliveryPanel } from "@/game/ui/components/levelThree/screens/CardDeliveryPanel"
 import { BonusCardDeliveryPanel } from "@/game/ui/components/levelThree/screens/BonusCardDeliveryPanel"
 import { levelThreeCopy } from "@/game/ui/strings/levelThree"
+import { Button } from "@/ui/components/primitives/button"
+import { PlayAgainDialog } from "@/game/ui/components/levelThree/screens/PlayAgainDialog"
+import { buildPlayAgainUrl } from "@/game/ui/components/levelThree/playAgainUrl"
 
 export function GameOverScreen({
   gameId,
@@ -32,6 +35,21 @@ export function GameOverScreen({
     cards: completion?.cards ?? [],
   })
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const rematchRedirected = useRef(false)
+  const [playAgainOpen, setPlayAgainOpen] = useState(false)
+
+  useEffect(() => {
+    const rematch = completion?.rematch
+    if (!rematch || rematchRedirected.current) return
+
+    rematchRedirected.current = true
+    const url = buildPlayAgainUrl(
+      window.location.origin,
+      rematch.gameId,
+      rematch.password
+    )
+    if (url) window.location.assign(url)
+  }, [completion])
 
   if (!completion) return null
 
@@ -61,6 +79,15 @@ export function GameOverScreen({
   return (
     <GameScreenShell title={levelThreeCopy.title} identityLabel={identityLabel}>
       <section aria-label={levelThreeCopy.finaleLabel}>
+        <div className="mb-5 flex justify-end">
+          <Button
+            type="button"
+            className="min-h-12"
+            onClick={() => setPlayAgainOpen(true)}
+          >
+            Play Again
+          </Button>
+        </div>
         <div
           role="tablist"
           aria-label={levelThreeCopy.tabListLabel}
@@ -128,6 +155,12 @@ export function GameOverScreen({
           {controller.cardAnnouncement}
         </p>
       </section>
+      {playAgainOpen && (
+        <PlayAgainDialog
+          gameId={gameId}
+          onClose={() => setPlayAgainOpen(false)}
+        />
+      )}
       <GameMessagingPanel
         gameId={gameId}
         hasPlayerIdentity={hasPlayerIdentity}

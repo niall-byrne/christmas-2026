@@ -35,6 +35,17 @@ export interface GameCreateResponse {
   level: GameLevel
 }
 
+// POST /api/v1/games/[gameId]/rematch
+export interface GameRematchRequest {
+  password: string
+}
+
+interface GameRematchResponse {
+  gameId: string
+  name: string
+  level: typeof GAME_LOBBY_LEVEL
+}
+
 // POST /api/v1/games/[gameId]/join
 export interface GameJoinRequest {
   password: string
@@ -62,6 +73,11 @@ export interface TeamStanding {
   isWinner: boolean
 }
 
+interface GameRematchState {
+  gameId: string
+  password: string
+}
+
 interface GameCompletionState {
   bonusCard: string
   cards: CardState[]
@@ -69,6 +85,7 @@ interface GameCompletionState {
   bonusCardWinner: {
     teamIds: string[]
   }
+  rematch?: GameRematchState
 }
 
 interface GameLobbyState {

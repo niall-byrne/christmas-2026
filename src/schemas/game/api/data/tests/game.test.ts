@@ -9,6 +9,7 @@ import {
   GameLevelSchema,
   GamePasswordSchema,
   GameCreateBodySchema,
+  GameRematchBodySchema,
   GameJoinBodySchema,
   GameUpdateBodySchema,
   GameParamsSchema,
@@ -172,6 +173,42 @@ describe("game schemas", () => {
       }
     })
   })
+  describe("GameRematchBodySchema", () => {
+    describe("when a valid rematch password is submitted", () => {
+      it("trims and accepts the password", () => {
+        const result = GameRematchBodySchema.safeParse({
+          password: "  santa  ",
+        })
+        expect(result.success).toBe(true)
+        if (result.success) {
+          expect(result.data).toEqual({ password: "santa" })
+        }
+      })
+    })
+
+    describe("when the rematch password is missing or blank", () => {
+      it("rejects missing password", () => {
+        const result = GameRematchBodySchema.safeParse({})
+        expect(result.success).toBe(false)
+        if (!result.success) {
+          expect(result.error.issues[0]?.message).toBe(
+            ApiErrorCode.INVALID_GAME_PASSWORD
+          )
+        }
+      })
+
+      it("rejects blank password", () => {
+        const result = GameRematchBodySchema.safeParse({ password: "   " })
+        expect(result.success).toBe(false)
+        if (!result.success) {
+          expect(result.error.issues[0]?.message).toBe(
+            ApiErrorCode.INVALID_GAME_PASSWORD
+          )
+        }
+      })
+    })
+  })
+
   describe("GameJoinBodySchema", () => {
     it("parses valid password and trims whitespace", () => {
       const result = GameJoinBodySchema.safeParse({ password: "  santa  " })

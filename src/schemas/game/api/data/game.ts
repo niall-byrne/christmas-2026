@@ -6,6 +6,7 @@ import {
   type ActiveGameLevel,
   type GameLevel,
   type GameJoinRequest,
+  type GameRematchRequest,
   type GameReadResponse,
   type GameUpdateRequest,
 } from "@/contracts/game/api/data"
@@ -66,6 +67,10 @@ export const GameCreateBodySchema = z.object({
   password: GamePasswordSchema,
   bonusCard: BonusCardSchema,
   cards: GameCardsSchema,
+})
+
+export const GameRematchBodySchema: z.ZodType<GameRematchRequest> = z.object({
+  password: GamePasswordSchema,
 })
 
 export const GameJoinBodySchema: z.ZodType<GameJoinRequest> = z.object({
@@ -195,6 +200,13 @@ const CompletedGameSnapshotSchema = SnapshotBaseSchema.extend({
             teamIds: z.array(TeamIdSchema),
           })
           .strict(),
+        rematch: z
+          .object({
+            gameId: GameIdSchema,
+            password: GamePasswordSchema,
+          })
+          .strict()
+          .optional(),
       })
       .strict(),
   }).strict(),
