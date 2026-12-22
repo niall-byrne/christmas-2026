@@ -1,1 +1,1 @@
-npm run lint:staged && npm run typecheck && npm run knip
+npm run audit:prod && npm run lint:staged && npm run typecheck && npm run knip
