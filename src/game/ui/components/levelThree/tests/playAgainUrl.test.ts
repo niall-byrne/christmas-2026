@@ -16,7 +16,7 @@ describe("buildPlayAgainUrl", () => {
           "Rudolph & Sleigh"
         )
       ).toBe(
-        "https://christmas.example/play/aaaaaaaaaaaaaaaaaaaaaaaa?password=Rudolph+%26+Sleigh"
+        "https://christmas.example/play/game/aaaaaaaaaaaaaaaaaaaaaaaa?password=Rudolph+%26+Sleigh"
       )
     })
   })

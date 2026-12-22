@@ -8,7 +8,7 @@ export function buildPlayAgainUrl(
   if (!GameIdSchema.safeParse(gameId).success) return null
   if (!GamePasswordSchema.safeParse(password).success) return null
 
-  const url = new URL(`/play/${encodeURIComponent(gameId)}`, origin)
+  const url = new URL(`/play/game/${encodeURIComponent(gameId)}`, origin)
   url.searchParams.set("password", password.trim())
   return url.toString()
 }

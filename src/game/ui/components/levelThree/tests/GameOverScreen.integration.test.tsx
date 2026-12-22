@@ -261,6 +261,33 @@ describe("GameOverScreen integration", () => {
       })
     })
 
+    describe("when the API returns malformed success JSON", () => {
+      beforeEach(() => {
+        vi.stubGlobal(
+          "fetch",
+          vi.fn().mockResolvedValue(
+            new Response("not-json", {
+              status: 201,
+              headers: { "Content-Type": "application/json" },
+            })
+          )
+        )
+        fireEvent.change(screen.getByLabelText("New room password"), {
+          target: { value: "new-password" },
+        })
+        fireEvent.click(screen.getByRole("button", { name: "Create New Game" }))
+      })
+
+      it("shows an invalid-response error and keeps the dialog open", async () => {
+        await waitFor(() => {
+          expect(screen.getByRole("alert").textContent).toBe(
+            "The game was created, but its response was invalid."
+          )
+        })
+        expect(screen.getByRole("dialog", { name: "Play Again" })).toBeTruthy()
+      })
+    })
+
     describe("when the API request fails", () => {
       beforeEach(async () => {
         vi.stubGlobal(

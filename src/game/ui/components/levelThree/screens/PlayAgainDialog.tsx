@@ -4,7 +4,6 @@ import { useState, type FormEvent } from "react"
 import { Button } from "@/ui/components/primitives/button"
 import { Input } from "@/ui/components/primitives/input"
 import { GameModal } from "@/game/ui/components/common/GameModal"
-import { buildPlayAgainUrl } from "@/game/ui/components/levelThree/playAgainUrl"
 
 async function responseError(response: Response) {
   try {
@@ -23,9 +22,11 @@ async function responseError(response: Response) {
 
 export function PlayAgainDialog({
   gameId,
+  onCreated,
   onClose,
 }: {
   gameId: string
+  onCreated: (gameId: string, password: string) => boolean
   onClose: () => void
 }) {
   const [password, setPassword] = useState("")
@@ -36,6 +37,7 @@ export function PlayAgainDialog({
     event.preventDefault()
     if (inFlight || !password.trim()) return
 
+    const normalizedPassword = password.trim()
     setInFlight(true)
     setError(null)
     try {
@@ -44,12 +46,17 @@ export function PlayAgainDialog({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ password: password.trim() }),
+          body: JSON.stringify({ password: normalizedPassword }),
         }
       )
       if (!response.ok) throw new Error(await responseError(response))
 
-      const created: unknown = await response.json()
+      let created: unknown
+      try {
+        created = await response.json()
+      } catch {
+        throw new Error("The game was created, but its response was invalid.")
+      }
       if (
         typeof created !== "object" ||
         created === null ||
@@ -59,13 +66,9 @@ export function PlayAgainDialog({
         throw new Error("The game was created, but its ID was invalid.")
       }
 
-      const url = buildPlayAgainUrl(
-        window.location.origin,
-        created.gameId,
-        password
-      )
-      if (!url) throw new Error("The game was created, but its ID was invalid.")
-      window.location.assign(url)
+      if (!onCreated(created.gameId, normalizedPassword)) {
+        throw new Error("The game was created, but its ID was invalid.")
+      }
     } catch (caught) {
       setError(
         caught instanceof Error

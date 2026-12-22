@@ -1,6 +1,12 @@
 "use client"
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
 import { GameMessagingPanel } from "@/game/ui/components/common/GameMessagingPanel"
@@ -38,18 +44,27 @@ export function GameOverScreen({
   const rematchRedirected = useRef(false)
   const [playAgainOpen, setPlayAgainOpen] = useState(false)
 
+  const redirectToRematch = useCallback(
+    (rematchGameId: string, password: string) => {
+      if (rematchRedirected.current) return true
+      const url = buildPlayAgainUrl(
+        window.location.origin,
+        rematchGameId,
+        password
+      )
+      if (!url) return false
+
+      rematchRedirected.current = true
+      window.location.assign(url)
+      return true
+    },
+    []
+  )
+
   useEffect(() => {
     const rematch = completion?.rematch
-    if (!rematch || rematchRedirected.current) return
-
-    rematchRedirected.current = true
-    const url = buildPlayAgainUrl(
-      window.location.origin,
-      rematch.gameId,
-      rematch.password
-    )
-    if (url) window.location.assign(url)
-  }, [completion])
+    if (rematch) redirectToRematch(rematch.gameId, rematch.password)
+  }, [completion, redirectToRematch])
 
   if (!completion) return null
 
@@ -158,6 +173,7 @@ export function GameOverScreen({
       {playAgainOpen && (
         <PlayAgainDialog
           gameId={gameId}
+          onCreated={redirectToRematch}
           onClose={() => setPlayAgainOpen(false)}
         />
       )}

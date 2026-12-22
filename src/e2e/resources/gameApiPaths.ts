@@ -8,6 +8,9 @@ export const gameApiPaths = {
   message(gameId: string) {
     return `/api/v1/games/${gameId}/messages`
   },
+  rematch(gameId: string) {
+    return `/api/v1/games/${gameId}/rematch`
+  },
   team(gameId: string, teamId: string) {
     return `/api/v1/games/${gameId}/teams/${teamId}`
   },

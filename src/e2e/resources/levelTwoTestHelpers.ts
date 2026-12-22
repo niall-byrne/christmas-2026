@@ -1,3 +1,4 @@
+import { expect } from "@playwright/test"
 import type { PlaywrightTestHost } from "@/e2e/resources/api"
 import { gameApiPaths } from "@/e2e/resources/gameApiPaths"
 import { createLevelOneScenario } from "@/e2e/resources/levelOneTestHelpers"
@@ -62,6 +63,46 @@ export async function createLevelTwoScenario(
       await scenario.dispose()
     },
   }
+}
+
+async function completeLevelTwoScenario(scenario: LevelTwoScenario) {
+  const now = Date.now()
+  await scenario.redis.hset(
+    redisKeys.levelTwo(scenario.gameId),
+    "roundStatus",
+    "level_complete",
+    "roundStartedAt",
+    new Date(now - 120_000).toISOString(),
+    "roundEndsAt",
+    new Date(now).toISOString(),
+    "completedAt",
+    new Date(now).toISOString()
+  )
+  await gameRead(scenario.roomSession, scenario.gameId)
+
+  const aliceResponse = await scenario.aliceSession.post(
+    gameApiPaths.levelTwoDone(scenario.gameId)
+  )
+  expect(aliceResponse.status()).toBe(200)
+
+  const bobResponse = await scenario.bobSession.post(
+    gameApiPaths.levelTwoDone(scenario.gameId)
+  )
+  expect(bobResponse.status()).toBe(200)
+  expect(await bobResponse.json()).toEqual({ currentLevel: 3 })
+
+  const snapshot = await gameRead(scenario.roomSession, scenario.gameId)
+  expect(snapshot.game.currentLevel).toBe(3)
+  return snapshot
+}
+
+export async function createCompletedGameScenario(
+  playwright: PlaywrightTestHost
+) {
+  const scenario = await createLevelTwoScenario(playwright)
+  await startLevelTwoRound(scenario)
+  const snapshot = await completeLevelTwoScenario(scenario)
+  return { ...scenario, snapshot }
 }
 
 export async function assignLevelTwoRoles(scenario: LevelTwoScenario) {
