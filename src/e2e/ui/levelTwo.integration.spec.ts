@@ -299,7 +299,7 @@ test.describe("Level Two UI", () => {
         page.getByRole("heading", { name: "Tree Decorating Recap" })
       ).toBeVisible()
       await expect(
-        page.getByRole("button", { name: "Continue to Level 3" })
+        page.getByRole("button", { name: "Continue to Final Scores" })
       ).toBeVisible()
     })
   })

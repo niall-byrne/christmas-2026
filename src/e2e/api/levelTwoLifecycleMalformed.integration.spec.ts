@@ -439,6 +439,7 @@ test.describe("Level Two lifecycle and malformed state routes", () => {
     let doneStatus: number
     let doneBody: unknown
     let repeatedStatus: number
+    let repeatedBody: unknown
     let revisionBeforeLate: string | null
     let revisionAfterLate: string | null
     let revisionBeforeDone: string | null
@@ -497,11 +498,11 @@ test.describe("Level Two lifecycle and malformed state routes", () => {
         "revision"
       )
 
-      repeatedStatus = (
-        await scenario.bobSession.post(
-          gameApiPaths.levelTwoDone(scenario.gameId)
-        )
-      ).status()
+      const repeated = await scenario.bobSession.post(
+        gameApiPaths.levelTwoDone(scenario.gameId)
+      )
+      repeatedStatus = repeated.status()
+      repeatedBody = await repeated.json()
       revisionAfterRepeated = await scenario.redis.hget(
         redisKeys.game(scenario.gameId),
         "revision"
@@ -517,11 +518,12 @@ test.describe("Level Two lifecycle and malformed state routes", () => {
       expect(lateStatus).toBe(410)
       expect(state.levels[2]!.roundStatus).toBe("level_complete")
       expect(doneStatus).toBe(200)
-      expect(doneBody).toEqual({ currentLevel: 3 })
+      expect(doneBody).toEqual({ currentLevel: 2 })
       expect(repeatedStatus).toBe(200)
+      expect(repeatedBody).toEqual({ currentLevel: 3 })
       expect(Number(revisionAfterLate)).toBe(Number(revisionBeforeLate) + 1)
       expect(Number(revisionAfterDone)).toBe(Number(revisionBeforeDone) + 1)
-      expect(revisionAfterRepeated).toBe(revisionAfterDone)
+      expect(Number(revisionAfterRepeated)).toBe(Number(revisionAfterDone) + 1)
       expect(finalState.levels[1]!.roundStatus).toBe("level_complete")
       expect(finalState.levels[2]!.roundStatus).toBe("level_complete")
       expect(finalState.game.currentLevel).toBe(3)

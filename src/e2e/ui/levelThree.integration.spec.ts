@@ -29,6 +29,18 @@ async function openGame(page: Page, gameId: string) {
   await page.goto(url.toString())
 }
 
+async function acknowledgeFinalScores(page: Page, scenario: LevelTwoScenario) {
+  const aliceResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname ===
+        gameApiPaths.levelTwoDone(scenario.gameId)
+  )
+  await page.getByRole("button", { name: "Continue to Final Scores" }).click()
+  await aliceResponse
+  await scenario.bobSession.post(gameApiPaths.levelTwoDone(scenario.gameId))
+}
+
 test.describe("Level Three Game Over UI", () => {
   let scenario: LevelTwoScenario
 
@@ -65,7 +77,7 @@ test.describe("Level Three Game Over UI", () => {
     await expect(
       page.getByRole("heading", { name: "Tree Decorating Recap" })
     ).toBeVisible()
-    await page.getByRole("button", { name: "Continue to Level 3" }).click()
+    await acknowledgeFinalScores(page, scenario)
 
     await expect(
       page.getByRole("heading", { name: "Game Over", level: 1 })
@@ -88,7 +100,7 @@ test.describe("Level Three Game Over UI", () => {
   test("reveals cards by keyboard and supports Reveal All and Hide All", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: "Continue to Level 3" }).click()
+    await acknowledgeFinalScores(page, scenario)
 
     await page.getByRole("tab", { name: "Card Delivery", exact: true }).click()
     const firstCard = page.getByRole("button", {
@@ -117,7 +129,7 @@ test.describe("Level Three Game Over UI", () => {
   test("reveals the bonus winner and excludes unassigned players", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: "Continue to Level 3" }).click()
+    await acknowledgeFinalScores(page, scenario)
 
     await page
       .getByRole("tab", { name: "Bonus Card Delivery", exact: true })
