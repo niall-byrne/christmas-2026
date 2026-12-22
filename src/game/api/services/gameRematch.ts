@@ -33,6 +33,19 @@ export class GameRematchService implements GameApiService<
 > {
   constructor(private readonly client = RedisClient.getClient()) {}
 
+  private async publishRematchNotification(input: GameRematchInput) {
+    await this.client.hincrby(redisKeys.game(input.gameId), "revision", 1)
+    const snapshot = await new GameReadService().execute({
+      gameId: input.gameId,
+      logger: input.logger,
+    })
+    await new GameStatePublishService().execute({
+      gameId: input.gameId,
+      logger: input.logger,
+      snapshot,
+    })
+  }
+
   private async waitForRematch(
     input: GameRematchInput,
     snapshotName: string
@@ -69,6 +82,7 @@ export class GameRematchService implements GameApiService<
     }
 
     if (snapshot.game.completion.rematch) {
+      await this.publishRematchNotification(input)
       return {
         gameId: snapshot.game.completion.rematch.gameId,
         name: snapshot.game.name,
@@ -111,6 +125,7 @@ export class GameRematchService implements GameApiService<
     }
 
     if (reservation[0] === 2) {
+      await this.publishRematchNotification(input)
       return {
         gameId: String(reservation[1]),
         name: snapshot.game.name,
@@ -171,6 +186,7 @@ export class GameRematchService implements GameApiService<
     }
 
     if (rematchUpdated[0] === 2) {
+      await this.publishRematchNotification(input)
       return {
         gameId: String(rematchUpdated[1]),
         name: snapshot.game.name,

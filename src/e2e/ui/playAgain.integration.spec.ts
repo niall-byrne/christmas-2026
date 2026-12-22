@@ -64,6 +64,13 @@ async function rematchGameId(scenario: CompletedScenario) {
   return gameId
 }
 
+async function confirmRematch(page: Page) {
+  await expect(
+    page.getByRole("dialog", { name: "A new game is ready" })
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Join new game" }).click()
+}
+
 async function expectRematchLobby(page: Page, gameId: string) {
   await expect
     .poll(() => new URL(page.url()).pathname)
@@ -102,6 +109,7 @@ test.describe("Play Again UI", () => {
     const response = await responsePromise
     expect(response.status()).toBe(201)
     const gameId = await rematchGameId(scenario)
+    await confirmRematch(page)
 
     await expectRematchLobby(page, gameId)
   })
@@ -146,6 +154,7 @@ test.describe("Play Again UI", () => {
 
       await submitRematch(page)
       const gameId = await rematchGameId(scenario)
+      await Promise.all([confirmRematch(page), confirmRematch(bobPage)])
 
       await Promise.all([
         expectRematchLobby(page, gameId),
@@ -175,10 +184,29 @@ test.describe("Play Again UI", () => {
       const oldGameUrl = new URL(`/play/game/${scenario.gameId}`, E2E_BASE_URL)
       oldGameUrl.searchParams.set("password", TEST_FIXTURES.game.password)
       await page.goto(oldGameUrl.toString())
+      await confirmRematch(page)
       await expectRematchLobby(page, gameId)
     } finally {
       await context.close()
     }
+  })
+
+  test("reopens the rematch confirmation after a second player retries", async ({
+    page,
+  }) => {
+    await submitRematch(page)
+    await rematchGameId(scenario)
+    await page.getByRole("button", { name: "Cancel" }).click()
+
+    const retryResponse = await scenario.bobSession.post(
+      gameApiPaths.rematch(scenario.gameId),
+      { data: { password: TEST_CASE.password } }
+    )
+    expect(retryResponse.status()).toBe(201)
+
+    await expect(
+      page.getByRole("dialog", { name: "A new game is ready" })
+    ).toBeVisible()
   })
 
   test.describe("when the password is blank", () => {

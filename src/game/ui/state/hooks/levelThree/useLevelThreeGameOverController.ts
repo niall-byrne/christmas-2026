@@ -18,10 +18,12 @@ export function useLevelThreeGameOverController({
   gameId,
   cards,
   rematch,
+  rematchRevision,
 }: {
   gameId: string
   cards: CardState[]
   rematch?: { gameId: string; password: string }
+  rematchRevision?: number
 }) {
   const { activeTab, setActiveTab } = useLevelThreeTabs()
   const cardState = useLevelThreeCards({ gameId, cards })
@@ -34,12 +36,17 @@ export function useLevelThreeGameOverController({
     gameId: string
     password: string
   } | null>(null)
-  const [dismissedRematchId, setDismissedRematchId] = useState<string | null>(
+  const [dismissedRematchKey, setDismissedRematchKey] = useState<string | null>(
     null
   )
-  const pendingRematch = createdRematch ?? rematch ?? null
+  const pendingRematch = rematch ?? createdRematch ?? null
+  const pendingRematchKey = rematch
+    ? `${rematch.gameId}:${rematchRevision ?? 0}`
+    : createdRematch
+      ? `created:${createdRematch.gameId}`
+      : null
   const visiblePendingRematch =
-    pendingRematch?.gameId === dismissedRematchId ? null : pendingRematch
+    pendingRematchKey === dismissedRematchKey ? null : pendingRematch
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
 
   const registerTab = useCallback(
@@ -74,7 +81,7 @@ export function useLevelThreeGameOverController({
         return false
       closePlayAgain()
       setCreatedRematch({ gameId: rematchGameId, password })
-      setDismissedRematchId(null)
+      setDismissedRematchKey(null)
       return true
     },
     [closePlayAgain]
@@ -115,7 +122,6 @@ export function useLevelThreeGameOverController({
     pendingRematch: visiblePendingRematch,
     stageRematch,
     confirmRematch,
-    declineRematch: () =>
-      setDismissedRematchId(visiblePendingRematch?.gameId ?? null),
+    declineRematch: () => setDismissedRematchKey(pendingRematchKey),
   }
 }

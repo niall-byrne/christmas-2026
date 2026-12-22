@@ -32,6 +32,7 @@ export function GameOverScreen({
     gameId,
     cards: completion?.cards ?? [],
     rematch: completion?.rematch,
+    rematchRevision: snapshot.game.revision,
   })
   if (!completion) return null
 

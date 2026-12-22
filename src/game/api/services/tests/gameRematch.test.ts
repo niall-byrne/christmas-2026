@@ -81,24 +81,25 @@ describe("GameRematchService", () => {
           },
         },
       })
-      result = await new GameRematchService({ eval: vi.fn() } as never).execute(
-        {
-          gameId: TEST_FIXTURES.oldGameId,
-          password: TEST_FIXTURES.password,
-          requestHeaders: TEST_FIXTURES.requestHeaders,
-          logger,
-        }
-      )
+      result = await new GameRematchService({
+        eval: vi.fn(),
+        hincrby: vi.fn().mockResolvedValue(11),
+      } as never).execute({
+        gameId: TEST_FIXTURES.oldGameId,
+        password: TEST_FIXTURES.password,
+        requestHeaders: TEST_FIXTURES.requestHeaders,
+        logger,
+      })
     })
 
-    it("returns the existing rematch without creating or publishing another", () => {
+    it("returns the existing rematch and republishes it to every player", () => {
       expect(result).toEqual({
         gameId: TEST_FIXTURES.newGameId,
         name: "Winter Game",
         level: GAME_LOBBY_LEVEL,
       })
       expect(createExecute).not.toHaveBeenCalled()
-      expect(publishExecute).not.toHaveBeenCalled()
+      expect(publishExecute).toHaveBeenCalledOnce()
     })
   })
 

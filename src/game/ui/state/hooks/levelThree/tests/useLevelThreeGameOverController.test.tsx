@@ -6,13 +6,21 @@ const TEST_FIXTURES = {
   gameId: "a1b2c3d4e5f6g7h8i9j0k1l2",
 } as const
 
-type ControllerHook = ReturnType<
-  typeof renderHook<ReturnType<typeof useLevelThreeGameOverController>, unknown>
->
+type ControllerHook = ReturnType<typeof renderController>
 
-function renderController() {
-  return renderHook(() =>
-    useLevelThreeGameOverController({ gameId: TEST_FIXTURES.gameId, cards: [] })
+function renderController(rematchRevision = 1) {
+  return renderHook(
+    ({ revision }) =>
+      useLevelThreeGameOverController({
+        gameId: TEST_FIXTURES.gameId,
+        cards: [],
+        rematch: {
+          gameId: "bbbbbbbbbbbbbbbbbbbbbbbb",
+          password: "new-password",
+        },
+        rematchRevision: revision,
+      }),
+    { initialProps: { revision: rematchRevision } }
   )
 }
 
@@ -57,6 +65,55 @@ describe("useLevelThreeGameOverController", () => {
 
       it("closes the dialog", () => {
         expect(hook.result.current.playAgainOpen).toBe(false)
+      })
+    })
+  })
+
+  describe("when a rematch notification is dismissed", () => {
+    let hook: ReturnType<typeof renderController>
+
+    beforeEach(() => {
+      hook = renderController(10)
+      act(() => hook.result.current.declineRematch())
+    })
+
+    it("hides the dismissed notification", () => {
+      expect(hook.result.current.pendingRematch).toBeNull()
+    })
+
+    describe("when the server republishes the rematch", () => {
+      beforeEach(() => {
+        hook.rerender({ revision: 11 })
+      })
+
+      it("shows the notification again", () => {
+        expect(hook.result.current.pendingRematch).toEqual({
+          gameId: "bbbbbbbbbbbbbbbbbbbbbbbb",
+          password: "new-password",
+        })
+      })
+    })
+  })
+
+  describe("when another player retries an existing rematch", () => {
+    let hook: ReturnType<typeof renderController>
+
+    beforeEach(() => {
+      hook = renderController(10)
+      act(() => {
+        hook.result.current.stageRematch(
+          "bbbbbbbbbbbbbbbbbbbbbbbb",
+          "new-password"
+        )
+      })
+      act(() => hook.result.current.declineRematch())
+      hook.rerender({ revision: 11 })
+    })
+
+    it("prioritizes the newly published server revision", () => {
+      expect(hook.result.current.pendingRematch).toEqual({
+        gameId: "bbbbbbbbbbbbbbbbbbbbbbbb",
+        password: "new-password",
       })
     })
   })
