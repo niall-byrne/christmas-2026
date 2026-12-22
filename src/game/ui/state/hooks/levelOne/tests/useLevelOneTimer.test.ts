@@ -77,7 +77,7 @@ describe("useLevelOneTimer", () => {
     })
 
     it("renders urgent copy", () => {
-      expect(state.countdownText).toBe("30 seconds remaining!")
+      expect(state.countdownText).toBe("30s")
       expect(state.countdownVariant).toBe("urgent")
     })
   })

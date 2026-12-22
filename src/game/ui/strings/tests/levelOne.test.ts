@@ -20,7 +20,7 @@ describe("levelOneSpeedTier", () => {
 
   it("uses the configured presentation constants", () => {
     expect(LEVEL_ONE_URGENT_SECONDS).toBe(30)
-    expect(LEVEL_ONE_FEEDBACK_DURATION_MS).toBe(2_000)
+    expect(LEVEL_ONE_FEEDBACK_DURATION_MS).toBe(750)
   })
 
   for (const fixture of TEST_FIXTURES.tiers) {

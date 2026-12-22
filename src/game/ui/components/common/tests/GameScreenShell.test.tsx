@@ -117,6 +117,11 @@ describe("GameScreenShell", () => {
         screen.getByRole("button", { name: "READY!" }).className
       ).toContain("bg-emerald-50")
     })
+
+    it("keeps readiness outside the mobile controls menu", () => {
+      const readiness = screen.getByRole("button", { name: "READY!" })
+      expect(readiness.closest("#game-header-controls")).toBeNull()
+    })
   })
 
   describe("with header status on a narrow large-text layout", () => {

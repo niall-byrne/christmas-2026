@@ -107,9 +107,7 @@ class GameSystemMessageGenerator {
           `Team ${team.name} received the 500-point Level One completion bonus. Its score is now ${team.score}.`
         )
       } else if (scoreDelta > 0 && currentLevelOne) {
-        messages.push(
-          `Team ${team.name} earned ${scoreDelta} Level One points. Its score is now ${team.score}.`
-        )
+        // Level One renders the local answer award as a focused modal.
       } else {
         messages.push(`Team ${team.name}'s score is now ${team.score}.`)
       }

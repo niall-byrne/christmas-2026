@@ -56,5 +56,12 @@ export function useLevelOneAnswer(
     }
   }
 
-  return { answer, setAnswer, answerError, feedback, submitAnswer }
+  return {
+    answer,
+    setAnswer,
+    answerError,
+    feedback,
+    dismissFeedback: () => setFeedback(null),
+    submitAnswer,
+  }
 }

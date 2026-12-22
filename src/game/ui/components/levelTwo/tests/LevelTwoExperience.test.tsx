@@ -138,7 +138,7 @@ describe("LevelTwoExperience", () => {
     })
 
     it("renders role instructions", () => {
-      expect(screen.getByText("Choose your team roles")).toBeTruthy()
+      expect(screen.getByText("Christmas Tree Decoration")).toBeTruthy()
     })
   })
 
@@ -254,7 +254,7 @@ describe("LevelTwoExperience", () => {
     })
 
     it("renders instructions", () => {
-      expect(screen.getByText("Choose your team roles")).toBeTruthy()
+      expect(screen.getByText("Christmas Tree Decoration")).toBeTruthy()
     })
   })
 })

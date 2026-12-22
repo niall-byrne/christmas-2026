@@ -85,7 +85,7 @@ export function LevelInstructionsScreen({
         <ScrollArea
           ref={instructionsRef}
           label={instructionsLabel}
-          maxHeight="50dvh"
+          maxHeight="36dvh"
           className="mt-4 pr-2"
         >
           <div className="space-y-4 text-base leading-relaxed">{children}</div>

@@ -13,6 +13,7 @@ import { GameConfirmationDialog } from "@/game/ui/components/common/GameConfirma
 import { levelOneCopy, levelOneSpeedTier } from "@/game/ui/strings/levelOne"
 import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 import { useLevelOneLyricFocus } from "@/game/ui/state/hooks/levelOne/useLevelOneLyricFocus"
+import { useLevelOneStatusModal } from "@/game/ui/state/hooks/levelOne/useLevelOneStatusModal"
 import { LevelOneFeedbackToast } from "@/game/ui/components/levelOne/screens/LevelOneFeedbackToast"
 
 export function LevelOneGameplayScreen({
@@ -53,7 +54,15 @@ export function LevelOneGameplayScreen({
   const timer = useLevelOneTimer(snapshot, serverOffsetMs)
   const answerState = useLevelOneAnswer(gameId, onAnswer, onDraw)
   const passState = useLevelOnePass(onPass, onDraw)
-  const { answer, setAnswer, answerError, feedback, submitAnswer } = answerState
+  const statusModal = useLevelOneStatusModal(mutationError)
+  const {
+    answer,
+    setAnswer,
+    answerError,
+    feedback,
+    dismissFeedback,
+    submitAnswer,
+  } = answerState
 
   const activeLyric = localPlayer?.activeLyric ?? null
   const activeLyricId = activeLyric?.id ?? null
@@ -93,6 +102,9 @@ export function LevelOneGameplayScreen({
           levelOne?.players[identity.playerId]?.answeredLyricIds.length ?? 0
         )}
       </span>
+      <span className="rounded-lg border px-2 py-2">
+        {levelOneCopy.teamScore}: {localTeam?.score ?? 0}
+      </span>
       {teammates.map((player) => (
         <span key={player.playerId} className="rounded-lg border px-2 py-2">
           {levelOneCopy.playerStats(
@@ -111,22 +123,22 @@ export function LevelOneGameplayScreen({
       headerLeftStatus={playerStats}
       headerStatus={countdown}
     >
-      <LevelOneFeedbackToast message={feedback} />
+      <LevelOneFeedbackToast message={feedback} onDismiss={dismissFeedback} />
+      {(inFlight || statusModal.visibleError) && (
+        <LevelOneFeedbackToast
+          title={
+            statusModal.visibleError
+              ? levelOneCopy.unexpectedErrorTitle
+              : levelOneCopy.updatingGame
+          }
+          message={statusModal.visibleError ?? levelOneCopy.updatingGame}
+          onDismiss={
+            statusModal.visibleError ? statusModal.dismissError : undefined
+          }
+          variant="notice"
+        />
+      )}
       <section className="mx-auto max-w-2xl">
-        {inFlight && (
-          <p
-            role="status"
-            aria-live="polite"
-            className="mb-4 rounded-lg border-2 border-amber-950 bg-amber-100 px-4 py-3 text-center font-black text-amber-950"
-          >
-            {levelOneCopy.updatingGame}
-          </p>
-        )}
-        <div className="mb-3 flex items-center justify-between rounded-lg border-2 px-3 py-2 sm:mb-4 sm:px-4 sm:py-3">
-          <span className="font-bold">{levelOneCopy.teamScore}</span>
-          <strong className="text-xl">{localTeam?.score ?? 0}</strong>
-        </div>
-
         {activeLyric ? (
           <div className="rounded-xl border-2 p-3 sm:p-6">
             {tier && (
@@ -172,19 +184,17 @@ export function LevelOneGameplayScreen({
                   className="min-h-14 border-2 border-foreground bg-background text-lg font-bold text-foreground placeholder:text-zinc-600 focus-visible:border-foreground focus-visible:ring-foreground/60 sm:text-xl dark:placeholder:text-zinc-300"
                   aria-invalid={Boolean(answerError)}
                   aria-describedby={
-                    answerError || mutationError
-                      ? "level-one-answer-error"
-                      : undefined
+                    answerError ? "level-one-answer-error" : undefined
                   }
                 />
               </div>
-              {(answerError || mutationError) && (
+              {answerError && (
                 <p
                   id="level-one-answer-error"
                   role="alert"
                   className="font-semibold text-red-900 dark:text-red-100"
                 >
-                  {answerError ?? mutationError}
+                  {answerError}
                 </p>
               )}
               <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-3">
@@ -209,17 +219,7 @@ export function LevelOneGameplayScreen({
           </div>
         ) : (
           <div className="rounded-xl border-2 p-6 text-center">
-            <p className="text-lg font-bold">
-              {feedback ?? levelOneCopy.noActiveLyric}
-            </p>
-            {mutationError && (
-              <p
-                role="alert"
-                className="mt-4 font-semibold text-red-900 dark:text-red-100"
-              >
-                {mutationError}
-              </p>
-            )}
+            <p className="text-lg font-bold">{levelOneCopy.noActiveLyric}</p>
             <Button
               className="mt-5 min-h-12 w-full text-base font-black sm:w-auto"
               disabled={inFlight}

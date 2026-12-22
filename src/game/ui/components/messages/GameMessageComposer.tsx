@@ -80,8 +80,10 @@ export function GameMessageComposer({
           aria-describedby={`game-message-help-${gameId}${error ? ` game-message-error-${gameId}` : ""}`}
           aria-invalid={Boolean(error)}
         />
-        <div className="mt-1 flex justify-between gap-2 text-sm text-foreground">
-          <span id={`game-message-help-${gameId}`}>Press Enter to send</span>
+        <div className="mt-1 flex items-center justify-end gap-2 text-sm text-foreground">
+          <span id={`game-message-help-${gameId}`} className="hidden sm:inline">
+            Press Enter to send
+          </span>
           <span>{characterCount}/160</span>
         </div>
         {error && (

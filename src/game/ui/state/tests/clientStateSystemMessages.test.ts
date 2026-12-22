@@ -223,7 +223,7 @@ describe("game client state system messages", () => {
       })
     })
 
-    it("announces a score award with the committed total", () => {
+    it("does not duplicate the Level One score modal as a chat message", () => {
       const teams = [{ teamId, name: "Holly", color: "#112233", score: 10 }]
       gameClientState.applySnapshot({
         ...snapshot(3, 1),
@@ -250,9 +250,7 @@ describe("game client state system messages", () => {
         },
       })
 
-      expect(gameMessageState.getSnapshot(TEST_FIXTURES.gameId)[0]?.text).toBe(
-        "Team Holly earned 10 Level One points. Its score is now 10."
-      )
+      expect(gameMessageState.getSnapshot(TEST_FIXTURES.gameId)).toEqual([])
     })
 
     it("announces both the final answer and completion bonus", () => {

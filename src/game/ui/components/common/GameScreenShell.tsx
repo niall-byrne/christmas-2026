@@ -71,7 +71,6 @@ export function GameScreenShell({
       className={`${menu.open ? "flex" : "hidden"} mt-3 w-full basis-full flex-wrap items-center gap-3 border-y-2 py-3 sm:mt-0 sm:flex sm:w-auto sm:basis-auto sm:border-0 sm:py-0`}
     >
       {menuActions}
-      {readinessControl}
       <GameSoundToggle />
       <AccessibilityToggle />
       {leaveLabel && onLeave && (
@@ -105,6 +104,7 @@ export function GameScreenShell({
 
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               {headerStatus}
+              {readinessControl}
               <Button
                 type="button"
                 variant="outline"

@@ -9,6 +9,7 @@ import {
 import type { LobbyIdentity } from "@/game/ui/state/hooks/lobby/useLobbyController"
 import { Button } from "@/ui/components/primitives/button"
 import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
+import { ScrollArea } from "@/ui/components/primitives/scrollArea"
 import { GameCountdown } from "@/game/ui/components/common/GameCountdown"
 import { useLevelTwoInstructionsController } from "@/game/ui/state/hooks/levelTwo/useLevelTwoInstructionsController"
 import { LevelTwoRoleCard } from "@/game/ui/components/levelTwo/LevelTwoRoleCard"
@@ -61,17 +62,19 @@ export function LevelTwoInstructionsScreen({
   return (
     <GameScreenShell title={levelTwoCopy.title} identityLabel={identity.name}>
       <section className="mx-auto max-w-3xl rounded-xl border-2 p-4 sm:p-6">
-        <h2 className="text-2xl font-black">
-          {countdownEndsAt == null
-            ? levelTwoCopy.chooseRoles
-            : levelTwoCopy.rolesSelected}
-        </h2>
-        <div className="mt-2 space-y-3 leading-relaxed">
-          <p>{levelTwoCopy.instructionsIntro}</p>
-          <p>{levelTwoCopy.instructionsPlanter}</p>
-          <p>{levelTwoCopy.instructionsDecorator}</p>
-          <p>{levelTwoCopy.instructionsGoal}</p>
-        </div>
+        <h2 className="text-2xl font-black">{levelTwoCopy.chooseRolesTitle}</h2>
+        <ScrollArea
+          label={levelTwoCopy.instructionsLabel}
+          maxHeight="28dvh"
+          className="mt-2 pr-2"
+        >
+          <div className="space-y-3 leading-relaxed">
+            <p className="font-bold">{levelTwoCopy.instructionsIntro}</p>
+            <p>{levelTwoCopy.instructionsPlanter}</p>
+            <p>{levelTwoCopy.instructionsDecorator}</p>
+            <p>{levelTwoCopy.instructionsGoal}</p>
+          </div>
+        </ScrollArea>
 
         {assetStatus !== "ready" && (
           <p

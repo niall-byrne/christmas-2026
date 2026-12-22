@@ -41,6 +41,20 @@ describe("GameMessageComposer", () => {
     })
   })
 
+  describe("when an identified player views the composer", () => {
+    beforeEach(() => {
+      render(
+        <GameMessageComposer gameId={TEST_FIXTURES.gameId} hasPlayerIdentity />
+      )
+    })
+
+    it("hides the Enter keyboard hint on mobile", () => {
+      expect(screen.getByText("Press Enter to send").className).toContain(
+        "hidden"
+      )
+    })
+  })
+
   describe("when an identified player sends a valid message", () => {
     beforeEach(async () => {
       fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 202 }))

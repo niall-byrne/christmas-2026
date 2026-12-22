@@ -1,5 +1,5 @@
 export const LEVEL_ONE_URGENT_SECONDS = 30
-export const LEVEL_ONE_FEEDBACK_DURATION_MS = 2_000
+export const LEVEL_ONE_FEEDBACK_DURATION_MS = 750
 
 export const levelOneCopy = {
   title: "Level 1",
@@ -35,6 +35,7 @@ export const levelOneCopy = {
   answerRequired: "Enter an answer.",
   incorrect: "Not quite. Try again.",
   correct: "Correct!",
+  unexpectedErrorTitle: "Game update",
   roundComplete: "Round complete",
   noActiveLyric: "No lyric is active. A new lyric will appear when ready.",
   passConfirmTitle: "Pass this lyric?",
@@ -62,7 +63,7 @@ export const levelOneCopy = {
   recapPlayersTitle: "Solved lyrics",
   localIdentityLabel: (identity: string) => ` (${identity})`,
   countdown: (seconds: number) => `${seconds}s`,
-  countdownUrgent: (seconds: number) => `${seconds} seconds remaining!`,
+  countdownUrgent: (seconds: number) => `${seconds}s`,
   countdownComplete: "Round complete",
   unexpectedError: "Something went wrong. Please try again.",
   requestFailed: (status: number) => `Request failed (${status}).`,

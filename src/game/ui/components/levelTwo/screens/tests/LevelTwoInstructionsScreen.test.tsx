@@ -108,6 +108,26 @@ describe("LevelTwoInstructionsScreen", () => {
     vi.unstubAllGlobals()
   })
 
+  describe("when instructions are displayed", () => {
+    beforeEach(() => {
+      renderScreen(makeSnapshot())
+    })
+
+    it("uses the stable decoration title", () => {
+      expect(
+        screen.getByRole("heading", { name: "Christmas Tree Decoration" })
+      ).toBeTruthy()
+    })
+
+    it("keeps the instruction area compact", () => {
+      expect(
+        screen.getByRole("region", {
+          name: "Christmas Tree Decoration instructions",
+        }).style.maxHeight
+      ).toBe("28dvh")
+    })
+  })
+
   describe("when the player owns one role and the team is incomplete", () => {
     beforeEach(async () => {
       renderScreen(makeSnapshot())
@@ -135,9 +155,7 @@ describe("LevelTwoInstructionsScreen", () => {
     })
 
     it("explains why Ready is unavailable", () => {
-      expect(
-        screen.getByText("Fill both role slots before readying")
-      ).toBeTruthy()
+      expect(screen.getByText("Choose both roles")).toBeTruthy()
     })
   })
 
@@ -153,7 +171,7 @@ describe("LevelTwoInstructionsScreen", () => {
 
       renderScreen(snapshot)
 
-      expect(screen.getByText("Roles selected — game starting")).toBeTruthy()
+      expect(screen.getByText("Christmas Tree Decoration")).toBeTruthy()
       const button = screen.getByRole("button", { name: "I'm not ready!" })
       expect(button.className).toContain("bg-red-50")
     })
@@ -187,9 +205,7 @@ describe("LevelTwoInstructionsScreen", () => {
     })
 
     it("disables Ready until every team is complete", () => {
-      expect(
-        screen.getByText("Fill both role slots before readying")
-      ).toBeTruthy()
+      expect(screen.getByText("Choose both roles")).toBeTruthy()
     })
   })
 

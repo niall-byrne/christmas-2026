@@ -137,24 +137,31 @@ export function LevelTwoGameplayScreen({
       }
     >
       <section className="mx-auto max-w-5xl">
-        <div className="mb-3 grid grid-cols-3 items-center gap-2 rounded-lg border-2 px-3 py-2 sm:mb-4 sm:gap-3 sm:px-4 sm:py-3">
+        <div className="mb-3 grid grid-cols-3 items-center gap-1 rounded-lg border-2 px-2 py-2 sm:mb-4 sm:gap-3 sm:px-4 sm:py-3">
           <div>
-            <p className="text-xs font-bold sm:text-sm">
-              {levelTwoCopy.teamPoints}
+            <p className="truncate text-[0.7rem] leading-tight font-bold sm:text-sm">
+              <span className="sm:hidden">Points</span>
+              <span className="hidden sm:inline">
+                {levelTwoCopy.teamPoints}
+              </span>
             </p>
             <strong className="text-lg sm:text-2xl">
               {teamState?.levelTwoPoints ?? 0}
             </strong>
           </div>
           <div>
-            <p className="text-xs font-bold sm:text-sm">
-              {levelTwoCopy.teamScore}
+            <p className="truncate text-[0.7rem] leading-tight font-bold sm:text-sm">
+              <span className="sm:hidden">Score</span>
+              <span className="hidden sm:inline">{levelTwoCopy.teamScore}</span>
             </p>
             <strong className="text-lg sm:text-2xl">{team?.score ?? 0}</strong>
           </div>
           <div>
-            <p className="text-xs font-bold sm:text-sm">
-              {levelTwoCopy.expensiveOrnaments}
+            <p className="truncate text-[0.7rem] leading-tight font-bold sm:text-sm">
+              <span className="sm:hidden">Special</span>
+              <span className="hidden sm:inline">
+                {levelTwoCopy.expensiveOrnaments}
+              </span>
             </p>
             <strong className="text-lg sm:text-2xl">
               {teamState?.remainingExpensiveOrnaments ?? 0}
@@ -319,12 +326,20 @@ export function LevelTwoGameplayScreen({
             role="status"
             className="mt-4 rounded-lg border-2 border-amber-800 bg-amber-100 px-4 py-3 text-center font-black text-amber-950"
           >
-            {tree?.mode === LevelTwoTreeMode.TACKLED
-              ? levelTwoCopy.treeTackled(
-                  plantHint?.replace(levelTwoCopy.tackledPrefix, "") ??
-                    levelTwoCopy.tacklePleaseWait
-                )
-              : levelTwoCopy.dogChasing}
+            <span className="sm:hidden">
+              {tree?.mode === LevelTwoTreeMode.TACKLED
+                ? (plantHint?.replace(levelTwoCopy.tackledPrefix, "") ??
+                  levelTwoCopy.tacklePleaseWait)
+                : levelTwoCopy.dogChasingShort}
+            </span>
+            <span className="hidden sm:inline">
+              {tree?.mode === LevelTwoTreeMode.TACKLED
+                ? levelTwoCopy.treeTackled(
+                    plantHint?.replace(levelTwoCopy.tackledPrefix, "") ??
+                      levelTwoCopy.tacklePleaseWait
+                  )
+                : levelTwoCopy.dogChasing}
+            </span>
           </p>
         )}
 
@@ -338,9 +353,9 @@ export function LevelTwoGameplayScreen({
         )}
 
         {isPlanter && (
-          <div className="mt-3 grid grid-cols-3 gap-2 sm:mt-4 sm:gap-3">
+          <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mt-3 grid grid-cols-[3rem_3rem_minmax(0,1fr)] gap-2 rounded-xl border-2 bg-background p-2 shadow-lg sm:static sm:mt-4 sm:grid-cols-3 sm:gap-3 sm:border-0 sm:p-0 sm:shadow-none">
             <Button
-              className="min-h-11 w-full px-2 text-sm font-black sm:min-h-12 sm:w-auto sm:text-base"
+              className="min-h-11 w-full px-1 text-sm font-black sm:min-h-12 sm:w-auto sm:px-2 sm:text-base"
               aria-label={levelTwoCopy.moveLeft}
               disabled={controlsMovementLocked}
               onClick={() => {
@@ -354,7 +369,7 @@ export function LevelTwoGameplayScreen({
               <span className="hidden sm:inline">{levelTwoCopy.moveLeft}</span>
             </Button>
             <Button
-              className="min-h-11 w-full px-2 text-sm font-black sm:min-h-12 sm:w-auto sm:text-base"
+              className="min-h-11 w-full px-1 text-sm font-black sm:min-h-12 sm:w-auto sm:px-2 sm:text-base"
               aria-label={levelTwoCopy.moveRight}
               disabled={controlsMovementLocked}
               onClick={() => {
@@ -368,7 +383,7 @@ export function LevelTwoGameplayScreen({
               <span className="hidden sm:inline">{levelTwoCopy.moveRight}</span>
             </Button>
             <Button
-              className="min-h-11 px-2 text-sm font-black sm:min-h-12 sm:text-base"
+              className="min-h-11 min-w-0 px-1 text-xs font-black sm:min-h-12 sm:px-2 sm:text-base"
               disabled={plantDisabled}
               onClick={handlePlant}
             >
@@ -379,18 +394,26 @@ export function LevelTwoGameplayScreen({
             {plantHint && tree?.mode !== LevelTwoTreeMode.TACKLED && (
               <p
                 role="status"
-                className="col-span-full rounded-lg border-2 px-4 py-3 text-center font-bold"
+                className="col-span-full rounded-lg border-2 px-2 py-2 text-center font-bold sm:px-4 sm:py-3"
               >
-                {plantHint}
+                <span className="sm:hidden">
+                  {tree?.mode === LevelTwoTreeMode.MOVING_LEFT ||
+                  tree?.mode === LevelTwoTreeMode.MOVING_RIGHT
+                    ? levelTwoCopy.treeMovingShort
+                    : tree?.mode === LevelTwoTreeMode.PLANTING
+                      ? `${(plantingRemainingMs / 1000).toFixed(1)}s`
+                      : plantHint}
+                </span>
+                <span className="hidden sm:inline">{plantHint}</span>
               </p>
             )}
           </div>
         )}
 
         {isDecorator && (
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mt-3 grid grid-cols-2 gap-2 rounded-xl border-2 bg-background p-2 shadow-lg sm:static sm:mt-4 sm:gap-3 sm:border-0 sm:p-0 sm:shadow-none">
             <Button
-              className="min-h-12 text-base font-black"
+              className="min-h-11 min-w-0 px-1 text-sm font-black sm:min-h-12 sm:px-2 sm:text-base"
               disabled={dropDisabled}
               onClick={() =>
                 runLocalDecoratorAction({
@@ -403,7 +426,7 @@ export function LevelTwoGameplayScreen({
               {levelTwoCopy.dropStandard}
             </Button>
             <Button
-              className="min-h-12 text-base font-black"
+              className="min-h-11 min-w-0 px-1 text-sm font-black sm:min-h-12 sm:px-2 sm:text-base"
               disabled={dropDisabled || !canDropExpensive}
               onClick={() =>
                 runLocalDecoratorAction({

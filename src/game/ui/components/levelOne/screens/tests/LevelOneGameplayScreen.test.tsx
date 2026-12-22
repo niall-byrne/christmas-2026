@@ -138,6 +138,11 @@ describe("LevelOneGameplayScreen", () => {
       expect(screen.getByText("Sleep in heavenly ___")).toBeTruthy()
     })
 
+    it("shows the team score in the player stats header", () => {
+      const stats = screen.getByLabelText("Player lyric stats")
+      expect(stats.textContent).toContain("Team score: 150")
+    })
+
     it("renders Answer and Pass actions", () => {
       expect(screen.getByRole("button", { name: "Answer" })).toBeTruthy()
       expect(screen.getByRole("button", { name: "Pass" })).toBeTruthy()
@@ -224,12 +229,53 @@ describe("LevelOneGameplayScreen", () => {
     })
   })
 
+  describe("when a server update fails", () => {
+    beforeEach(() => {
+      vi.spyOn(window, "scrollTo").mockImplementation(() => undefined)
+      render(
+        <LevelOneGameplayScreen
+          gameId="game-1"
+          snapshot={snapshot("2026-12-12T12:02:00.000Z", {
+            id: "lyric-1",
+            title: "Silent Night",
+            prompt: "Sleep in heavenly ___",
+            drawnAt: "2026-12-12T12:00:10.000Z",
+          })}
+          identity={TEST_FIXTURES.identity}
+          serverOffsetMs={0}
+          inFlight={false}
+          mutationError="Could not update."
+          onDraw={vi.fn().mockResolvedValue({ activeLyric: null })}
+          onPass={vi.fn().mockResolvedValue(null)}
+          onAnswer={vi.fn().mockResolvedValue(null)}
+        />
+      )
+    })
+
+    it("shows the update notice as a modal", () => {
+      expect(screen.getByRole("dialog", { name: "Game update" })).toBeTruthy()
+    })
+
+    describe("when the notice is touched", () => {
+      beforeEach(() => {
+        fireEvent.click(
+          screen.getByRole("button", { name: "Could not update." })
+        )
+      })
+
+      it("dismisses the notice", () => {
+        expect(screen.queryByRole("dialog", { name: "Game update" })).toBeNull()
+      })
+    })
+  })
+
   describe("when a correct answer is submitted", () => {
     let onAnswer: (answer: string) => Promise<LevelOneAnswerResponse | null>
 
     beforeEach(async () => {
       vi.useFakeTimers()
       vi.setSystemTime(new Date("2026-12-12T12:00:15.000Z"))
+      vi.spyOn(window, "scrollTo").mockImplementation(() => undefined)
       onAnswer = vi
         .fn<(answer: string) => Promise<LevelOneAnswerResponse | null>>()
         .mockResolvedValue({
@@ -265,11 +311,36 @@ describe("LevelOneGameplayScreen", () => {
       })
     })
 
-    it("submits the answer and shows correct feedback", () => {
+    it("submits the answer and shows modal feedback", () => {
       expect(onAnswer).toHaveBeenCalledWith("peace")
-      const feedback = screen.getByRole("status")
-      expect(feedback.textContent).toContain("105 points")
-      expect(feedback.className).toContain("fixed")
+      const dialog = screen.getByRole("dialog", { name: "Correct!" })
+      expect(dialog.textContent).toContain("105 points")
+      expect(window.scrollTo).toHaveBeenCalledWith({
+        top: 0,
+        behavior: "smooth",
+      })
+    })
+
+    describe("when the score modal is touched", () => {
+      beforeEach(() => {
+        fireEvent.click(
+          screen.getByRole("button", { name: /105 points awarded/ })
+        )
+      })
+
+      it("dismisses the modal", () => {
+        expect(screen.queryByRole("dialog", { name: "Correct!" })).toBeNull()
+      })
+    })
+
+    describe("after 750 milliseconds", () => {
+      beforeEach(() => {
+        act(() => vi.advanceTimersByTime(750))
+      })
+
+      it("dismisses the modal", () => {
+        expect(screen.queryByRole("dialog", { name: "Correct!" })).toBeNull()
+      })
     })
 
     it("uses a high-contrast answer field", () => {

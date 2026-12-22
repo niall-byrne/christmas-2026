@@ -1,5 +1,5 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import type { LobbyIdentity } from "@/game/ui/state/hooks/lobby/useLobbyController"
 import {
@@ -1159,6 +1159,81 @@ describe("LevelTwoGameplayScreen", () => {
     ).toBeNull()
   })
 
+  describe("when the mobile planter controls are shown", () => {
+    let left: HTMLElement
+    let right: HTMLElement
+    let plant: HTMLElement
+
+    beforeEach(() => {
+      const { snapshot, levelTwo } = makeSnapshotAndLevelTwo()
+      levelTwo.teamsById["team-a"].planterPlayerId = "alice"
+
+      render(
+        <LevelTwoGameplayScreen
+          snapshot={snapshot}
+          identity={TEST_FIXTURES.identity}
+          levelTwo={levelTwo}
+          serverOffsetMs={0}
+          mutationError={null}
+          onPlanterAction={vi.fn()}
+          onDecoratorAction={vi.fn()}
+        />
+      )
+      left = screen.getByRole("button", { name: "Move Left" })
+      right = screen.getByRole("button", { name: "Move Right" })
+      plant = screen.getByRole("button", { name: "Plant" })
+    })
+
+    it("uses one sticky row", () => {
+      expect(left.parentElement?.className).toContain("sticky")
+      expect(left.parentElement?.className).toContain(
+        "grid-cols-[3rem_3rem_minmax(0,1fr)]"
+      )
+    })
+
+    it("keeps arrow buttons compact and full-height", () => {
+      expect(left.className).toContain("w-full")
+      expect(right.className).toContain("w-full")
+    })
+
+    it("uses a smaller Plant action", () => {
+      expect(plant.className).toContain("text-xs")
+    })
+  })
+
+  describe("when the mobile decorator controls are shown", () => {
+    let standard: HTMLElement
+    let expensive: HTMLElement
+
+    beforeEach(() => {
+      const { snapshot, levelTwo } = makeSnapshotAndLevelTwo()
+      levelTwo.teamsById["team-a"].decoratorPlayerId = "alice"
+
+      render(
+        <LevelTwoGameplayScreen
+          snapshot={snapshot}
+          identity={TEST_FIXTURES.identity}
+          levelTwo={levelTwo}
+          serverOffsetMs={0}
+          mutationError={null}
+          onPlanterAction={vi.fn()}
+          onDecoratorAction={vi.fn()}
+        />
+      )
+      standard = screen.getByRole("button", { name: "Drop Standard" })
+      expensive = screen.getByRole("button", { name: "Drop Expensive" })
+    })
+
+    it("uses one sticky row", () => {
+      expect(standard.parentElement?.className).toContain("sticky")
+      expect(standard.parentElement?.className).toContain("grid-cols-2")
+    })
+
+    it("keeps both ornament actions in the same row", () => {
+      expect(expensive.parentElement).toBe(standard.parentElement)
+    })
+  })
+
   it("keeps a reserved full-width ornament status slot above the controls", () => {
     const { snapshot, levelTwo } = makeSnapshotAndLevelTwo()
     levelTwo.teamsById["team-a"].decoratorPlayerId = "alice"
@@ -1226,9 +1301,9 @@ describe("LevelTwoGameplayScreen", () => {
       screen.getByRole("button", { name: "Plant" }).getAttribute("disabled")
     ).not.toBeNull()
     expect(
-      screen.getByText(
+      screen.getAllByText(
         "Move the tree away from the left edge, then press Plant."
-      )
+      )[0]
     ).toBeTruthy()
   })
 })

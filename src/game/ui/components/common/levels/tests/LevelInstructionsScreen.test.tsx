@@ -43,6 +43,13 @@ describe("LevelInstructionsScreen", () => {
       expect(screen.getByRole("button", { name: "Ready" })).toBeTruthy()
     })
 
+    it("caps the instructions scroll area below half the viewport", () => {
+      expect(
+        screen.getByRole("region", { name: "Test instructions" }).style
+          .maxHeight
+      ).toBe("36dvh")
+    })
+
     it("forwards Ready selection", () => {
       expect(onReady).toHaveBeenCalledOnce()
     })
