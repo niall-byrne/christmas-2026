@@ -23,6 +23,19 @@ export function useLevelOneLyricFocus({
 
     if (isMobile) {
       lyricPromptRef.current?.focus({ preventScroll: true })
+      const scrollToTop = () => window.scrollTo({ top: 0, behavior: "smooth" })
+      const viewport = window.visualViewport
+      scrollToTop()
+
+      const timers = [150, 350].map((delay) =>
+        window.setTimeout(scrollToTop, delay)
+      )
+      viewport?.addEventListener("resize", scrollToTop)
+
+      return () => {
+        timers.forEach((timer) => window.clearTimeout(timer))
+        viewport?.removeEventListener("resize", scrollToTop)
+      }
     } else {
       answerInputRef.current?.focus()
     }

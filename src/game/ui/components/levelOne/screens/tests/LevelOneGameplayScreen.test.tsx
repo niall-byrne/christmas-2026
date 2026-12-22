@@ -150,6 +150,7 @@ describe("LevelOneGameplayScreen", () => {
     describe("when the viewport is mobile", () => {
       beforeEach(() => {
         cleanup()
+        vi.spyOn(window, "scrollTo").mockImplementation(() => undefined)
         Object.defineProperty(window, "matchMedia", {
           configurable: true,
           value: vi.fn((query: string) => ({
@@ -266,7 +267,15 @@ describe("LevelOneGameplayScreen", () => {
 
     it("submits the answer and shows correct feedback", () => {
       expect(onAnswer).toHaveBeenCalledWith("peace")
-      expect(screen.getByRole("status").textContent).toContain("105 points")
+      const feedback = screen.getByRole("status")
+      expect(feedback.textContent).toContain("105 points")
+      expect(feedback.className).toContain("fixed")
+    })
+
+    it("uses a high-contrast answer field", () => {
+      const input = screen.getByLabelText("Your answer")
+      expect(input.className).toContain("border-2")
+      expect(input.className).toContain("bg-background")
     })
   })
 

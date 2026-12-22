@@ -57,6 +57,7 @@ export function LevelOneRecapScreen({
 
   return (
     <LevelRecapScreen
+      identityLabel={identity.name}
       title={levelOneCopy.title}
       recapTitle={levelOneCopy.recapTitle}
       teamScoreLabel={levelOneCopy.teamScore}

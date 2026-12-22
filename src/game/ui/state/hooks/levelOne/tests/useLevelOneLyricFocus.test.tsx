@@ -64,6 +64,7 @@ describe("useLevelOneLyricFocus", () => {
   describe("on mobile", () => {
     beforeEach(() => {
       mockMobile(true)
+      vi.spyOn(window, "scrollTo").mockImplementation(() => undefined)
       render(<FocusHarness />)
     })
 
@@ -71,6 +72,14 @@ describe("useLevelOneLyricFocus", () => {
       expect(screen.getByRole("heading", { name: "Active lyric" })).toBe(
         document.activeElement
       )
+    })
+
+    it("scrolls to the top for the full lyric screen", () => {
+      expect(window.scrollTo).toHaveBeenCalledWith({
+        top: 0,
+        behavior: "smooth",
+      })
+      expect(window.scrollTo).toHaveBeenCalled()
     })
   })
 

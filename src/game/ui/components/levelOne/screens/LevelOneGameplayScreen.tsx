@@ -13,6 +13,7 @@ import { GameConfirmationDialog } from "@/game/ui/components/common/GameConfirma
 import { levelOneCopy, levelOneSpeedTier } from "@/game/ui/strings/levelOne"
 import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 import { useLevelOneLyricFocus } from "@/game/ui/state/hooks/levelOne/useLevelOneLyricFocus"
+import { LevelOneFeedbackToast } from "@/game/ui/components/levelOne/screens/LevelOneFeedbackToast"
 
 export function LevelOneGameplayScreen({
   gameId,
@@ -106,9 +107,11 @@ export function LevelOneGameplayScreen({
   return (
     <GameScreenShell
       title={levelOneCopy.title}
+      identityLabel={identity.name}
       headerLeftStatus={playerStats}
       headerStatus={countdown}
     >
+      <LevelOneFeedbackToast message={feedback} />
       <section className="mx-auto max-w-2xl">
         {inFlight && (
           <p
@@ -119,25 +122,16 @@ export function LevelOneGameplayScreen({
             {levelOneCopy.updatingGame}
           </p>
         )}
-        <div className="mb-4 flex items-center justify-between rounded-lg border-2 px-4 py-3">
+        <div className="mb-3 flex items-center justify-between rounded-lg border-2 px-3 py-2 sm:mb-4 sm:px-4 sm:py-3">
           <span className="font-bold">{levelOneCopy.teamScore}</span>
           <strong className="text-xl">{localTeam?.score ?? 0}</strong>
         </div>
 
-        {feedback && (
-          <p
-            role="status"
-            className="mb-4 rounded-lg border-2 border-emerald-950 bg-emerald-100 px-4 py-3 text-center font-black text-emerald-950"
-          >
-            {feedback}
-          </p>
-        )}
-
         {activeLyric ? (
-          <div className="rounded-xl border-2 p-4 sm:p-6">
+          <div className="rounded-xl border-2 p-3 sm:p-6">
             {tier && (
               <div
-                className={`mb-4 inline-flex rounded-lg border-2 px-3 py-2 text-sm font-black ${tier.swatchClassName}`}
+                className={`mb-3 inline-flex rounded-lg border-2 px-3 py-1.5 text-sm font-black sm:mb-4 sm:py-2 ${tier.swatchClassName}`}
               >
                 {tier.label}
               </div>
@@ -146,11 +140,14 @@ export function LevelOneGameplayScreen({
             <h2
               ref={lyricPromptRef}
               tabIndex={-1}
-              className="mt-3 text-2xl leading-snug font-black outline-none sm:text-3xl"
+              className="mt-2 text-2xl leading-snug font-black outline-none sm:mt-3 sm:text-3xl"
             >
               {activeLyric.prompt}
             </h2>
-            <form className="mt-6 space-y-4" onSubmit={submitAnswer}>
+            <form
+              className="mt-5 space-y-3 sm:mt-6 sm:space-y-4"
+              onSubmit={submitAnswer}
+            >
               <div>
                 <label
                   htmlFor="level-one-answer"
@@ -170,7 +167,10 @@ export function LevelOneGameplayScreen({
                   }}
                   placeholder={levelOneCopy.answerPlaceholder}
                   disabled={inFlight}
-                  className="min-h-12 text-lg"
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  className="min-h-14 border-2 border-foreground bg-background text-lg font-bold text-foreground placeholder:text-zinc-600 focus-visible:border-foreground focus-visible:ring-foreground/60 sm:text-xl dark:placeholder:text-zinc-300"
+                  aria-invalid={Boolean(answerError)}
                   aria-describedby={
                     answerError || mutationError
                       ? "level-one-answer-error"
@@ -187,10 +187,10 @@ export function LevelOneGameplayScreen({
                   {answerError ?? mutationError}
                 </p>
               )}
-              <div className="flex flex-col gap-3 sm:flex-row">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-3">
                 <Button
                   type="submit"
-                  className="min-h-12 flex-1 text-base font-black"
+                  className="min-h-12 min-w-0 flex-1 px-2 text-base font-black"
                   disabled={inFlight}
                 >
                   {inFlight ? levelOneCopy.answering : levelOneCopy.answer}
@@ -198,7 +198,7 @@ export function LevelOneGameplayScreen({
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-12 flex-1 text-base font-black"
+                  className="min-h-12 min-w-0 flex-1 px-2 text-base font-black"
                   disabled={inFlight}
                   onClick={() => passState.setPassOpen(true)}
                 >

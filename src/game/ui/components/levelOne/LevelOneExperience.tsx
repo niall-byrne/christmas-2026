@@ -54,6 +54,7 @@ export function LevelOneExperience({
     return withMessages(
       <LevelOneInstructionsScreen
         gameId={gameId}
+        identityLabel={identity.name}
         ready={readiness.ready}
         inFlight={controller.inFlight}
         mutationError={controller.mutationError}
@@ -72,6 +73,7 @@ export function LevelOneExperience({
     return withMessages(
       <LevelOneInstructionsScreen
         gameId={gameId}
+        identityLabel={identity.name}
         ready={readiness.ready}
         inFlight={controller.inFlight}
         mutationError={controller.mutationError}
