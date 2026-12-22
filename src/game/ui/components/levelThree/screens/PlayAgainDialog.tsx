@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react"
 import { Button } from "@/ui/components/primitives/button"
 import { Input } from "@/ui/components/primitives/input"
 import { GameModal } from "@/game/ui/components/common/GameModal"
+import { levelThreeCopy } from "@/game/ui/strings/levelThree"
 
 async function responseError(response: Response) {
   try {
@@ -17,7 +18,7 @@ async function responseError(response: Response) {
       return body.message
     }
   } catch {}
-  return `Request failed (${response.status}).`
+  return levelThreeCopy.requestFailed(response.status)
 }
 
 export function PlayAgainDialog({
@@ -55,7 +56,7 @@ export function PlayAgainDialog({
       try {
         created = await response.json()
       } catch {
-        throw new Error("The game was created, but its response was invalid.")
+        throw new Error(levelThreeCopy.invalidGameResponse)
       }
       if (
         typeof created !== "object" ||
@@ -63,17 +64,17 @@ export function PlayAgainDialog({
         !("gameId" in created) ||
         typeof created.gameId !== "string"
       ) {
-        throw new Error("The game was created, but its ID was invalid.")
+        throw new Error(levelThreeCopy.invalidGameId)
       }
 
       if (!onCreated(created.gameId, normalizedPassword)) {
-        throw new Error("The game was created, but its ID was invalid.")
+        throw new Error(levelThreeCopy.invalidGameId)
       }
     } catch (caught) {
       setError(
         caught instanceof Error
           ? caught.message
-          : "Could not create a new game. Please try again."
+          : levelThreeCopy.createGameError
       )
     } finally {
       setInFlight(false)
@@ -81,10 +82,10 @@ export function PlayAgainDialog({
   }
 
   return (
-    <GameModal title="Play Again" onClose={onClose}>
+    <GameModal title={levelThreeCopy.playAgain} onClose={onClose}>
       <form className="space-y-4" onSubmit={submit}>
         <label className="block font-bold" htmlFor="play-again-password">
-          New room password
+          {levelThreeCopy.playAgainPasswordLabel}
         </label>
         <Input
           id="play-again-password"
@@ -106,7 +107,9 @@ export function PlayAgainDialog({
             className="min-h-12 flex-1"
             disabled={inFlight || !password.trim()}
           >
-            {inFlight ? "Creating…" : "Create New Game"}
+            {inFlight
+              ? levelThreeCopy.creatingGame
+              : levelThreeCopy.createNewGame}
           </Button>
           <Button
             type="button"
@@ -115,7 +118,7 @@ export function PlayAgainDialog({
             onClick={onClose}
             disabled={inFlight}
           >
-            Cancel
+            {levelThreeCopy.cancel}
           </Button>
         </div>
       </form>

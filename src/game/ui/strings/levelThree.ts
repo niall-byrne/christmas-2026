@@ -1,7 +1,18 @@
 export const levelThreeCopy = {
   title: "Game Over",
   finaleLabel: "Game Over finale",
+  finaleIntro:
+    "The Christmas games are complete! Celebrate the final scores, discover who receives each present, and reveal which team takes home the bonus card.",
   tabListLabel: "Game Over sections",
+  playAgain: "Play Again",
+  playAgainPasswordLabel: "New room password",
+  createNewGame: "Create New Game",
+  creatingGame: "Creating…",
+  cancel: "Cancel",
+  invalidGameResponse: "The game was created, but its response was invalid.",
+  invalidGameId: "The game was created, but its ID was invalid.",
+  createGameError: "Could not create a new game. Please try again.",
+  requestFailed: (status: number) => `Request failed (${status}).`,
   tabs: {
     teamScores: "Team Scores",
     cardDelivery: "Card Delivery",

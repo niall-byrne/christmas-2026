@@ -94,13 +94,16 @@ export function GameOverScreen({
   return (
     <GameScreenShell title={levelThreeCopy.title} identityLabel={identityLabel}>
       <section aria-label={levelThreeCopy.finaleLabel}>
+        <p className="mb-5 text-base leading-relaxed font-semibold">
+          {levelThreeCopy.finaleIntro}
+        </p>
         <div className="mb-5 flex justify-end">
           <Button
             type="button"
             className="min-h-12"
             onClick={() => setPlayAgainOpen(true)}
           >
-            Play Again
+            {levelThreeCopy.playAgain}
           </Button>
         </div>
         <div

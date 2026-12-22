@@ -2,6 +2,7 @@
 
 import type { CardState } from "@/contracts/game/api/data/card"
 import { useLevelThreeBonus } from "@/game/ui/state/hooks/levelThree/useLevelThreeBonus"
+import { levelThreeCopy } from "@/game/ui/strings/levelThree"
 import { useLevelThreeCards } from "@/game/ui/state/hooks/levelThree/useLevelThreeCards"
 import {
   LEVEL_THREE_TABS,
@@ -27,7 +28,7 @@ export function useLevelThreeGameOverController({
     setActiveTab: tabs.setActiveTab,
     revealedCards: cardState.revealedCards,
     cardAnnouncement:
-      tabs.activeTab === "Bonus Card Delivery"
+      tabs.activeTab === levelThreeCopy.tabs.bonusCardDelivery
         ? bonusState.announcement
         : cardState.announcement,
     bonusRevealed: bonusState.revealed,

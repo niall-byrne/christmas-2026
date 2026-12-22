@@ -9,6 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import { GameOverScreen } from "@/game/ui/components/levelThree/screens/GameOverScreen"
+import { levelThreeCopy } from "@/game/ui/strings/levelThree"
 
 const cardRevealedMock = vi.hoisted(() => vi.fn())
 const bonusCardDeliveredMock = vi.hoisted(() => vi.fn())
@@ -158,6 +159,18 @@ describe("GameOverScreen integration", () => {
       expect(
         screen.getByRole("heading", { name: "Game Over", level: 1 })
       ).toBeTruthy()
+    })
+
+    it("introduces the final scores and card reveal experience", () => {
+      render(
+        <GameOverScreen
+          gameId={TEST_FIXTURES.gameId}
+          snapshot={snapshot}
+          hasPlayerIdentity
+        />
+      )
+
+      expect(screen.getByText(levelThreeCopy.finaleIntro)).toBeTruthy()
     })
 
     it("renders the three tabs in their expected order", () => {
