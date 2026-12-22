@@ -73,10 +73,7 @@ export const GAME_SOUND_CONFIG = {
     path: "/sounds/dog_whining__188436.mp3",
   },
   "level-two-dog-hidden": { type: "silent" },
-  "level-two-tackle-lock-ended": {
-    type: "sample",
-    path: "/sounds/dog_whining__188436.mp3",
-  },
+  "level-two-tackle-lock-ended": { type: "silent" },
 } satisfies Record<GameSoundEvent["type"], GameSoundConfig>
 
 export function gameSoundConfig(event: GameSoundEvent): GameSoundConfig {

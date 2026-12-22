@@ -216,7 +216,7 @@ const SOUND_CONFIG_SCENARIOS: Array<{
       type: "level-two-tackle-lock-ended",
       gameId: TEST_FIXTURES.gameId,
     },
-    config: SAMPLE("/sounds/dog_whining__188436.mp3"),
+    config: SILENT,
   },
 ]
 
