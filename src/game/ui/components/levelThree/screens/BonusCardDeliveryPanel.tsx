@@ -1,3 +1,4 @@
+import Image from "next/image"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import { Button } from "@/ui/components/primitives/button"
 import { levelThreeCopy } from "@/game/ui/strings/levelThree"
@@ -30,7 +31,13 @@ export function BonusCardDeliveryPanel({
         </p>
         <p className="mt-2 text-2xl font-black">{bonusCard}</p>
         {!revealed ? (
-          <Button type="button" className="mt-4" onClick={onReveal}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-3 min-h-9 border-2 border-foreground bg-foreground px-3 font-black text-background hover:bg-foreground/90 hover:text-background"
+            onClick={onReveal}
+          >
             {levelThreeCopy.revealWinningTeam(winnerIds.length)}
           </Button>
         ) : (
@@ -51,8 +58,11 @@ export function BonusCardDeliveryPanel({
                     className="rounded-lg border-2 p-4"
                   >
                     <div className="flex items-center gap-3">
-                      <img
+                      <Image
                         src="/images/Asset-Level3-Trophy-Scaled.png"
+                        width={48}
+                        height={64}
+                        unoptimized
                         alt=""
                         aria-hidden="true"
                         className="h-16 w-12 object-contain"

@@ -28,6 +28,7 @@ export type GameSoundEvent =
   | { type: "game-over"; gameId: string }
   | { type: "game-over-tie"; gameId: string }
   | { type: "card-revealed"; gameId: string }
+  | { type: "final-scores-revealed"; gameId: string }
   | { type: "bonus-card-delivered"; gameId: string }
 
 export type GameSoundEventListener = (event: GameSoundEvent) => void

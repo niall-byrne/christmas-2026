@@ -59,7 +59,7 @@ export function LevelTwoInstructionsScreen({
   })
 
   return (
-    <GameScreenShell title={levelTwoCopy.title}>
+    <GameScreenShell title={levelTwoCopy.title} identityLabel={identity.name}>
       <section className="mx-auto max-w-3xl rounded-xl border-2 p-4 sm:p-6">
         <h2 className="text-2xl font-black">
           {countdownEndsAt == null

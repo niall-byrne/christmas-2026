@@ -54,7 +54,7 @@ export function CardDeliveryPanel({
               <span className="mt-2 block text-xl font-black">
                 {revealed ? card.recipient : card.identifier}
               </span>
-              <span className="mt-3 block text-sm font-bold">
+              <span className="mt-4 inline-flex rounded-md border-2 border-zinc-950 bg-zinc-950 px-2 py-1 text-xs font-black text-white">
                 {revealed
                   ? levelThreeCopy.showHintAction
                   : levelThreeCopy.revealRecipientAction}{" "}

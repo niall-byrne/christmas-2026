@@ -67,7 +67,7 @@ export function LobbyPlayerDetailsScreen({
   return (
     <GameScreenShell
       title={lobbyCopy.playerDetails}
-      headerStatus={
+      menuActions={
         gameId && password?.trim() ? (
           <LobbyQrInvitation gameId={gameId} password={password} />
         ) : null

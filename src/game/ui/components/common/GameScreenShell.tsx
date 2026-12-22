@@ -15,6 +15,7 @@ export function GameScreenShell({
 
   headerStatus,
   headerLeftStatus,
+  menuActions,
   readiness,
   onReadiness,
   readinessDisabled = false,
@@ -28,6 +29,7 @@ export function GameScreenShell({
   title: string
   headerStatus?: ReactNode
   headerLeftStatus?: ReactNode
+  menuActions?: ReactNode
   readiness?: "ready" | "waiting" | null
   readinessLabel?: { ready: string; waiting: string }
   onReadiness?: () => void
@@ -66,10 +68,12 @@ export function GameScreenShell({
   const utilityControls = (
     <div
       id="game-header-controls"
-      className={`${menu.open ? "flex" : "hidden"} absolute inset-x-4 top-full flex-wrap items-center justify-end gap-2 border-2 border-t-0 bg-background p-3 shadow-lg sm:static sm:flex sm:border-0 sm:p-0 sm:shadow-none`}
+      className={`${menu.open ? "flex" : "hidden"} mt-3 w-full basis-full flex-wrap items-center gap-3 border-y-2 py-3 sm:mt-0 sm:flex sm:w-auto sm:basis-auto sm:border-0 sm:py-0`}
     >
+      {menuActions}
       {readinessControl}
       <GameSoundToggle />
+      <AccessibilityToggle />
       {leaveLabel && onLeave && (
         <Button
           variant="outline"
@@ -86,28 +90,26 @@ export function GameScreenShell({
     <OrientationGuard>
       <main className="min-h-dvh bg-background text-foreground">
         <header className="sticky top-0 z-40 border-b-2 bg-background/95 px-4 py-3 backdrop-blur">
-          <div className="relative mx-auto flex max-w-5xl items-start justify-between gap-2 sm:items-center sm:gap-3">
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:gap-3">
+          <div className="relative mx-auto flex max-w-5xl flex-wrap items-start justify-between gap-2 sm:items-center sm:gap-3">
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
               {!hideTitle && (
                 <h1 className="text-lg font-bold sm:text-2xl">{title}</h1>
               )}
-              {headerLeftStatus}
               {identityLabel && (
-                <span className="min-w-0 truncate rounded-lg border px-2 py-2 text-xs font-bold sm:px-3 sm:text-sm">
+                <span className="max-w-full truncate text-xs font-bold sm:text-sm">
                   Playing as: {identityLabel}
                 </span>
               )}
+              {headerLeftStatus}
             </div>
 
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               {headerStatus}
-              {utilityControls}
-              <AccessibilityToggle />
               <Button
                 type="button"
                 variant="outline"
                 size="icon"
-                className="min-h-11 min-w-11 sm:hidden"
+                className="min-h-14 min-w-14 border-2 sm:hidden"
                 aria-label={menu.open ? "Close game menu" : "Open game menu"}
                 aria-expanded={menu.open}
                 aria-controls="game-header-controls"
@@ -120,6 +122,7 @@ export function GameScreenShell({
                 )}
               </Button>
             </div>
+            {utilityControls}
           </div>
         </header>
         <div className="mx-auto max-w-5xl p-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:p-6">

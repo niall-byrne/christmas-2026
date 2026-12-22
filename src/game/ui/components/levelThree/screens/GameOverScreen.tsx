@@ -35,7 +35,20 @@ export function GameOverScreen({
   if (!completion) return null
 
   return (
-    <GameScreenShell title={levelThreeCopy.title} identityLabel={identityLabel}>
+    <GameScreenShell
+      title={levelThreeCopy.title}
+      identityLabel={identityLabel}
+      menuActions={
+        <Button
+          type="button"
+          size="sm"
+          className="min-h-11 px-3"
+          onClick={controller.openPlayAgain}
+        >
+          {levelThreeCopy.playAgain}
+        </Button>
+      }
+    >
       <section aria-label={levelThreeCopy.finaleLabel}>
         <div className="mb-4 rounded-lg border-2 p-3">
           <div className="flex items-center justify-between gap-3">
@@ -62,16 +75,6 @@ export function GameOverScreen({
               {levelThreeCopy.finaleIntro}
             </p>
           )}
-        </div>
-        <div className="mb-4 flex justify-end">
-          <Button
-            type="button"
-            size="sm"
-            className="min-h-10"
-            onClick={controller.openPlayAgain}
-          >
-            {levelThreeCopy.playAgain}
-          </Button>
         </div>
         <div
           role="tablist"

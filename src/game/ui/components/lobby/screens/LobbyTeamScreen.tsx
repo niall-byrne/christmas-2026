@@ -40,7 +40,8 @@ export function LobbyTeamScreen({
   return (
     <GameScreenShell
       title={team.name}
-      headerStatus={
+      identityLabel={identity?.name}
+      menuActions={
         gameId && password?.trim() ? (
           <LobbyQrInvitation gameId={gameId} password={password} />
         ) : null

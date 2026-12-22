@@ -17,13 +17,16 @@ const bonusCardDeliveredMock = vi.hoisted(() => vi.fn())
 vi.mock("@/game/ui/components/common/GameScreenShell", () => ({
   GameScreenShell: ({
     title,
+    menuActions,
     children,
   }: {
     title: string
+    menuActions?: React.ReactNode
     children: React.ReactNode
   }) => (
     <main>
       <h1>{title}</h1>
+      {menuActions}
       {children}
     </main>
   ),
@@ -34,6 +37,7 @@ vi.mock("@/game/ui/components/common/GameMessagingPanel", () => ({
 vi.mock("@/game/ui/sound/gameSoundEventGenerator", () => ({
   gameSoundEvents: {
     cardRevealed: cardRevealedMock,
+    finalScoresRevealed: vi.fn(),
     bonusCardDelivered: bonusCardDeliveredMock,
   },
 }))

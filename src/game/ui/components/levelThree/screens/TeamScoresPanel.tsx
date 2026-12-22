@@ -5,6 +5,7 @@ import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import { levelThreeCopy } from "@/game/ui/strings/levelThree"
 import { Button } from "@/ui/components/primitives/button"
 import { useDisclosure } from "@/ui/hooks/useDisclosure"
+import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 export function TeamScoresPanel({ snapshot }: { snapshot: GameReadResponse }) {
   const scores = useDisclosure()
@@ -22,7 +23,11 @@ export function TeamScoresPanel({ snapshot }: { snapshot: GameReadResponse }) {
         className="mt-4 min-h-11"
         aria-expanded={scores.open}
         aria-controls="final-team-scores"
-        onClick={scores.toggle}
+        onClick={() => {
+          if (!scores.open)
+            gameSoundEvents.finalScoresRevealed(snapshot.game.gameId)
+          scores.toggle()
+        }}
       >
         {scores.open
           ? levelThreeCopy.hideTeamScores

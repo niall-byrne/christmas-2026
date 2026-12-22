@@ -64,7 +64,7 @@ describe("LobbyQrInvitation", () => {
       })
 
       const link = screen.getByLabelText("Invitation link") as HTMLInputElement
-      expect(link.value).toContain("/play/game-123?password=")
+      expect(link.value).toContain("/play/game/game-123?password=")
       expect(link.value).toContain("Rudolph+%26+Sleigh")
       expect(toDataUrlMock).toHaveBeenCalledWith(
         link.value,

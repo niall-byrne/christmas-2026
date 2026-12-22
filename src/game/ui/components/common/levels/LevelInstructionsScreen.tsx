@@ -11,6 +11,7 @@ import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 export function LevelInstructionsScreen({
   title,
+  identityLabel,
   gameId,
   instructionsTitle,
   instructionsLabel,
@@ -32,6 +33,7 @@ export function LevelInstructionsScreen({
   children,
 }: {
   title: string
+  identityLabel?: string
   gameId?: string
   instructionsTitle: string
   instructionsLabel: string
@@ -72,7 +74,7 @@ export function LevelInstructionsScreen({
   }, [countdownEndsAt])
 
   return (
-    <GameScreenShell title={title}>
+    <GameScreenShell title={title} identityLabel={identityLabel}>
       <section
         ref={sectionRef}
         className="mx-auto max-w-2xl rounded-xl border-2 p-4 sm:p-6"

@@ -10,6 +10,10 @@ export const GAME_SOUND_CONFIG = {
   "game-over": { type: "silent" },
   "game-over-tie": { type: "silent" },
   "card-revealed": { type: "sample", path: "/sounds/tada_397355.mp3" },
+  "final-scores-revealed": {
+    type: "sample",
+    path: "/sounds/tada_397355.mp3",
+  },
   "bonus-card-delivered": { type: "sample", path: "/sounds/tada_397355.mp3" },
   "button-click": { type: "synth", preset: "button-click" },
   "ready-selected": { type: "synth", preset: "ready-selected" },

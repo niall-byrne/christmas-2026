@@ -7,6 +7,7 @@ import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
 
 export function LevelRecapScreen({
   title,
+  identityLabel,
   recapTitle,
   teamScoreLabel,
   teamScore,
@@ -20,6 +21,7 @@ export function LevelRecapScreen({
   onDone,
 }: {
   title: string
+  identityLabel?: string
   recapTitle: string
   teamScoreLabel: string
   teamScore: number
@@ -40,7 +42,7 @@ export function LevelRecapScreen({
   }
 
   return (
-    <GameScreenShell title={title}>
+    <GameScreenShell title={title} identityLabel={identityLabel}>
       <section className="mx-auto max-w-2xl rounded-xl border-2 p-4 sm:p-6">
         <h2 className="text-2xl font-bold">{recapTitle}</h2>
         <div className="mt-5 rounded-lg border-2 px-4 py-5 text-center">

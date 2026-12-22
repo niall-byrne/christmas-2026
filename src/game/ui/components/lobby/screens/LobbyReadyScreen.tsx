@@ -63,7 +63,7 @@ export function LobbyReadyScreen({
       onReadiness={onReadiness}
       readinessLabel={{ ready: lobbyCopy.ready, waiting: lobbyCopy.waiting }}
       identityLabel={overview.identity?.name}
-      headerStatus={
+      menuActions={
         password.trim() ? (
           <LobbyQrInvitation gameId={overview.gameId} password={password} />
         ) : null

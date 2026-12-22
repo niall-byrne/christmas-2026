@@ -1,6 +1,7 @@
 "use client"
 
 import Image from "next/image"
+import { ArrowLeft, ArrowRight } from "lucide-react"
 import { useEffect } from "react"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import {
@@ -113,7 +114,12 @@ export function LevelTwoGameplayScreen({
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [controlsMovementLocked, isPlanter, runLocalPlanterAction])
+  }, [
+    controlsMovementLocked,
+    isPlanter,
+    runLocalPlanterAction,
+    snapshot.game.gameId,
+  ])
 
   function handlePlant() {
     if (plantDisabled) return
@@ -131,22 +137,26 @@ export function LevelTwoGameplayScreen({
       }
     >
       <section className="mx-auto max-w-5xl">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 px-4 py-3">
+        <div className="mb-3 grid grid-cols-3 items-center gap-2 rounded-lg border-2 px-3 py-2 sm:mb-4 sm:gap-3 sm:px-4 sm:py-3">
           <div>
-            <p className="text-sm font-bold">{levelTwoCopy.teamPoints}</p>
-            <strong className="text-2xl">
+            <p className="text-xs font-bold sm:text-sm">
+              {levelTwoCopy.teamPoints}
+            </p>
+            <strong className="text-lg sm:text-2xl">
               {teamState?.levelTwoPoints ?? 0}
             </strong>
           </div>
           <div>
-            <p className="text-sm font-bold">{levelTwoCopy.teamScore}</p>
-            <strong className="text-2xl">{team?.score ?? 0}</strong>
+            <p className="text-xs font-bold sm:text-sm">
+              {levelTwoCopy.teamScore}
+            </p>
+            <strong className="text-lg sm:text-2xl">{team?.score ?? 0}</strong>
           </div>
           <div>
-            <p className="text-sm font-bold">
+            <p className="text-xs font-bold sm:text-sm">
               {levelTwoCopy.expensiveOrnaments}
             </p>
-            <strong className="text-2xl">
+            <strong className="text-lg sm:text-2xl">
               {teamState?.remainingExpensiveOrnaments ?? 0}
             </strong>
           </div>
@@ -328,9 +338,10 @@ export function LevelTwoGameplayScreen({
         )}
 
         {isPlanter && (
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid grid-cols-3 gap-2 sm:mt-4 sm:gap-3">
             <Button
-              className="min-h-12 text-base font-black"
+              className="min-h-11 w-full px-2 text-sm font-black sm:min-h-12 sm:w-auto sm:text-base"
+              aria-label={levelTwoCopy.moveLeft}
               disabled={controlsMovementLocked}
               onClick={() => {
                 gameSoundEvents.levelTwoTreeMoved(snapshot.game.gameId)
@@ -339,10 +350,12 @@ export function LevelTwoGameplayScreen({
                 })
               }}
             >
-              {levelTwoCopy.moveLeft}
+              <ArrowLeft aria-hidden="true" />
+              <span className="hidden sm:inline">{levelTwoCopy.moveLeft}</span>
             </Button>
             <Button
-              className="min-h-12 text-base font-black"
+              className="min-h-11 w-full px-2 text-sm font-black sm:min-h-12 sm:w-auto sm:text-base"
+              aria-label={levelTwoCopy.moveRight}
               disabled={controlsMovementLocked}
               onClick={() => {
                 gameSoundEvents.levelTwoTreeMoved(snapshot.game.gameId)
@@ -351,10 +364,11 @@ export function LevelTwoGameplayScreen({
                 })
               }}
             >
-              {levelTwoCopy.moveRight}
+              <ArrowRight aria-hidden="true" />
+              <span className="hidden sm:inline">{levelTwoCopy.moveRight}</span>
             </Button>
             <Button
-              className="col-span-2 min-h-12 text-base font-black sm:col-span-1"
+              className="min-h-11 px-2 text-sm font-black sm:min-h-12 sm:text-base"
               disabled={plantDisabled}
               onClick={handlePlant}
             >

@@ -25,7 +25,7 @@ function LobbyQrInvitationDialog({
       ? ""
       : (() => {
           const url = new URL(
-            `/play/${encodeURIComponent(gameId)}`,
+            `/play/game/${encodeURIComponent(gameId)}`,
             window.location.origin
           )
           url.searchParams.set("password", password.trim())

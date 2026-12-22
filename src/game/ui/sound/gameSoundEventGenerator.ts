@@ -15,6 +15,10 @@ class GameSoundEventGenerator {
     gameSoundEventChannel.publish({ type: "card-revealed", gameId })
   }
 
+  finalScoresRevealed(gameId: string): void {
+    gameSoundEventChannel.publish({ type: "final-scores-revealed", gameId })
+  }
+
   bonusCardDelivered(gameId: string): void {
     gameSoundEventChannel.publish({ type: "bonus-card-delivered", gameId })
   }

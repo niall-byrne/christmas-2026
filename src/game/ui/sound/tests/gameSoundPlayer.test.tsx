@@ -97,6 +97,11 @@ const SOUND_CONFIG_SCENARIOS: Array<{
     config: SAMPLE("/sounds/tada_397355.mp3"),
   },
   {
+    label: "final scores revealed",
+    event: { type: "final-scores-revealed", gameId: TEST_FIXTURES.gameId },
+    config: SAMPLE("/sounds/tada_397355.mp3"),
+  },
+  {
     label: "bonus card delivered",
     event: { type: "bonus-card-delivered", gameId: TEST_FIXTURES.gameId },
     config: SAMPLE("/sounds/tada_397355.mp3"),

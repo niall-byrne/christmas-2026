@@ -5,9 +5,15 @@ import {
   screen,
   within,
 } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import { TeamScoresPanel } from "@/game/ui/components/levelThree/screens/TeamScoresPanel"
+
+vi.mock("@/game/ui/sound/gameSoundEventGenerator", () => ({
+  gameSoundEvents: { finalScoresRevealed: vi.fn() },
+}))
+
+import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 describe("TeamScoresPanel", () => {
   const TEST_FIXTURES = {
@@ -86,7 +92,10 @@ describe("TeamScoresPanel", () => {
     }
   }
 
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.clearAllMocks()
+  })
 
   describe("when final scores are hidden", () => {
     beforeEach(() => {
@@ -128,6 +137,12 @@ describe("TeamScoresPanel", () => {
       expect(screen.getByText("Alex")).toBeTruthy()
       expect(screen.getByText("Sam")).toBeTruthy()
       expect(screen.queryByText("Unassigned")).toBeNull()
+    })
+
+    it("plays the reveal celebration sound", () => {
+      expect(gameSoundEvents.finalScoresRevealed).toHaveBeenCalledWith(
+        "a1b2c3d4e5f6g7h8i9j0k1l2"
+      )
     })
 
     it("renders tie labels and trophy winners explicitly", () => {

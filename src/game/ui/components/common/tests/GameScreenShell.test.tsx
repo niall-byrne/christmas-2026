@@ -71,6 +71,26 @@ describe("GameScreenShell", () => {
     })
   })
 
+  describe("with a player identity", () => {
+    beforeEach(() => {
+      render(
+        <GameScreenShell title="Level 1" identityLabel="Alex">
+          <p>Content</p>
+        </GameScreenShell>
+      )
+    })
+
+    it("places the player identity below the screen title", () => {
+      const title = screen.getByRole("heading", { name: "Level 1" })
+      const identity = screen.getByText("Playing as: Alex")
+      expect(
+        title.compareDocumentPosition(identity) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy()
+      expect(identity.className).not.toContain("border")
+    })
+  })
+
   describe("with the ready readiness state", () => {
     let onReadiness: () => void
 

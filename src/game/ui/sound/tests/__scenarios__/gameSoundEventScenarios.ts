@@ -222,6 +222,15 @@ export const GAME_SOUND_EVENT_SCENARIOS: readonly GameSoundEventScenario[] = [
     },
   },
   {
+    label: "final scores revealed",
+    methodName: "finalScoresRevealed",
+    args: [GAME_SOUND_TEST_FIXTURES.gameId],
+    expected: {
+      type: "final-scores-revealed",
+      gameId: GAME_SOUND_TEST_FIXTURES.gameId,
+    },
+  },
+  {
     label: "Level Two tackle lock ended",
     methodName: "levelTwoTackleLockEnded",
     args: [GAME_SOUND_TEST_FIXTURES.gameId],
