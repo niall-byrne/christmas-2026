@@ -61,6 +61,27 @@ describe("useLevelThreeGameOverController", () => {
     })
   })
 
+  describe("when a rematch becomes available", () => {
+    let hook: ControllerHook
+
+    beforeEach(() => {
+      hook = renderController()
+      act(() => {
+        hook.result.current.stageRematch(
+          "bbbbbbbbbbbbbbbbbbbbbbbb",
+          "new-password"
+        )
+      })
+    })
+
+    it("offers a confirmation instead of redirecting immediately", () => {
+      expect(hook.result.current.pendingRematch).toEqual({
+        gameId: "bbbbbbbbbbbbbbbbbbbbbbbb",
+        password: "new-password",
+      })
+    })
+  })
+
   describe("when the recap story is toggled", () => {
     let hook: ControllerHook
 

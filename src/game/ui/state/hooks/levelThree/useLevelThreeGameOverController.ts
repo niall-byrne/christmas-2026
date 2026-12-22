@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, type KeyboardEvent } from "react"
+import { useCallback, useRef, useState, type KeyboardEvent } from "react"
 import type { CardState } from "@/contracts/game/api/data/card"
 import { useLevelThreeBonus } from "@/game/ui/state/hooks/levelThree/useLevelThreeBonus"
 import { levelThreeCopy } from "@/game/ui/strings/levelThree"
@@ -27,8 +27,19 @@ export function useLevelThreeGameOverController({
   const cardState = useLevelThreeCards({ gameId, cards })
   const bonusState = useLevelThreeBonus({ gameId })
   const playAgain = useDisclosure()
+  const closePlayAgain = playAgain.hide
   const story = useDisclosure(true)
   const rematchRedirected = useRef(false)
+  const [createdRematch, setCreatedRematch] = useState<{
+    gameId: string
+    password: string
+  } | null>(null)
+  const [dismissedRematchId, setDismissedRematchId] = useState<string | null>(
+    null
+  )
+  const pendingRematch = createdRematch ?? rematch ?? null
+  const visiblePendingRematch =
+    pendingRematch?.gameId === dismissedRematchId ? null : pendingRematch
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
 
   const registerTab = useCallback(
@@ -57,26 +68,29 @@ export function useLevelThreeGameOverController({
     [setActiveTab]
   )
 
-  const redirectToRematch = useCallback(
+  const stageRematch = useCallback(
     (rematchGameId: string, password: string) => {
-      if (rematchRedirected.current) return true
-      const url = buildPlayAgainUrl(
-        window.location.origin,
-        rematchGameId,
-        password
-      )
-      if (!url) return false
-
-      rematchRedirected.current = true
-      window.location.assign(url)
+      if (!buildPlayAgainUrl(window.location.origin, rematchGameId, password))
+        return false
+      closePlayAgain()
+      setCreatedRematch({ gameId: rematchGameId, password })
+      setDismissedRematchId(null)
       return true
     },
-    []
+    [closePlayAgain]
   )
 
-  useEffect(() => {
-    if (rematch) redirectToRematch(rematch.gameId, rematch.password)
-  }, [rematch, redirectToRematch])
+  const confirmRematch = useCallback(() => {
+    if (!visiblePendingRematch || rematchRedirected.current) return
+    const url = buildPlayAgainUrl(
+      window.location.origin,
+      visiblePendingRematch.gameId,
+      visiblePendingRematch.password
+    )
+    if (!url) return
+    rematchRedirected.current = true
+    window.location.assign(url)
+  }, [visiblePendingRematch])
 
   return {
     activeTab: activeTab,
@@ -98,6 +112,10 @@ export function useLevelThreeGameOverController({
     closePlayAgain: playAgain.hide,
     storyVisible: story.open,
     toggleStory: story.toggle,
-    redirectToRematch,
+    pendingRematch: visiblePendingRematch,
+    stageRematch,
+    confirmRematch,
+    declineRematch: () =>
+      setDismissedRematchId(visiblePendingRematch?.gameId ?? null),
   }
 }

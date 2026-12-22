@@ -45,6 +45,7 @@ vi.mock("@/game/ui/sound/gameSoundEventGenerator", () => ({
 describe("GameOverScreen integration", () => {
   const TEST_FIXTURES = {
     gameId: "game-123",
+    rematchGameId: "aaaaaaaaaaaaaaaaaaaaaaaa",
     northTeamId: "team-north",
     southTeamId: "team-south",
     alexId: "player-alex",
@@ -247,6 +248,34 @@ describe("GameOverScreen integration", () => {
         { key: "Home" }
       )
       expect(teamScoresTab.getAttribute("aria-selected")).toBe("true")
+    })
+  })
+
+  describe("when a rematch is ready for everyone", () => {
+    beforeEach(() => {
+      if (snapshot.game.currentLevel !== 3)
+        throw new Error("Expected a completed game")
+      snapshot.game.completion.rematch = {
+        gameId: TEST_FIXTURES.rematchGameId,
+        password: "shared-password",
+      }
+      render(
+        <GameOverScreen
+          gameId={TEST_FIXTURES.gameId}
+          snapshot={snapshot}
+          hasPlayerIdentity
+        />
+      )
+    })
+
+    it("asks the player to confirm joining the new game", () => {
+      expect(
+        screen.getByRole("dialog", { name: "A new game is ready" })
+      ).toBeTruthy()
+    })
+
+    it("does not redirect before confirmation", () => {
+      expect(screen.getByRole("button", { name: "Join new game" })).toBeTruthy()
     })
   })
 

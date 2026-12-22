@@ -13,6 +13,7 @@ import { BonusCardDeliveryPanel } from "@/game/ui/components/levelThree/screens/
 import { levelThreeCopy } from "@/game/ui/strings/levelThree"
 import { Button } from "@/ui/components/primitives/button"
 import { PlayAgainDialog } from "@/game/ui/components/levelThree/screens/PlayAgainDialog"
+import { GameConfirmationDialog } from "@/game/ui/components/common/GameConfirmationDialog"
 
 export function GameOverScreen({
   gameId,
@@ -144,9 +145,20 @@ export function GameOverScreen({
       {controller.playAgainOpen && (
         <PlayAgainDialog
           gameId={gameId}
-          onCreated={controller.redirectToRematch}
+          onCreated={controller.stageRematch}
           onClose={controller.closePlayAgain}
         />
+      )}
+      {controller.pendingRematch && (
+        <GameConfirmationDialog
+          title={levelThreeCopy.rematchConfirmTitle}
+          confirmLabel={levelThreeCopy.joinNewGame}
+          cancelLabel={levelThreeCopy.cancel}
+          onConfirm={controller.confirmRematch}
+          onClose={controller.declineRematch}
+        >
+          <p className="font-semibold">{levelThreeCopy.rematchConfirmBody}</p>
+        </GameConfirmationDialog>
       )}
       <GameMessagingPanel
         gameId={gameId}
