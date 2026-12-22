@@ -48,20 +48,37 @@ describe("getLobbyDisplayPlayers", () => {
         name: "Alex",
         teamId: TEST_FIXTURES.teamId,
         ready: true,
+        claimed: true,
       },
       {
         playerId: "t1u2v3w4x5y6z7a8b9c0d1e2",
         name: "Sam",
         teamId: null,
         ready: false,
+        claimed: true,
       },
     ])
   })
 
-  it("returns an empty display list for a lobby with no players", () => {
+  it("adds unclaimed recipients to the display list", () => {
     const emptySnapshot = snapshot()
     emptySnapshot.players = []
 
-    expect(getLobbyDisplayPlayers(emptySnapshot)).toEqual([])
+    expect(getLobbyDisplayPlayers(emptySnapshot)).toEqual([
+      {
+        playerId: "unclaimed:Alex",
+        name: "Alex",
+        teamId: null,
+        ready: false,
+        claimed: false,
+      },
+      {
+        playerId: "unclaimed:Sam",
+        name: "Sam",
+        teamId: null,
+        ready: false,
+        claimed: false,
+      },
+    ])
   })
 })

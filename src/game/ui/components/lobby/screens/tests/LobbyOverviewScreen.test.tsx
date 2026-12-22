@@ -152,7 +152,18 @@ describe("LobbyOverviewScreen", () => {
 
   it("shows the no-unassigned message when every player has a team", () => {
     renderOverview()
-    expect(screen.getByText("All claimed players are assigned.")).toBeTruthy()
+    expect(screen.getByText("All players are assigned.")).toBeTruthy()
+  })
+
+  it("lists recipients who have not claimed a player identity", () => {
+    const unclaimedSnapshot = snapshot()
+    unclaimedSnapshot.players = unclaimedSnapshot.players.filter(
+      ({ name }) => name !== "Sam"
+    )
+    renderOverview({ snapshot: unclaimedSnapshot })
+
+    expect(screen.getByText("Sam")).toBeTruthy()
+    expect(screen.getByText("Unclaimed")).toBeTruthy()
   })
 
   it("allows available names to be claimed only for an unauthorized identity", () => {

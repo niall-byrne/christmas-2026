@@ -13,6 +13,15 @@ export function LobbyPlayerButton({
   isLocal: boolean
   onOpen: () => void
 }) {
+  if (!player.claimed) {
+    return (
+      <div className="flex min-h-12 w-full items-center justify-between rounded-lg border-2 px-3 py-2">
+        <span className="font-bold">{player.name}</span>
+        <span className="text-sm font-semibold">{lobbyCopy.unclaimed}</span>
+      </div>
+    )
+  }
+
   return (
     <GamePlayerButton
       name={player.name}
