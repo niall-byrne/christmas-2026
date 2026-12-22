@@ -1,18 +1,10 @@
 "use client"
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from "react"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
 import { GameMessagingPanel } from "@/game/ui/components/common/GameMessagingPanel"
 import {
   LEVEL_THREE_TABS,
-  type LevelThreeTab,
   useLevelThreeGameOverController,
 } from "@/game/ui/state/hooks/levelThree/useLevelThreeGameOverController"
 import { TeamScoresPanel } from "@/game/ui/components/levelThree/screens/TeamScoresPanel"
@@ -21,7 +13,6 @@ import { BonusCardDeliveryPanel } from "@/game/ui/components/levelThree/screens/
 import { levelThreeCopy } from "@/game/ui/strings/levelThree"
 import { Button } from "@/ui/components/primitives/button"
 import { PlayAgainDialog } from "@/game/ui/components/levelThree/screens/PlayAgainDialog"
-import { buildPlayAgainUrl } from "@/game/ui/components/levelThree/playAgainUrl"
 
 export function GameOverScreen({
   gameId,
@@ -39,69 +30,45 @@ export function GameOverScreen({
   const controller = useLevelThreeGameOverController({
     gameId,
     cards: completion?.cards ?? [],
+    rematch: completion?.rematch,
   })
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
-  const rematchRedirected = useRef(false)
-  const [playAgainOpen, setPlayAgainOpen] = useState(false)
-
-  const redirectToRematch = useCallback(
-    (rematchGameId: string, password: string) => {
-      if (rematchRedirected.current) return true
-      const url = buildPlayAgainUrl(
-        window.location.origin,
-        rematchGameId,
-        password
-      )
-      if (!url) return false
-
-      rematchRedirected.current = true
-      window.location.assign(url)
-      return true
-    },
-    []
-  )
-
-  useEffect(() => {
-    const rematch = completion?.rematch
-    if (rematch) redirectToRematch(rematch.gameId, rematch.password)
-  }, [completion, redirectToRematch])
-
   if (!completion) return null
-
-  function selectTab(tab: LevelThreeTab) {
-    controller.setActiveTab(tab)
-  }
-
-  function handleTabKeyDown(
-    event: KeyboardEvent<HTMLButtonElement>,
-    index: number
-  ) {
-    let nextIndex: number | null = null
-    if (event.key === "ArrowRight")
-      nextIndex = (index + 1) % LEVEL_THREE_TABS.length
-    if (event.key === "ArrowLeft")
-      nextIndex =
-        (index - 1 + LEVEL_THREE_TABS.length) % LEVEL_THREE_TABS.length
-    if (event.key === "Home") nextIndex = 0
-    if (event.key === "End") nextIndex = LEVEL_THREE_TABS.length - 1
-    if (nextIndex === null) return
-
-    event.preventDefault()
-    selectTab(LEVEL_THREE_TABS[nextIndex])
-    tabRefs.current[nextIndex]?.focus()
-  }
 
   return (
     <GameScreenShell title={levelThreeCopy.title} identityLabel={identityLabel}>
       <section aria-label={levelThreeCopy.finaleLabel}>
-        <p className="mb-5 text-base leading-relaxed font-semibold">
-          {levelThreeCopy.finaleIntro}
-        </p>
-        <div className="mb-5 flex justify-end">
+        <div className="mb-4 rounded-lg border-2 p-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-base font-black">Game recap</h2>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-10 shrink-0"
+              aria-expanded={controller.storyVisible}
+              aria-controls="game-recap-story"
+              onClick={controller.toggleStory}
+            >
+              {controller.storyVisible
+                ? levelThreeCopy.hideStory
+                : levelThreeCopy.showStory}
+            </Button>
+          </div>
+          {controller.storyVisible && (
+            <p
+              id="game-recap-story"
+              className="mt-3 text-sm leading-relaxed font-semibold sm:text-base"
+            >
+              {levelThreeCopy.finaleIntro}
+            </p>
+          )}
+        </div>
+        <div className="mb-4 flex justify-end">
           <Button
             type="button"
-            className="min-h-12"
-            onClick={() => setPlayAgainOpen(true)}
+            size="sm"
+            className="min-h-10"
+            onClick={controller.openPlayAgain}
           >
             {levelThreeCopy.playAgain}
           </Button>
@@ -109,23 +76,21 @@ export function GameOverScreen({
         <div
           role="tablist"
           aria-label={levelThreeCopy.tabListLabel}
-          className="grid grid-cols-1 gap-2 border-b-2 pb-3 sm:grid-cols-3"
+          className="grid grid-cols-3 gap-1 border-b-2 pb-3 sm:gap-2"
         >
           {LEVEL_THREE_TABS.map((tab, index) => (
             <button
               key={tab}
-              ref={(element) => {
-                tabRefs.current[index] = element
-              }}
+              ref={(element) => controller.registerTab(index, element)}
               type="button"
               role="tab"
               id={`game-over-tab-${index}`}
               aria-controls={`game-over-panel-${index}`}
               aria-selected={controller.activeTab === tab}
               tabIndex={controller.activeTab === tab ? 0 : -1}
-              onClick={() => selectTab(tab)}
-              onKeyDown={(event) => handleTabKeyDown(event, index)}
-              className="min-h-12 rounded-lg border-2 px-4 py-3 text-base font-black outline-none focus-visible:ring-3 focus-visible:ring-ring aria-selected:border-foreground aria-selected:bg-foreground aria-selected:text-background"
+              onClick={() => controller.setActiveTab(tab)}
+              onKeyDown={(event) => controller.handleTabKeyDown(event, index)}
+              className="min-h-10 rounded-lg border-2 px-1 py-2 text-xs leading-tight font-black outline-none focus-visible:ring-3 focus-visible:ring-ring aria-selected:border-foreground aria-selected:bg-foreground aria-selected:text-background sm:min-h-12 sm:px-4 sm:py-3 sm:text-base"
             >
               {tab}
             </button>
@@ -173,11 +138,11 @@ export function GameOverScreen({
           {controller.cardAnnouncement}
         </p>
       </section>
-      {playAgainOpen && (
+      {controller.playAgainOpen && (
         <PlayAgainDialog
           gameId={gameId}
-          onCreated={redirectToRematch}
-          onClose={() => setPlayAgainOpen(false)}
+          onCreated={controller.redirectToRematch}
+          onClose={controller.closePlayAgain}
         />
       )}
       <GameMessagingPanel

@@ -1,6 +1,5 @@
 "use client"
 
-import { useEffect, useRef } from "react"
 import { useLevelOneAnswer } from "@/game/ui/state/hooks/levelOne/useLevelOneAnswer"
 import { useLevelOnePass } from "@/game/ui/state/hooks/levelOne/useLevelOnePass"
 import { useLevelOneTimer } from "@/game/ui/state/hooks/levelOne/useLevelOneTimer"
@@ -13,6 +12,7 @@ import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
 import { GameConfirmationDialog } from "@/game/ui/components/common/GameConfirmationDialog"
 import { levelOneCopy, levelOneSpeedTier } from "@/game/ui/strings/levelOne"
 import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
+import { useLevelOneLyricFocus } from "@/game/ui/state/hooks/levelOne/useLevelOneLyricFocus"
 
 export function LevelOneGameplayScreen({
   gameId,
@@ -52,19 +52,21 @@ export function LevelOneGameplayScreen({
   const timer = useLevelOneTimer(snapshot, serverOffsetMs)
   const answerState = useLevelOneAnswer(gameId, onAnswer, onDraw)
   const passState = useLevelOnePass(onPass, onDraw)
-  const answerInputRef = useRef<HTMLInputElement>(null)
   const { answer, setAnswer, answerError, feedback, submitAnswer } = answerState
 
   const activeLyric = localPlayer?.activeLyric ?? null
+  const activeLyricId = activeLyric?.id ?? null
+  const activeLyricDrawnAt = activeLyric?.drawnAt ?? null
   const elapsedSeconds = activeLyric
     ? Math.max(0, (timer.nowMs - Date.parse(activeLyric.drawnAt)) / 1000)
     : 0
   const tier = activeLyric ? levelOneSpeedTier(elapsedSeconds) : null
 
-  useEffect(() => {
-    if (!activeLyric || inFlight) return
-    answerInputRef.current?.focus()
-  }, [activeLyric?.id, activeLyric?.drawnAt, inFlight])
+  const { answerInputRef, lyricPromptRef } = useLevelOneLyricFocus({
+    activeLyricId,
+    activeLyricDrawnAt,
+    inFlight,
+  })
 
   const countdown = (
     <div
@@ -141,7 +143,11 @@ export function LevelOneGameplayScreen({
               </div>
             )}
             <p className="text-sm font-bold">{activeLyric.title}</p>
-            <h2 className="mt-3 text-2xl leading-snug font-black sm:text-3xl">
+            <h2
+              ref={lyricPromptRef}
+              tabIndex={-1}
+              className="mt-3 text-2xl leading-snug font-black outline-none sm:text-3xl"
+            >
               {activeLyric.prompt}
             </h2>
             <form className="mt-6 space-y-4" onSubmit={submitAnswer}>

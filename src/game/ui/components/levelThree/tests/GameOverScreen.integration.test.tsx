@@ -173,6 +173,27 @@ describe("GameOverScreen integration", () => {
       expect(screen.getByText(levelThreeCopy.finaleIntro)).toBeTruthy()
     })
 
+    describe("when the recap story is hidden", () => {
+      beforeEach(() => {
+        render(
+          <GameOverScreen
+            gameId={TEST_FIXTURES.gameId}
+            snapshot={snapshot}
+            hasPlayerIdentity
+          />
+        )
+        fireEvent.click(screen.getByRole("button", { name: "Hide story" }))
+      })
+
+      it("removes the story copy", () => {
+        expect(screen.queryByText(levelThreeCopy.finaleIntro)).toBeNull()
+      })
+
+      it("offers to show the story again", () => {
+        expect(screen.getByRole("button", { name: "Show story" })).toBeTruthy()
+      })
+    })
+
     it("renders the three tabs in their expected order", () => {
       render(
         <GameOverScreen
@@ -352,8 +373,8 @@ describe("GameOverScreen integration", () => {
     })
   })
 
-  describe("when rendering team standings", () => {
-    it("renders tied standings in server order and excludes unassigned players", () => {
+  describe("when team standings are revealed", () => {
+    beforeEach(() => {
       render(
         <GameOverScreen
           gameId={TEST_FIXTURES.gameId}
@@ -361,7 +382,12 @@ describe("GameOverScreen integration", () => {
           hasPlayerIdentity
         />
       )
+      fireEvent.click(
+        screen.getByRole("button", { name: "Reveal final team scores" })
+      )
+    })
 
+    it("renders tied standings in server order and excludes unassigned players", () => {
       const section = screen
         .getByRole("heading", { name: "Final Team Scores", level: 2 })
         .closest("section")

@@ -11,10 +11,15 @@ import { LevelOneGameplayScreen } from "@/game/ui/components/levelOne/screens/Le
 import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 describe("LevelOneGameplayScreen", () => {
+  const originalMatchMedia = window.matchMedia
   afterEach(() => {
     cleanup()
     vi.useRealTimers()
     vi.restoreAllMocks()
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: originalMatchMedia,
+    })
   })
 
   const TEST_FIXTURES = {
@@ -140,6 +145,53 @@ describe("LevelOneGameplayScreen", () => {
 
     it("focuses the answer input when a lyric is drawn", () => {
       expect(screen.getByLabelText("Your answer")).toBe(document.activeElement)
+    })
+
+    describe("when the viewport is mobile", () => {
+      beforeEach(() => {
+        cleanup()
+        Object.defineProperty(window, "matchMedia", {
+          configurable: true,
+          value: vi.fn((query: string) => ({
+            matches: query.includes("max-width: 639px"),
+            media: query,
+            onchange: null,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+            addListener: vi.fn(),
+            removeListener: vi.fn(),
+            dispatchEvent: vi.fn(),
+          })),
+        })
+
+        render(
+          <LevelOneGameplayScreen
+            gameId="game-1"
+            snapshot={snapshot("2026-12-12T12:02:00.000Z", {
+              id: "lyric-mobile",
+              title: "Silent Night",
+              prompt: "All is calm, all is ___",
+              drawnAt: "2026-12-12T12:00:10.000Z",
+            })}
+            identity={TEST_FIXTURES.identity}
+            serverOffsetMs={0}
+            inFlight={false}
+            mutationError={null}
+            onDraw={vi.fn().mockResolvedValue({ activeLyric: null })}
+            onPass={vi.fn().mockResolvedValue(null)}
+            onAnswer={vi.fn().mockResolvedValue(null)}
+          />
+        )
+      })
+
+      it("focuses the lyric instead of the answer input", () => {
+        expect(
+          screen.getByRole("heading", { name: "All is calm, all is ___" })
+        ).toBe(document.activeElement)
+        expect(screen.getByLabelText("Your answer")).not.toBe(
+          document.activeElement
+        )
+      })
     })
 
     it("plays a typing sound when the answer changes", () => {

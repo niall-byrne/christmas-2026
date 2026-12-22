@@ -1,5 +1,11 @@
-import { cleanup, render, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import { TeamScoresPanel } from "@/game/ui/components/levelThree/screens/TeamScoresPanel"
 
@@ -82,31 +88,55 @@ describe("TeamScoresPanel", () => {
 
   afterEach(cleanup)
 
-  it("renders ranked tied teams in server order with assigned rosters", () => {
-    render(<TeamScoresPanel snapshot={snapshot()} />)
+  describe("when final scores are hidden", () => {
+    beforeEach(() => {
+      render(<TeamScoresPanel snapshot={snapshot()} />)
+    })
 
-    const panel = screen
-      .getByRole("heading", { name: "Final Team Scores", level: 2 })
-      .closest("section")
-    expect(panel).not.toBeNull()
-    expect(
-      within(panel as HTMLElement)
-        .getAllByRole("heading", { level: 3 })
-        .map((heading) => heading.textContent)
-    ).toEqual(["North", "South"])
-    expect(screen.getByText("Alex")).toBeTruthy()
-    expect(screen.getByText("Sam")).toBeTruthy()
-    expect(screen.queryByText("Unassigned")).toBeNull()
+    it("does not show team names", () => {
+      expect(screen.queryByText("North")).toBeNull()
+    })
+
+    it("offers a reveal action", () => {
+      expect(
+        screen.getByRole("button", { name: "Reveal final team scores" })
+      ).toBeTruthy()
+    })
   })
 
-  it("renders tie labels and trophy winners explicitly", () => {
-    const { container } = render(<TeamScoresPanel snapshot={snapshot()} />)
+  describe("when final scores are revealed", () => {
+    let container: HTMLElement
 
-    expect(screen.getAllByText("Winner · Rank 1 · 12 points")).toHaveLength(2)
-    expect(
-      container.querySelectorAll(
-        'img[src="/images/Asset-Level3-Trophy-Scaled.png"]'
+    beforeEach(() => {
+      const rendered = render(<TeamScoresPanel snapshot={snapshot()} />)
+      container = rendered.container
+      fireEvent.click(
+        screen.getByRole("button", { name: "Reveal final team scores" })
       )
-    ).toHaveLength(2)
+    })
+
+    it("renders ranked tied teams in server order with assigned rosters", () => {
+      const panel = screen
+        .getByRole("heading", { name: "Final Team Scores", level: 2 })
+        .closest("section")
+      expect(panel).not.toBeNull()
+      expect(
+        within(panel as HTMLElement)
+          .getAllByRole("heading", { level: 3 })
+          .map((heading) => heading.textContent)
+      ).toEqual(["North", "South"])
+      expect(screen.getByText("Alex")).toBeTruthy()
+      expect(screen.getByText("Sam")).toBeTruthy()
+      expect(screen.queryByText("Unassigned")).toBeNull()
+    })
+
+    it("renders tie labels and trophy winners explicitly", () => {
+      expect(screen.getAllByText("Winner · Rank 1 · 12 points")).toHaveLength(2)
+      expect(
+        container.querySelectorAll(
+          'img[src="/images/Asset-Level3-Trophy-Scaled.png"]'
+        )
+      ).toHaveLength(2)
+    })
   })
 })

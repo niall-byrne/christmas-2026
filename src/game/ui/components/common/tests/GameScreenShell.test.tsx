@@ -48,6 +48,27 @@ describe("GameScreenShell", () => {
         screen.getByRole("button", { name: "Toggle text size" })
       ).toBeTruthy()
     })
+
+    describe("when the mobile game controls menu is closed", () => {
+      it("marks the menu as collapsed", () => {
+        expect(
+          screen
+            .getByRole("button", { name: "Open game menu" })
+            .getAttribute("aria-expanded")
+        ).toBe("false")
+      })
+    })
+
+    describe("when the mobile game controls menu is opened", () => {
+      beforeEach(() => {
+        fireEvent.click(screen.getByRole("button", { name: "Open game menu" }))
+      })
+
+      it("shows expanded game controls", () => {
+        const menu = screen.getByRole("button", { name: "Close game menu" })
+        expect(menu.getAttribute("aria-expanded")).toBe("true")
+      })
+    })
   })
 
   describe("with the ready readiness state", () => {

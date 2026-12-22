@@ -16,7 +16,9 @@ export function AccessibilityToggle() {
       className="min-h-12 gap-2"
     >
       <Eye className="size-4" />
-      <span>{isLargeText ? "Normal Text" : "Large Text"}</span>
+      <span className="hidden sm:inline">
+        {isLargeText ? "Normal Text" : "Large Text"}
+      </span>
     </Button>
   )
 }
