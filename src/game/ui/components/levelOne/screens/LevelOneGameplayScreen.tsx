@@ -82,16 +82,20 @@ export function LevelOneGameplayScreen({
   const playerStats = (
     <div
       className="flex items-center gap-2 text-xs font-bold sm:text-sm"
-      aria-label="Player lyric stats"
+      aria-label={levelOneCopy.playerStatsLabel}
     >
       <span className="rounded-lg border px-2 py-2">
-        You:{" "}
-        {levelOne?.players[identity.playerId]?.answeredLyricIds.length ?? 0}
+        {levelOneCopy.playerStats(
+          levelOneCopy.localIdentity,
+          levelOne?.players[identity.playerId]?.answeredLyricIds.length ?? 0
+        )}
       </span>
       {teammates.map((player) => (
         <span key={player.playerId} className="rounded-lg border px-2 py-2">
-          {player.name}:{" "}
-          {levelOne?.players[player.playerId]?.answeredLyricIds.length ?? 0}
+          {levelOneCopy.playerStats(
+            player.name,
+            levelOne?.players[player.playerId]?.answeredLyricIds.length ?? 0
+          )}
         </span>
       ))}
     </div>
@@ -110,7 +114,7 @@ export function LevelOneGameplayScreen({
             aria-live="polite"
             className="mb-4 rounded-lg border-2 border-amber-950 bg-amber-100 px-4 py-3 text-center font-black text-amber-950"
           >
-            Updating game…
+            {levelOneCopy.updatingGame}
           </p>
         )}
         <div className="mb-4 flex items-center justify-between rounded-lg border-2 px-4 py-3">

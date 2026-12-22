@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { LevelOneInstructionsScreen } from "@/game/ui/components/levelOne/screens/LevelOneInstructionsScreen"
+import { levelOneCopy } from "@/game/ui/strings/levelOne"
 
 describe("LevelOneInstructionsScreen", () => {
   afterEach(cleanup)
@@ -28,6 +29,14 @@ describe("LevelOneInstructionsScreen", () => {
 
     it("shows Level 1 in the header", () => {
       expect(screen.getByRole("heading", { name: "Level 1" })).toBeTruthy()
+    })
+
+    it("explains the lyric challenge, scoring, and passing rules", () => {
+      expect(screen.getByText(levelOneCopy.instructionsIntro)).toBeTruthy()
+      expect(screen.getByText(levelOneCopy.instructionsDraw)).toBeTruthy()
+      expect(screen.getByText(levelOneCopy.instructionsScoring)).toBeTruthy()
+      expect(screen.getByText(levelOneCopy.instructionsPassing)).toBeTruthy()
+      expect(screen.getByText(levelOneCopy.instructionsTeamwork)).toBeTruthy()
     })
   })
 

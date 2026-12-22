@@ -4,16 +4,17 @@ export const LEVEL_ONE_FEEDBACK_DURATION_MS = 2_000
 export const levelOneCopy = {
   title: "Level 1",
   instructionsTitle: "",
+  instructionsLabel: "Level 1 instructions",
   instructionsIntro:
-    "Complete the missing lyrics before the 120-second round ends.",
+    "Your uncle Niall is getting on in years and can’t remember the words to his favourite Christmas carols any more. Team up to fill in the missing lyrics and help him finish every festive singalong.",
   instructionsDraw:
-    "Your first lyric is ready when the round starts. Choose Draw next lyric after each solved or passed lyric.",
+    "Your first lyric appears when the 2-minute round starts. Type the missing words, then choose Draw next lyric after you solve or pass each one.",
   instructionsScoring:
-    "The faster you answer, the more points your team earns: 150, 125, 105, 100, 95, 90, or 75 points per lyric.",
+    "Answer quickly to earn more points for your team: 150, 125, 105, 100, 95, 90, or 75 points per lyric. The points drop as time passes.",
   instructionsPassing:
-    "Pass sends the lyric to your teammate and forfeits the team's +500 zero-pass completion bonus for this round.",
+    "If you are stuck, Pass sends the lyric to your teammate. Your team can earn a +500 bonus by completing the round without passing once, but any pass gives up that bonus.",
   instructionsTeamwork:
-    "Each player draws independently, and passing queues a copy for the teammate when a duplicate is not already active.",
+    "You and your teammate each receive lyrics independently. A passed lyric joins your teammate’s queue unless they are already working on that lyric.",
   ready: "Ready",
   waiting: "I'm not ready!",
   drawNext: "Draw next lyric",
@@ -24,6 +25,11 @@ export const levelOneCopy = {
   passing: "Passing…",
   advancing: "Advancing…",
   loadingReadiness: "Loading readiness…",
+  waitingForPlayers: "Waiting for other players...",
+  countdownPrefix: "Game starts in",
+  countdownSeconds: "seconds",
+  countdownAnnouncement: (seconds: number) =>
+    `Game starts in ${seconds} seconds.`,
   answerLabel: "Your answer",
   answerPlaceholder: "Type the missing lyric",
   answerRequired: "Enter an answer.",
@@ -37,6 +43,10 @@ export const levelOneCopy = {
   passConfirmBodyAfterPass: "Passing sends this lyric to your teammate.",
   passConfirmAction: "Pass lyric",
   passCancel: "Keep lyric",
+  updatingGame: "Updating game…",
+  playerStatsLabel: "Player lyric stats",
+  playerStats: (name: string, count: number) => `${name}: ${count}`,
+  localIdentity: "You",
   teamScore: "Team score",
   solvedCount: (count: number) => `${count} solved`,
   teammateActive: "Active lyric",
@@ -50,11 +60,12 @@ export const levelOneCopy = {
   recapTitle: "Level 1 recap",
   recapDone: "Done",
   recapPlayersTitle: "Solved lyrics",
-  localIdentity: "You",
+  localIdentityLabel: (identity: string) => ` (${identity})`,
   countdown: (seconds: number) => `${seconds}s`,
   countdownUrgent: (seconds: number) => `${seconds} seconds remaining!`,
   countdownComplete: "Round complete",
   unexpectedError: "Something went wrong. Please try again.",
+  requestFailed: (status: number) => `Request failed (${status}).`,
   award: (points: number) => `Correct — ${points} points awarded!`,
   tierLabel: (points: number) => `${points} pts`,
 } as const

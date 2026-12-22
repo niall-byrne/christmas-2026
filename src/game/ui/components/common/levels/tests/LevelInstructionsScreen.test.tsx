@@ -24,6 +24,12 @@ describe("LevelInstructionsScreen", () => {
           readyLabel="Ready"
           waitingLabel="Wait"
           workingLabel="Working"
+          waitingForPlayersLabel="Waiting for other players..."
+          countdownPrefix="Game starts in"
+          countdownSecondsLabel="seconds"
+          countdownAnnouncement={(seconds) =>
+            `Game starts in ${seconds} seconds.`
+          }
           onReady={onReady}
           onWait={vi.fn()}
         >
@@ -70,6 +76,12 @@ describe("LevelInstructionsScreen", () => {
           readyLabel="Ready"
           waitingLabel="I'm not ready!"
           workingLabel="Working"
+          waitingForPlayersLabel="Waiting for other players..."
+          countdownPrefix="Game starts in"
+          countdownSecondsLabel="seconds"
+          countdownAnnouncement={(seconds) =>
+            `Game starts in ${seconds} seconds.`
+          }
           countdownEndsAt="2026-12-12T12:00:15.000Z"
           onReady={vi.fn()}
           onWait={onWait}
@@ -116,6 +128,12 @@ describe("LevelInstructionsScreen", () => {
           readyLabel="Ready"
           waitingLabel="Wait"
           workingLabel="Working"
+          waitingForPlayersLabel="Waiting for other players..."
+          countdownPrefix="Game starts in"
+          countdownSecondsLabel="seconds"
+          countdownAnnouncement={(seconds) =>
+            `Game starts in ${seconds} seconds.`
+          }
           onReady={vi.fn()}
           onWait={vi.fn()}
         >
@@ -144,6 +162,12 @@ describe("LevelInstructionsScreen", () => {
           readyLabel="Ready"
           waitingLabel="Wait"
           workingLabel="Working"
+          waitingForPlayersLabel="Waiting for other players..."
+          countdownPrefix="Game starts in"
+          countdownSecondsLabel="seconds"
+          countdownAnnouncement={(seconds) =>
+            `Game starts in ${seconds} seconds.`
+          }
           onReady={vi.fn()}
           onWait={vi.fn()}
         >
@@ -170,6 +194,12 @@ describe("LevelInstructionsScreen", () => {
           readyLabel="Ready"
           waitingLabel="Wait"
           workingLabel="Working"
+          waitingForPlayersLabel="Waiting for other players..."
+          countdownPrefix="Game starts in"
+          countdownSecondsLabel="seconds"
+          countdownAnnouncement={(seconds) =>
+            `Game starts in ${seconds} seconds.`
+          }
           onReady={vi.fn()}
           onWait={vi.fn()}
         >
@@ -198,6 +228,12 @@ describe("LevelInstructionsScreen", () => {
           readyLabel="Ready"
           waitingLabel="Wait"
           workingLabel="Working"
+          waitingForPlayersLabel="Waiting for other players..."
+          countdownPrefix="Game starts in"
+          countdownSecondsLabel="seconds"
+          countdownAnnouncement={(seconds) =>
+            `Game starts in ${seconds} seconds.`
+          }
           onReady={vi.fn()}
           onWait={vi.fn()}
         >

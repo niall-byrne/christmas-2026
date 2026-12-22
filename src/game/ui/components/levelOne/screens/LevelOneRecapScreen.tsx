@@ -42,7 +42,7 @@ export function LevelOneRecapScreen({
           <span className="font-bold">
             {player.name}
             {player.playerId === identity.playerId
-              ? ` (${levelOneCopy.localIdentity})`
+              ? levelOneCopy.localIdentityLabel(levelOneCopy.localIdentity)
               : ""}
           </span>
           <span className="font-black">

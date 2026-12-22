@@ -21,6 +21,10 @@ export function LevelInstructionsScreen({
   waitingLabel,
   workingLabel,
   loadingLabel = workingLabel,
+  waitingForPlayersLabel,
+  countdownPrefix,
+  countdownSecondsLabel,
+  countdownAnnouncement,
   countdownEndsAt,
   serverOffsetMs = 0,
   onReady,
@@ -38,6 +42,10 @@ export function LevelInstructionsScreen({
   waitingLabel: string
   workingLabel: string
   loadingLabel?: string
+  waitingForPlayersLabel: string
+  countdownPrefix: string
+  countdownSecondsLabel: string
+  countdownAnnouncement: (seconds: number) => string
   countdownEndsAt?: string | null
   serverOffsetMs?: number
   onReady: () => void
@@ -86,15 +94,15 @@ export function LevelInstructionsScreen({
             aria-live="polite"
             className="mt-5 rounded-lg border-2 border-amber-950 bg-amber-100 px-4 py-3 text-center font-black text-amber-950"
           >
-            Waiting for other players...
+            {waitingForPlayersLabel}
           </p>
         )}
         {countdown !== null && countdown > 0 && (
           <GameCountdown
             countdown={countdown}
-            prefix="Game starts in"
-            secondsLabel="seconds"
-            announcement={`Game starts in ${countdown} seconds.`}
+            prefix={countdownPrefix}
+            secondsLabel={countdownSecondsLabel}
+            announcement={countdownAnnouncement(countdown)}
           />
         )}
         {mutationError && (

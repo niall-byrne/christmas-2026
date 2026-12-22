@@ -27,7 +27,7 @@ export function LevelOneInstructionsScreen({
       title={levelOneCopy.title}
       gameId={gameId}
       instructionsTitle={levelOneCopy.instructionsTitle}
-      instructionsLabel="Level 1 instructions"
+      instructionsLabel={levelOneCopy.instructionsLabel}
       ready={ready}
       inFlight={inFlight}
       mutationError={mutationError}
@@ -35,6 +35,10 @@ export function LevelOneInstructionsScreen({
       waitingLabel={levelOneCopy.waiting}
       workingLabel={levelOneCopy.advancing}
       loadingLabel={levelOneCopy.loadingReadiness}
+      waitingForPlayersLabel={levelOneCopy.waitingForPlayers}
+      countdownPrefix={levelOneCopy.countdownPrefix}
+      countdownSecondsLabel={levelOneCopy.countdownSeconds}
+      countdownAnnouncement={levelOneCopy.countdownAnnouncement}
       countdownEndsAt={countdownEndsAt}
       serverOffsetMs={serverOffsetMs}
       onReady={onReady}

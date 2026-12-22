@@ -37,7 +37,7 @@ async function readLevelOneError(
     }
   } catch {}
   return {
-    message: `Request failed (${response.status}).`,
+    message: levelOneCopy.requestFailed(response.status),
     noActiveItem: false,
   }
 }
