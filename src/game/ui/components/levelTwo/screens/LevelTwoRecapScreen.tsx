@@ -4,6 +4,7 @@ import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import type { LobbyIdentity } from "@/game/ui/state/hooks/lobby/useLobbyController"
 import { LevelRecapScreen } from "@/game/ui/components/common/levels/LevelRecapScreen"
 import { useLevelTwoRecapController } from "@/game/ui/state/hooks/levelTwo/useLevelTwoRecapController"
+import { levelTwoCopy } from "@/game/ui/strings/levelTwo"
 
 export function LevelTwoRecapScreen({
   snapshot,
@@ -28,10 +29,10 @@ export function LevelTwoRecapScreen({
       {teamPlayers.map((player) => {
         const role =
           teamState?.planterPlayerId === player.playerId
-            ? "Planter"
+            ? levelTwoCopy.planterRole
             : teamState?.decoratorPlayerId === player.playerId
-              ? "Decorator"
-              : "No role"
+              ? levelTwoCopy.decoratorRole
+              : levelTwoCopy.noRole
         return (
           <li
             key={player.playerId}
@@ -39,7 +40,9 @@ export function LevelTwoRecapScreen({
           >
             <span className="font-bold">
               {player.name}
-              {player.playerId === identity.playerId ? " (You)" : ""}
+              {player.playerId === identity.playerId
+                ? levelTwoCopy.youLabel
+                : ""}
             </span>
             <span className="font-black">{role}</span>
           </li>
@@ -50,24 +53,24 @@ export function LevelTwoRecapScreen({
 
   return (
     <LevelRecapScreen
-      title="Level 2"
-      recapTitle="Tree Decorating Recap"
-      teamScoreLabel="Team Score"
+      title={levelTwoCopy.title}
+      recapTitle={levelTwoCopy.recapTitle}
+      teamScoreLabel={levelTwoCopy.teamScore}
       teamScore={team?.score ?? 0}
       statusItems={
         <>
           <p className="font-semibold">
-            Level Two points: {teamState?.levelTwoPoints ?? 0}
+            {levelTwoCopy.levelTwoPoints(teamState?.levelTwoPoints ?? 0)}
           </p>
           <p className="font-semibold">
-            Hung ornaments: {teamState?.hungOrnaments.length ?? 0}
+            {levelTwoCopy.hungOrnaments(teamState?.hungOrnaments.length ?? 0)}
           </p>
         </>
       }
-      playerRowsTitle="Team Roles"
+      playerRowsTitle={levelTwoCopy.teamRoles}
       playerRows={playerRows}
-      doneLabel="Continue to Final Scores"
-      workingLabel="Advancing..."
+      doneLabel={levelTwoCopy.continueToFinalScores}
+      workingLabel={levelTwoCopy.advancing}
       inFlight={inFlight}
       mutationError={mutationError}
       onDone={onDone}

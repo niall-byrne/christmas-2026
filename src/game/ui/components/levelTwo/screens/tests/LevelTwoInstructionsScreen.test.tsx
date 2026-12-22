@@ -7,6 +7,7 @@ import {
   LevelTwoTreeMode,
 } from "@/contracts/game/api/data/levelTwo"
 import { LevelTwoInstructionsScreen } from "@/game/ui/components/levelTwo/screens/LevelTwoInstructionsScreen"
+import { levelTwoCopy } from "@/game/ui/strings/levelTwo"
 
 describe("LevelTwoInstructionsScreen", () => {
   const TEST_FIXTURES = {
@@ -121,6 +122,16 @@ describe("LevelTwoInstructionsScreen", () => {
 
     it("shows Level 2 in the header", () => {
       expect(screen.getByRole("heading", { name: "Level 2" })).toBeTruthy()
+    })
+
+    it("introduces Bentley and the two-minute decorating goal", () => {
+      expect(screen.getByText(levelTwoCopy.instructionsIntro)).toBeTruthy()
+      expect(screen.getByText(levelTwoCopy.instructionsGoal)).toBeTruthy()
+    })
+
+    it("explains the Planter and Decorator responsibilities", () => {
+      expect(screen.getByText(levelTwoCopy.instructionsPlanter)).toBeTruthy()
+      expect(screen.getByText(levelTwoCopy.instructionsDecorator)).toBeTruthy()
     })
 
     it("explains why Ready is unavailable", () => {

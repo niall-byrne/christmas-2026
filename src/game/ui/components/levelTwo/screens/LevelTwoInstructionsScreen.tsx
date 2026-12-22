@@ -14,6 +14,7 @@ import { useLevelTwoInstructionsController } from "@/game/ui/state/hooks/levelTw
 import { LevelTwoRoleCard } from "@/game/ui/components/levelTwo/LevelTwoRoleCard"
 import { useLevelTwoAssetPreload } from "@/game/ui/state/hooks/levelTwo/useLevelTwoAssetPreload"
 import { gameActionStyles } from "@/game/ui/strings/actionStyles"
+import { levelTwoCopy } from "@/game/ui/strings/levelTwo"
 import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 export function LevelTwoInstructionsScreen({
@@ -58,29 +59,18 @@ export function LevelTwoInstructionsScreen({
   })
 
   return (
-    <GameScreenShell title="Level 2">
+    <GameScreenShell title={levelTwoCopy.title}>
       <section className="mx-auto max-w-3xl rounded-xl border-2 p-4 sm:p-6">
         <h2 className="text-2xl font-black">
           {countdownEndsAt == null
-            ? "Choose your team roles"
-            : "Roles selected — game starting"}
+            ? levelTwoCopy.chooseRoles
+            : levelTwoCopy.rolesSelected}
         </h2>
-        <div className="mt-2 space-y-2 leading-relaxed">
-          <p>
-            Planters move the tree, press Plant, and wait for planting to
-            finish. After planting, move the tree again before planting it
-            again.
-          </p>
-          <p>
-            Decorators drop ornaments toward the tree. An ornament scores only
-            while the tree is planted and the ornament reaches it; successful
-            ornaments add 10 times their base points.
-          </p>
-          <p>
-            Keep a planted tree moving to avoid the dog. A tackle locks the
-            tree, clears its hung ornaments, and ends after the tackle timer.
-            Both roles must be filled before the team can begin.
-          </p>
+        <div className="mt-2 space-y-3 leading-relaxed">
+          <p>{levelTwoCopy.instructionsIntro}</p>
+          <p>{levelTwoCopy.instructionsPlanter}</p>
+          <p>{levelTwoCopy.instructionsDecorator}</p>
+          <p>{levelTwoCopy.instructionsGoal}</p>
         </div>
 
         {assetStatus !== "ready" && (
@@ -93,8 +83,8 @@ export function LevelTwoInstructionsScreen({
             }`}
           >
             {assetStatus === "error"
-              ? "Some game images could not be loaded."
-              : "Loading game images..."}
+              ? levelTwoCopy.assetsUnavailable
+              : levelTwoCopy.assetsLoading}
           </p>
         )}
 
@@ -129,9 +119,9 @@ export function LevelTwoInstructionsScreen({
               countdown={
                 countdown ?? LEVEL_TWO_TUNING.countdownDurationMs / 1000
               }
-              prefix="Game starts in"
-              secondsLabel="seconds"
-              announcement="Level Two is starting."
+              prefix={levelTwoCopy.countdownPrefix}
+              secondsLabel={levelTwoCopy.countdownSeconds}
+              announcement={levelTwoCopy.countdownAnnouncement}
             />
           </div>
         )}
@@ -151,7 +141,7 @@ export function LevelTwoInstructionsScreen({
             aria-live="polite"
             className="mt-5 rounded-lg border-2 border-amber-950 bg-amber-100 px-4 py-3 text-center font-black text-amber-950"
           >
-            Waiting for all players...
+            {levelTwoCopy.waitingForPlayers}
           </p>
         )}
 
@@ -179,16 +169,16 @@ export function LevelTwoInstructionsScreen({
             }}
           >
             {inFlight
-              ? "Working..."
+              ? levelTwoCopy.working
               : assetStatus === "loading"
-                ? "Loading game images..."
+                ? levelTwoCopy.assetsLoading
                 : assetStatus === "error"
-                  ? "Game images unavailable"
+                  ? levelTwoCopy.imagesUnavailableAction
                   : !rolesReady
-                    ? "Fill both role slots before readying"
+                    ? levelTwoCopy.fillRoles
                     : ready
-                      ? "I'm not ready!"
-                      : "Ready"}
+                      ? levelTwoCopy.notReady
+                      : levelTwoCopy.ready}
           </Button>
         ) : (
           <Button
@@ -201,7 +191,7 @@ export function LevelTwoInstructionsScreen({
               onWait()
             }}
           >
-            I&apos;m not ready!
+            {levelTwoCopy.notReady}
           </Button>
         )}
       </section>

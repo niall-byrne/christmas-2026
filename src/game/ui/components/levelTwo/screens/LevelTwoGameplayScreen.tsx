@@ -19,6 +19,7 @@ import { Button } from "@/ui/components/primitives/button"
 import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
 import { useLevelTwoGameplayController } from "@/game/ui/state/hooks/levelTwo/useLevelTwoGameplayController"
 import { gameActionStyles } from "@/game/ui/strings/actionStyles"
+import { levelTwoCopy } from "@/game/ui/strings/levelTwo"
 import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 export function LevelTwoGameplayScreen({
@@ -121,28 +122,30 @@ export function LevelTwoGameplayScreen({
 
   return (
     <GameScreenShell
-      title="Level 2"
+      title={levelTwoCopy.title}
       identityLabel={`${roleLabel}${identity.playerId ? ` · ${snapshot.players.find((p) => p.playerId === identity.playerId)?.name ?? ""}` : ""}`}
       headerStatus={
         <span className="rounded-lg border-2 px-3 py-2 font-black" role="timer">
-          {countdown ?? 0}s
+          {levelTwoCopy.secondsShort(countdown ?? 0)}
         </span>
       }
     >
       <section className="mx-auto max-w-5xl">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 px-4 py-3">
           <div>
-            <p className="text-sm font-bold">Team points</p>
+            <p className="text-sm font-bold">{levelTwoCopy.teamPoints}</p>
             <strong className="text-2xl">
               {teamState?.levelTwoPoints ?? 0}
             </strong>
           </div>
           <div>
-            <p className="text-sm font-bold">Team score</p>
+            <p className="text-sm font-bold">{levelTwoCopy.teamScore}</p>
             <strong className="text-2xl">{team?.score ?? 0}</strong>
           </div>
           <div>
-            <p className="text-sm font-bold">Expensive ornaments</p>
+            <p className="text-sm font-bold">
+              {levelTwoCopy.expensiveOrnaments}
+            </p>
             <strong className="text-2xl">
               {teamState?.remainingExpensiveOrnaments ?? 0}
             </strong>
@@ -151,7 +154,7 @@ export function LevelTwoGameplayScreen({
 
         <div
           className="relative h-[320px] overflow-hidden rounded-xl border-2 bg-sky-100 sm:h-[420px]"
-          aria-label="Level Two gameplay lane"
+          aria-label={levelTwoCopy.gameplayLaneLabel}
         >
           {ornamentFeedback && (
             <p
@@ -159,7 +162,7 @@ export function LevelTwoGameplayScreen({
               role="status"
               aria-live="polite"
               className={`level-two-score-popup absolute top-3 left-1/2 z-[60] w-[min(90%,32rem)] -translate-x-1/2 rounded-lg border-2 px-4 py-3 text-center text-lg font-black shadow-xl ${
-                ornamentFeedback.includes("hit")
+                ornamentFeedback.startsWith(levelTwoCopy.ornamentHungPrefix)
                   ? gameActionStyles.success
                   : gameActionStyles.error
               }`}
@@ -171,7 +174,7 @@ export function LevelTwoGameplayScreen({
             className={`absolute right-0 bottom-[72px] left-0 border-b-4 border-amber-950`}
           />
           <div
-            aria-label="Decoration crane and grabber"
+            aria-label={levelTwoCopy.decorationCraneLabel}
             className="pointer-events-none absolute top-[-28px] left-1/2 z-30 h-[88px] -translate-x-1/2"
           >
             <div className="absolute top-0 left-1/2 h-[48px] w-1 -translate-x-1/2 bg-amber-950" />
@@ -203,7 +206,7 @@ export function LevelTwoGameplayScreen({
                   width={270}
                   height={480}
                   unoptimized
-                  alt="Christmas tree being tackled by the dog"
+                  alt={levelTwoCopy.tackledTreeAlt}
                   className="absolute bottom-[72px] z-30 max-h-[48%] w-[20%] max-w-[270px] -translate-x-1/2 object-contain"
                   style={{ left: `${displayTreePositionX}%` }}
                 />
@@ -223,8 +226,8 @@ export function LevelTwoGameplayScreen({
                     height={240}
                     alt={
                       teamState.hungOrnaments.length > 0
-                        ? "Decorated Christmas tree"
-                        : "Bare Christmas tree"
+                        ? levelTwoCopy.decoratedTreeAlt
+                        : levelTwoCopy.bareTreeAlt
                     }
                     className="absolute bottom-[72px] z-20 max-h-[48%] w-[20%] max-w-[145px] -translate-x-1/2 object-contain"
                     style={{ left: `${displayTreePositionX}%` }}
@@ -238,8 +241,8 @@ export function LevelTwoGameplayScreen({
                       unoptimized
                       alt={
                         dog.status === LevelTwoDogStatus.CHASING
-                          ? "Running dog chasing the tree"
-                          : "Dog retreating"
+                          ? levelTwoCopy.dogChasingAlt
+                          : levelTwoCopy.dogRetreatingAlt
                       }
                       aria-hidden="true"
                       draggable={false}
@@ -295,7 +298,7 @@ export function LevelTwoGameplayScreen({
           className="mt-3 min-h-14 w-full rounded-lg border-2 px-4 py-3 text-center text-lg font-black"
           role="status"
           aria-live="polite"
-          aria-label="Ornament status"
+          aria-label={levelTwoCopy.ornamentStatusLabel}
         >
           <span aria-hidden="true">&nbsp;</span>
         </div>
@@ -307,8 +310,11 @@ export function LevelTwoGameplayScreen({
             className="mt-4 rounded-lg border-2 border-amber-800 bg-amber-100 px-4 py-3 text-center font-black text-amber-950"
           >
             {tree?.mode === LevelTwoTreeMode.TACKLED
-              ? `Tree tackled — ${plantHint?.replace("Tackled — ", "") ?? "please wait"}`
-              : "Dog chasing — move the tree away from the center!"}
+              ? levelTwoCopy.treeTackled(
+                  plantHint?.replace(levelTwoCopy.tackledPrefix, "") ??
+                    levelTwoCopy.tacklePleaseWait
+                )
+              : levelTwoCopy.dogChasing}
           </p>
         )}
 
@@ -333,7 +339,7 @@ export function LevelTwoGameplayScreen({
                 })
               }}
             >
-              Move Left
+              {levelTwoCopy.moveLeft}
             </Button>
             <Button
               className="min-h-12 text-base font-black"
@@ -345,7 +351,7 @@ export function LevelTwoGameplayScreen({
                 })
               }}
             >
-              Move Right
+              {levelTwoCopy.moveRight}
             </Button>
             <Button
               className="col-span-2 min-h-12 text-base font-black sm:col-span-1"
@@ -353,8 +359,8 @@ export function LevelTwoGameplayScreen({
               onClick={handlePlant}
             >
               {plantingRemainingMs > 0
-                ? `Planting — ${(plantingRemainingMs / 1000).toFixed(1)}s`
-                : "Plant"}
+                ? levelTwoCopy.planting((plantingRemainingMs / 1000).toFixed(1))
+                : levelTwoCopy.plant}
             </Button>
             {plantHint && tree?.mode !== LevelTwoTreeMode.TACKLED && (
               <p
@@ -380,7 +386,7 @@ export function LevelTwoGameplayScreen({
                 })
               }
             >
-              Drop Standard
+              {levelTwoCopy.dropStandard}
             </Button>
             <Button
               className="min-h-12 text-base font-black"
@@ -393,14 +399,14 @@ export function LevelTwoGameplayScreen({
                 })
               }
             >
-              Drop Expensive
+              {levelTwoCopy.dropExpensive}
             </Button>
             {activeDrops.length >= LEVEL_TWO_TUNING.maxConcurrentDrops && (
               <p
                 role="status"
                 className="rounded-lg border-2 px-4 py-3 text-center font-bold sm:col-span-2"
               >
-                Maximum falling ornaments reached
+                {levelTwoCopy.maxFallingOrnaments}
               </p>
             )}
             {cooldownRemainingMs > 0 && (
@@ -408,8 +414,9 @@ export function LevelTwoGameplayScreen({
                 role="status"
                 className="rounded-lg border-2 px-4 py-3 text-center font-bold sm:col-span-2"
               >
-                Ornament cooldown — {Math.ceil(cooldownRemainingMs / 100) / 10}{" "}
-                seconds
+                {levelTwoCopy.ornamentCooldown(
+                  Math.ceil(cooldownRemainingMs / 100) / 10
+                )}
               </p>
             )}
           </div>
@@ -420,7 +427,7 @@ export function LevelTwoGameplayScreen({
             role="status"
             className="mt-4 rounded-lg border-2 px-4 py-3 text-center font-bold"
           >
-            Your team role was not assigned.
+            {levelTwoCopy.roleNotAssigned}
           </p>
         )}
       </section>

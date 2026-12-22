@@ -14,6 +14,7 @@ import {
   type LevelTwoPlanterActionRequest,
 } from "@/contracts/game/api/data/levelTwo"
 import { useCountdownTimer } from "@/game/ui/state/hooks/useCountdownTimer"
+import { levelTwoCopy } from "@/game/ui/strings/levelTwo"
 
 export function getVisualDogChasePosition(
   currentPositionX: number,
@@ -104,10 +105,10 @@ export function useLevelTwoGameplayController({
   const isPlanter = teamState?.planterPlayerId === identity.playerId
   const isDecorator = teamState?.decoratorPlayerId === identity.playerId
   const roleLabel = isPlanter
-    ? "Planter"
+    ? levelTwoCopy.planterRole
     : isDecorator
-      ? "Decorator"
-      : "Spectator"
+      ? levelTwoCopy.decoratorRole
+      : levelTwoCopy.spectatorRole
 
   const team = identity.teamId
     ? snapshot.teams.find((entry) => entry.teamId === identity.teamId)
@@ -209,11 +210,11 @@ export function useLevelTwoGameplayController({
         }
         if ("landed" in result) {
           if (result.landed) {
-            showOrnamentFeedback(`Ornament hit — +${result.award ?? 0} points!`)
+            showOrnamentFeedback(levelTwoCopy.ornamentHung(result.award ?? 0))
           } else if (tree?.mode !== LevelTwoTreeMode.PLANTED) {
-            showOrnamentFeedback("Plant the tree first — 0 points")
+            showOrnamentFeedback(levelTwoCopy.plantTreeFirst)
           } else {
-            showOrnamentFeedback("Missed the tree — 0 points")
+            showOrnamentFeedback(levelTwoCopy.ornamentMissed)
           }
         }
       }
@@ -256,24 +257,23 @@ export function useLevelTwoGameplayController({
 
   let plantHint = ""
   if (tree?.mode === LevelTwoTreeMode.IDLE)
-    plantHint = "Move the tree away from the left edge, then press Plant."
+    plantHint = levelTwoCopy.movePlantTree
   else if (
     tree?.mode === LevelTwoTreeMode.MOVING_LEFT ||
     tree?.mode === LevelTwoTreeMode.MOVING_RIGHT
   )
-    plantHint = "Tree moving — plant after it stops."
+    plantHint = levelTwoCopy.treeMoving
   else if (tree?.mode === LevelTwoTreeMode.PLANTED)
-    plantHint =
-      "Tree planted — drop ornaments near its position. The dog may appear while it stays planted."
+    plantHint = levelTwoCopy.treePlanted
   else if (tree?.mode === LevelTwoTreeMode.PLANTING)
-    plantHint = "Planting... The tree will be ready in 1.5 seconds."
+    plantHint = levelTwoCopy.treePlanting
   else if (tree?.mode === LevelTwoTreeMode.TACKLED) {
     const remainingMs = tree.tackledUntil
       ? Math.max(0, new Date(tree.tackledUntil).getTime() - nowMs)
       : 0
-    plantHint = `Tackled — ${Math.ceil(remainingMs / 1000)} seconds`
+    plantHint = levelTwoCopy.tackled(Math.ceil(remainingMs / 1000))
   } else if ((tree?.positionX ?? 0) <= LEVEL_TWO_TUNING.minPlantX) {
-    plantHint = "Move the tree away from the left edge, then press Plant."
+    plantHint = levelTwoCopy.movePlantTree
   }
 
   return {

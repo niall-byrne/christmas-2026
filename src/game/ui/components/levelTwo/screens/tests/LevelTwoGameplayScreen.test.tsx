@@ -11,6 +11,7 @@ import {
   type LevelTwoSnapshot,
 } from "@/contracts/game/api/data/levelTwo"
 import { LevelTwoGameplayScreen } from "@/game/ui/components/levelTwo/screens/LevelTwoGameplayScreen"
+import { levelTwoCopy } from "@/game/ui/strings/levelTwo"
 import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 const TEST_FIXTURES = {
@@ -595,6 +596,32 @@ describe("LevelTwoGameplayScreen", () => {
     await waitFor(() => {
       expect(screen.getByText(/Plant the tree first/)).toBeTruthy()
     })
+  })
+
+  it("describes a successful landing as an ornament hung", async () => {
+    const { snapshot, levelTwo } = makeSnapshotAndLevelTwo()
+    levelTwo.teamsById["team-a"].decoratorPlayerId = "alice"
+    levelTwo.teamsById["team-a"].tree.mode = LevelTwoTreeMode.PLANTED
+    const onDecoratorAction = vi.fn().mockResolvedValue({
+      landed: true,
+      award: 10,
+    })
+
+    render(
+      <LevelTwoGameplayScreen
+        snapshot={snapshot}
+        identity={TEST_FIXTURES.identity}
+        levelTwo={levelTwo}
+        serverOffsetMs={0}
+        mutationError={null}
+        onPlanterAction={vi.fn()}
+        onDecoratorAction={onDecoratorAction}
+      />
+    )
+
+    screen.getByRole("button", { name: "Drop Standard" }).click()
+
+    expect(await screen.findByText(levelTwoCopy.ornamentHung(10))).toBeTruthy()
   })
 
   it("remounts repeated identical feedback so subsequent drops remain visible", async () => {

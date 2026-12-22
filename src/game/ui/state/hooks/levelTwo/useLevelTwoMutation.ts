@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { gameClientState } from "@/game/ui/state/clientState"
+import { levelTwoCopy } from "@/game/ui/strings/levelTwo"
 
 export type LevelTwoMutate = <T>(
   path: string,
@@ -20,7 +21,7 @@ async function readLevelTwoError(response: Response): Promise<string> {
       return body.message
     }
   } catch {}
-  return `Request failed (${response.status}).`
+  return levelTwoCopy.requestFailed(response.status)
 }
 
 export function useLevelTwoMutation(gameId: string) {
@@ -127,7 +128,7 @@ export function useLevelTwoMutation(gameId: string) {
         }
         return (await response.json()) as T
       } catch {
-        setMutationError("Unable to complete the request.")
+        setMutationError(levelTwoCopy.requestUnavailable)
         return null
       } finally {
         setInFlight(false)

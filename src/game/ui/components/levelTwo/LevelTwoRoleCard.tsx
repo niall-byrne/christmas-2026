@@ -3,6 +3,7 @@
 import { Button } from "@/ui/components/primitives/button"
 import { LevelTwoRole } from "@/contracts/game/api/data/levelTwo"
 import { gameActionStyles } from "@/game/ui/strings/actionStyles"
+import { levelTwoCopy } from "@/game/ui/strings/levelTwo"
 
 export function LevelTwoRoleCard({
   role,
@@ -27,7 +28,10 @@ export function LevelTwoRoleCard({
 }) {
   const isSelectedByCurrent = slotPlayerId === currentPlayerId
   const isTakenByTeammate = slotPlayerId !== null && !isSelectedByCurrent
-  const roleLabel = role === LevelTwoRole.PLANTER ? "Planter" : "Decorator"
+  const roleLabel =
+    role === LevelTwoRole.PLANTER
+      ? levelTwoCopy.planterRole
+      : levelTwoCopy.decoratorRole
 
   return (
     <article className="flex h-full flex-col rounded-xl border-2 p-4">
@@ -36,8 +40,8 @@ export function LevelTwoRoleCard({
           <h3 className="text-xl font-black">{roleLabel}</h3>
           <p className="mt-1 text-sm font-semibold">
             {role === LevelTwoRole.PLANTER
-              ? "Move and plant the tree away from the dog."
-              : "Drop standard or expensive ornaments onto the planted tree."}
+              ? levelTwoCopy.planterRoleDescription
+              : levelTwoCopy.decoratorRoleDescription}
           </p>
         </div>
         <span
@@ -50,17 +54,19 @@ export function LevelTwoRoleCard({
           }`}
           aria-label={
             isSelectedByCurrent
-              ? "Selected by You"
+              ? levelTwoCopy.selectedByYou
               : isTakenByTeammate
-                ? "Taken"
-                : "Available"
+                ? levelTwoCopy.taken
+                : levelTwoCopy.available
           }
         >
           {isSelectedByCurrent
-            ? "Selected by You"
+            ? levelTwoCopy.selectedByYou
             : isTakenByTeammate
-              ? `Taken — ${teammateName ?? "Teammate"}`
-              : "Available"}
+              ? levelTwoCopy.takenBy(
+                  teammateName ?? levelTwoCopy.teammateFallback
+                )
+              : levelTwoCopy.available}
         </span>
       </div>
       {isSelectedByCurrent ? (
@@ -71,7 +77,7 @@ export function LevelTwoRoleCard({
             disabled={inFlight}
             onClick={onDeselect}
           >
-            Deselect Role
+            {levelTwoCopy.deselectRole}
           </Button>
           {oppositeSlotPlayerId === null && (
             <Button
@@ -86,7 +92,7 @@ export function LevelTwoRoleCard({
                 )
               }
             >
-              Switch Role
+              {levelTwoCopy.switchRole}
             </Button>
           )}
         </div>
@@ -96,7 +102,7 @@ export function LevelTwoRoleCard({
           disabled={inFlight || isTakenByTeammate}
           onClick={() => onSelect(role)}
         >
-          Select Role
+          {levelTwoCopy.selectRole}
         </Button>
       )}
     </article>
