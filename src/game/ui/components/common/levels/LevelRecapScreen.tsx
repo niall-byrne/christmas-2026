@@ -43,7 +43,7 @@ export function LevelRecapScreen({
 
   return (
     <GameScreenShell title={title} identityLabel={identityLabel}>
-      <section className="mx-auto max-w-2xl rounded-xl border-2 p-4 sm:p-6">
+      <section className="mx-auto max-w-2xl rounded-xl border-2 p-4 pb-24 sm:p-6">
         <h2 className="text-2xl font-bold">{recapTitle}</h2>
         <div className="mt-5 rounded-lg border-2 px-4 py-5 text-center">
           <p className="font-bold">{teamScoreLabel}</p>
@@ -68,17 +68,19 @@ export function LevelRecapScreen({
             {mutationError}
           </p>
         )}
-        <Button
-          className="mt-5 min-h-12 w-full text-base font-black"
-          disabled={inFlight || waitingForAllPlayers}
-          onClick={() => void handleDone()}
-        >
-          {inFlight
-            ? workingLabel
-            : waitingForAllPlayers
-              ? "Waiting for all players..."
-              : doneLabel}
-        </Button>
+        <div className="fixed inset-x-0 bottom-0 z-50 border-t-2 bg-background p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:mt-5 sm:border-0 sm:p-0">
+          <Button
+            className="min-h-12 w-full text-base font-black"
+            disabled={inFlight || waitingForAllPlayers}
+            onClick={() => void handleDone()}
+          >
+            {inFlight
+              ? workingLabel
+              : waitingForAllPlayers
+                ? "Waiting for all players..."
+                : doneLabel}
+          </Button>
+        </div>
       </section>
     </GameScreenShell>
   )

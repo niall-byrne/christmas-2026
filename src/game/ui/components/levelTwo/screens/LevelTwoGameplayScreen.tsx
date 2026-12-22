@@ -312,7 +312,7 @@ export function LevelTwoGameplayScreen({
         </div>
 
         <div
-          className="mt-3 min-h-14 w-full rounded-lg border-2 px-4 py-3 text-center text-lg font-black"
+          className="mt-3 hidden min-h-14 w-full rounded-lg border-2 px-4 py-3 text-center text-lg font-black sm:block"
           role="status"
           aria-live="polite"
           aria-label={levelTwoCopy.ornamentStatusLabel}
@@ -394,7 +394,7 @@ export function LevelTwoGameplayScreen({
             {plantHint && tree?.mode !== LevelTwoTreeMode.TACKLED && (
               <p
                 role="status"
-                className="col-span-full rounded-lg border-2 px-2 py-2 text-center font-bold sm:px-4 sm:py-3"
+                className="col-span-full hidden rounded-lg border-2 px-2 py-2 text-center font-bold sm:block sm:px-4 sm:py-3"
               >
                 <span className="sm:hidden">
                   {tree?.mode === LevelTwoTreeMode.MOVING_LEFT ||
@@ -402,7 +402,9 @@ export function LevelTwoGameplayScreen({
                     ? levelTwoCopy.treeMovingShort
                     : tree?.mode === LevelTwoTreeMode.PLANTING
                       ? `${(plantingRemainingMs / 1000).toFixed(1)}s`
-                      : plantHint}
+                      : tree?.mode === LevelTwoTreeMode.PLANTED
+                        ? levelTwoCopy.treePlantedShort
+                        : plantHint}
                 </span>
                 <span className="hidden sm:inline">{plantHint}</span>
               </p>

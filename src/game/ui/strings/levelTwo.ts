@@ -67,6 +67,7 @@ export const levelTwoCopy = {
   dogChasing: "Dog chasing — move the tree away from the center!",
   dogChasingShort: "Dog chasing!",
   treeMovingShort: "Moving…",
+  treePlantedShort: "Planted — drop!",
 
   moveLeft: "Move Left",
   moveRight: "Move Right",

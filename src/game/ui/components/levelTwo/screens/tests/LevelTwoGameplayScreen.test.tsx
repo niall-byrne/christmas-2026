@@ -1234,6 +1234,27 @@ describe("LevelTwoGameplayScreen", () => {
     })
   })
 
+  it("hides the reserved ornament status row on mobile", () => {
+    const { snapshot, levelTwo } = makeSnapshotAndLevelTwo()
+
+    render(
+      <LevelTwoGameplayScreen
+        snapshot={snapshot}
+        identity={TEST_FIXTURES.identity}
+        levelTwo={levelTwo}
+        serverOffsetMs={0}
+        mutationError={null}
+        onPlanterAction={vi.fn()}
+        onDecoratorAction={vi.fn()}
+      />
+    )
+
+    expect(
+      screen.getByRole("status", { name: "Ornament status", hidden: true })
+        .className
+    ).toContain("hidden")
+  })
+
   it("keeps a reserved full-width ornament status slot above the controls", () => {
     const { snapshot, levelTwo } = makeSnapshotAndLevelTwo()
     levelTwo.teamsById["team-a"].decoratorPlayerId = "alice"

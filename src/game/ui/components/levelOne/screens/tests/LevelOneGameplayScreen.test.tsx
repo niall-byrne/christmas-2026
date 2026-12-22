@@ -138,9 +138,11 @@ describe("LevelOneGameplayScreen", () => {
       expect(screen.getByText("Sleep in heavenly ___")).toBeTruthy()
     })
 
-    it("shows the team score in the player stats header", () => {
+    it("shows the team score in the player stats header without wrapping", () => {
       const stats = screen.getByLabelText("Player lyric stats")
       expect(stats.textContent).toContain("Team score: 150")
+      expect(stats.children[1]?.className).toContain("min-w-28")
+      expect(stats.children[1]?.className).toContain("whitespace-nowrap")
     })
 
     it("renders Answer and Pass actions", () => {

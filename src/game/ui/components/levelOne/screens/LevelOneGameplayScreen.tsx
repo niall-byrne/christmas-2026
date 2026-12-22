@@ -102,7 +102,7 @@ export function LevelOneGameplayScreen({
           levelOne?.players[identity.playerId]?.answeredLyricIds.length ?? 0
         )}
       </span>
-      <span className="rounded-lg border px-2 py-2">
+      <span className="min-w-28 rounded-lg border px-3 py-2 text-center whitespace-nowrap sm:min-w-0">
         {levelOneCopy.teamScore}: {localTeam?.score ?? 0}
       </span>
       {teammates.map((player) => (

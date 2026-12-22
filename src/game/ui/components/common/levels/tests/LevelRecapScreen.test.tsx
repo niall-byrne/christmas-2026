@@ -33,6 +33,16 @@ describe("LevelRecapScreen", () => {
       expect(screen.getByText("42")).toBeTruthy()
     })
 
+    it("fixes the Done action above the mobile safe area", () => {
+      const action = screen.getByRole("button", {
+        name: "Waiting for all players...",
+      })
+      expect(action.parentElement?.className).toContain("fixed")
+      expect(action.parentElement?.className).toContain(
+        "safe-area-inset-bottom"
+      )
+    })
+
     it("forwards the Done action", () => {
       expect(onDone).toHaveBeenCalledOnce()
     })
