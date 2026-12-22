@@ -8,6 +8,7 @@
     "dev": "trap 'docker compose down' EXIT INT TERM; docker compose up -d --wait redis && next dev",
     "dev:next": "next dev",
     "game:create": "tsx src/cli/commands/game-create/index.ts",
+    "game:create:prod": "tsx --env-file=.env.production src/cli/commands/game-create/index.ts",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
     "lint:staged": "lint-staged",
