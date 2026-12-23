@@ -20,7 +20,10 @@ import { Button } from "@/ui/components/primitives/button"
 import { GameScreenShell } from "@/game/ui/components/common/GameScreenShell"
 import { useLevelTwoGameplayController } from "@/game/ui/state/hooks/levelTwo/useLevelTwoGameplayController"
 import { gameActionStyles } from "@/game/ui/strings/actionStyles"
-import { levelTwoCopy } from "@/game/ui/strings/levelTwo"
+import {
+  LEVEL_TWO_URGENT_SECONDS,
+  levelTwoCopy,
+} from "@/game/ui/strings/levelTwo"
 import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"
 
 export function LevelTwoGameplayScreen({
@@ -131,7 +134,16 @@ export function LevelTwoGameplayScreen({
       title={levelTwoCopy.title}
       identityLabel={`${roleLabel}${identity.playerId ? ` · ${snapshot.players.find((p) => p.playerId === identity.playerId)?.name ?? ""}` : ""}`}
       headerStatus={
-        <span className="rounded-lg border-2 px-3 py-2 font-black" role="timer">
+        <span
+          className={
+            countdown !== null &&
+            countdown > 0 &&
+            countdown <= LEVEL_TWO_URGENT_SECONDS
+              ? "rounded-lg border-2 border-red-950 bg-red-100 px-3 py-2 font-black text-red-950"
+              : "rounded-lg border-2 px-3 py-2 font-black"
+          }
+          role="timer"
+        >
           {levelTwoCopy.secondsShort(countdown ?? 0)}
         </span>
       }

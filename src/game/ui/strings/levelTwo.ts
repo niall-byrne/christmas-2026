@@ -1,3 +1,5 @@
+export const LEVEL_TWO_URGENT_SECONDS = 30
+
 export const levelTwoCopy = {
   title: "Level 2",
   secondsShort: (seconds: number) => `${seconds}s`,

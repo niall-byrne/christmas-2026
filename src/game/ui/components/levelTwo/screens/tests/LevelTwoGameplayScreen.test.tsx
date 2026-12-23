@@ -83,6 +83,36 @@ describe("LevelTwoGameplayScreen", () => {
     vi.restoreAllMocks()
   })
 
+  it.each([
+    { remainingSeconds: 31, urgent: false },
+    { remainingSeconds: 30, urgent: true },
+  ])(
+    "styles the round timer with $remainingSeconds seconds remaining",
+    ({ remainingSeconds, urgent }) => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"))
+      const { snapshot, levelTwo } = makeSnapshotAndLevelTwo()
+      levelTwo.roundEndsAt = new Date(
+        Date.now() + remainingSeconds * 1000
+      ).toISOString()
+
+      render(
+        <LevelTwoGameplayScreen
+          snapshot={snapshot}
+          identity={TEST_FIXTURES.identity}
+          levelTwo={levelTwo}
+          serverOffsetMs={0}
+          mutationError={null}
+          onPlanterAction={vi.fn()}
+          onDecoratorAction={vi.fn()}
+        />
+      )
+
+      const timer = screen.getByRole("timer")
+      expect(timer.className.includes("bg-red-100")).toBe(urgent)
+    }
+  )
+
   it("preserves an ornament landing timer across snapshot revisions", () => {
     vi.useFakeTimers()
     const { snapshot, levelTwo } = makeSnapshotAndLevelTwo()
