@@ -391,8 +391,8 @@ export function LevelTwoGameplayScreen({
                 })
               }}
             >
-              <ArrowRight aria-hidden="true" />
               <span className="hidden sm:inline">{levelTwoCopy.moveRight}</span>
+              <ArrowRight aria-hidden="true" />
             </Button>
             <Button
               className="min-h-11 min-w-0 px-1 text-xs font-black sm:min-h-12 sm:px-2 sm:text-base"
