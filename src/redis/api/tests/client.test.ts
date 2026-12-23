@@ -11,6 +11,7 @@ class MockRedis extends EventEmitter {
   public readonly url: string
   public readonly options: RedisOptions | undefined
   public readonly get = vi.fn(async () => null)
+  public readonly quit = vi.fn(async () => "OK")
 
   constructor(url: string, options?: RedisOptions) {
     super()
@@ -25,6 +26,8 @@ vi.mock("ioredis", () => ({
 }))
 
 const { RedisClient } = await import("@/redis/api/client")
+const { runWithRedisRequestContext } =
+  await import("@/redis/api/requestContext")
 
 describe("RedisClient", () => {
   const TEST_FIXTURES = {
@@ -51,7 +54,8 @@ describe("RedisClient", () => {
 
   afterEach(() => {
     MockRedis.instances = []
-    globalThis.redisClient = undefined
+    globalThis.redisClients = undefined
+    globalThis.redisRequestContext = undefined
     vi.unstubAllEnvs()
     vi.restoreAllMocks()
   })
@@ -92,7 +96,7 @@ describe("RedisClient", () => {
         const secondClient = RedisClient.getClient()
 
         expect(secondClient).toBe(client)
-        expect(globalThis.redisClient).toBe(client)
+        expect(globalThis.redisClients?.get("default")).toBe(client)
         expect(MockRedis.instances).toHaveLength(1)
       })
 
@@ -109,19 +113,87 @@ describe("RedisClient", () => {
       })
     })
 
-    describe("when globalThis.redisClient is already populated (HMR / warm container)", () => {
+    describe("when the global client pool is already populated (HMR / warm container)", () => {
       let existingClient: MockRedis
       let resolvedClient: Redis
 
       beforeEach(() => {
+        vi.stubEnv("REDIS_URL", TEST_FIXTURES.url)
         existingClient = new MockRedis(TEST_FIXTURES.url)
         MockRedis.instances = []
-        globalThis.redisClient = existingClient as unknown as Redis
+        globalThis.redisClients = new Map([
+          ["default", existingClient as unknown as Redis],
+        ])
         resolvedClient = RedisClient.getClient()
       })
 
       it("reuses the existing global client without constructing a new Redis connection", () => {
         expect(resolvedClient).toBe(existingClient)
+        expect(MockRedis.instances).toHaveLength(0)
+      })
+    })
+
+    describe("when E2E worker databases are enabled", () => {
+      beforeEach(() => {
+        vi.stubEnv("REDIS_URL", "redis://localhost:6379/15")
+        vi.stubEnv("E2E_WORKER_DATABASES", "true")
+      })
+
+      it("caches a different client for each descending worker database", async () => {
+        const workerZero = await runWithRedisRequestContext(
+          new Request("http://localhost", {
+            headers: { cookie: "e2e_worker=0" },
+          }),
+          async () => RedisClient.getClient()
+        )
+        const workerOne = await runWithRedisRequestContext(
+          new Request("http://localhost", {
+            headers: { cookie: "e2e_worker=1" },
+          }),
+          async () => RedisClient.getClient()
+        )
+        const workerZeroAgain = await runWithRedisRequestContext(
+          new Request("http://localhost", {
+            headers: { cookie: "e2e_worker=0" },
+          }),
+          async () => RedisClient.getClient()
+        )
+
+        expect(workerZeroAgain).toBe(workerZero)
+        expect(workerOne).not.toBe(workerZero)
+        expect(MockRedis.instances.map(({ url }) => url)).toEqual([
+          "redis://localhost:6379/15",
+          "redis://localhost:6379/14",
+        ])
+      })
+
+      it("isolates worker context between concurrent operations", async () => {
+        const clients = await Promise.all(
+          [0, 1].map((workerIndex) =>
+            runWithRedisRequestContext(
+              new Request("http://localhost", {
+                headers: { cookie: `e2e_worker=${workerIndex}` },
+              }),
+              async () => {
+                await Promise.resolve()
+                return RedisClient.getClient()
+              }
+            )
+          )
+        )
+
+        expect(clients[0]).not.toBe(clients[1])
+      })
+
+      it("rejects an invalid worker without creating a client", async () => {
+        await expect(
+          runWithRedisRequestContext(
+            new Request("http://localhost", {
+              headers: { cookie: "e2e_worker=16" },
+            }),
+            async () => RedisClient.getClient()
+          )
+        ).rejects.toThrow("Invalid E2E worker index")
         expect(MockRedis.instances).toHaveLength(0)
       })
     })
@@ -184,7 +256,7 @@ describe("RedisClient", () => {
             TEST_FIXTURES.missingUrlMessage
           )
           expect(MockRedis.instances).toHaveLength(0)
-          expect(globalThis.redisClient).toBeUndefined()
+          expect(globalThis.redisClients).toEqual(new Map())
         })
       })
     })

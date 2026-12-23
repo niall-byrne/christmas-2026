@@ -1,4 +1,5 @@
 import { expect, test } from "@/e2e/resources/test"
+import { installE2EWorkerCookie } from "@/e2e/resources/api"
 import { gameApiPaths } from "@/e2e/resources/gameApiPaths"
 import { ApiErrorCode } from "@/contracts/game/api/data/error"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
@@ -134,6 +135,7 @@ test.describe("Lobby game start UI", () => {
       page,
     }) => {
       await page.context().clearCookies()
+      await installE2EWorkerCookie(page.context())
       await page.evaluate(() => localStorage.clear())
       await ui.goto(gameId, TEST_LOBBY.password)
 

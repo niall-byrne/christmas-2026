@@ -7,7 +7,8 @@ const port = Number(process.env.PLAYWRIGHT_PORT ?? 3000)
 export default defineConfig({
   testDir: "./src/e2e",
   fullyParallel: false,
-  workers: 1,
+  workers: 2,
+  timeout: 60_000,
   reporter: "list",
   use: {
     baseURL: E2E_BASE_URL,
@@ -23,6 +24,7 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       AUTH_SECRET: "playwright-test-auth-secret",
+      E2E_WORKER_DATABASES: "true",
       REDIS_URL: E2E_REDIS_URL,
       GAME_AUTH_RATE_LIMIT_MAX_REQUESTS: "10",
       GAME_AUTH_RATE_LIMIT_WINDOW_SECONDS: "900",

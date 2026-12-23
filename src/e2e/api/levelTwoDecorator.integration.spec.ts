@@ -300,7 +300,7 @@ test.describe("Level Two decorator route", () => {
       await scenario.redis.hset(
         redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
         "lastDropAt",
-        new Date().toISOString()
+        new Date(Date.now() + 30_000).toISOString()
       )
       cooldownStatus = (
         await scenario.bobSession.post(
@@ -520,10 +520,23 @@ test.describe("Level Two decorator route", () => {
         "revision"
       )
 
+      const activeDrops = JSON.parse(
+        (await scenario.redis.hget(
+          redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
+          "activeDrops"
+        )) ?? "[]"
+      ) as Array<Record<string, unknown>>
       await scenario.redis.hset(
         redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
         "lastDropAt",
         TEST_FIXTURES.staleDropTimestamp,
+        "activeDrops",
+        JSON.stringify(
+          activeDrops.map((drop) => ({
+            ...drop,
+            startedAt: new Date(Date.now() + 30_000).toISOString(),
+          }))
+        ),
         "treePositionX",
         "50"
       )

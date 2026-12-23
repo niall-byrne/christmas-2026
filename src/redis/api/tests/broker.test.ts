@@ -18,6 +18,7 @@ import {
   SSE_HEARTBEAT_INTERVAL_MS,
 } from "@/contracts/realtime/sse"
 import { RedisClient } from "@/redis/api/client"
+import { runWithRedisRequestContext } from "@/redis/api/requestContext"
 import { RedisChannel } from "@/redis/shared/channel"
 
 class MockRedis extends EventEmitter {
@@ -132,6 +133,26 @@ describe("RedisBroker", () => {
       })
     })
 
+    it("prefixes the publish channel for an E2E worker", async () => {
+      vi.stubEnv("E2E_WORKER_DATABASES", "true")
+      await runWithRedisRequestContext(
+        new Request("http://localhost", {
+          headers: { cookie: "e2e_worker=2" },
+        }),
+        () =>
+          broker.publish(channel, {
+            id: TEST_FIXTURES.validUuid,
+            text: "Isolated",
+            createdAt: TEST_FIXTURES.createdAt,
+          })
+      )
+
+      expect(mockClient.publish).toHaveBeenCalledWith(
+        `e2e:worker:2:${TEST_FIXTURES.channelName}`,
+        expect.any(String)
+      )
+    })
+
     describe("when given a payload that fails schema validation", () => {
       it("throws a ZodError without calling RedisClient.getClient()", async () => {
         await expect(
@@ -201,6 +222,32 @@ describe("RedisBroker", () => {
         const { value } = await reader.read()
         expect(decoder.decode(value)).toBe(`data: ${livePayload}\n\n`)
       })
+    })
+
+    it("resolves and retains the E2E channel for subscription cleanup", async () => {
+      vi.stubEnv("E2E_WORKER_DATABASES", "true")
+      const abortController = new AbortController()
+      const isolatedChannel = `e2e:worker:3:${TEST_FIXTURES.channelName}`
+      const response = await runWithRedisRequestContext(
+        new Request(TEST_FIXTURES.streamUrl, {
+          headers: { cookie: "e2e_worker=3" },
+        }),
+        () =>
+          broker.createStreamResponse(
+            channel,
+            new NextRequest(TEST_FIXTURES.streamUrl, {
+              signal: abortController.signal,
+            }),
+            60_000
+          )
+      )
+      const subscriber = mockClient.duplicates[0]
+
+      expect(subscriber.subscribe).toHaveBeenCalledWith(isolatedChannel)
+      abortController.abort()
+      await vi.waitFor(() => subscriber.disconnect.mock.calls.length === 1)
+      expect(subscriber.unsubscribe).toHaveBeenCalledWith(isolatedChannel)
+      await response.body?.cancel()
     })
 
     describe("when the heartbeat interval elapses", () => {

@@ -1,6 +1,37 @@
-import { type APIRequestContext, type APIResponse } from "@playwright/test"
+import {
+  type APIRequestContext,
+  type APIResponse,
+  type BrowserContext,
+} from "@playwright/test"
+import { currentE2EWorkerIndex } from "@/e2e/resources/redis"
+import { E2E_WORKER_COOKIE } from "@/redis/shared/e2eWorker"
 
 export const E2E_BASE_URL = `http://localhost:${process.env.PLAYWRIGHT_PORT ?? "3000"}`
+
+function e2eWorkerCookie() {
+  return {
+    name: E2E_WORKER_COOKIE,
+    value: String(currentE2EWorkerIndex()),
+    url: E2E_BASE_URL,
+  }
+}
+
+export function e2eWorkerStorageCookie() {
+  return {
+    name: E2E_WORKER_COOKIE,
+    value: String(currentE2EWorkerIndex()),
+    domain: new URL(E2E_BASE_URL).hostname,
+    path: "/",
+    expires: -1,
+    httpOnly: false,
+    secure: false,
+    sameSite: "Lax" as const,
+  }
+}
+
+export async function installE2EWorkerCookie(context: BrowserContext) {
+  await context.addCookies([e2eWorkerCookie()])
+}
 
 export interface PlaywrightTestHost {
   request: {
@@ -14,7 +45,10 @@ export interface PlaywrightTestHost {
 export async function createApiContext(
   playwright: PlaywrightTestHost
 ): Promise<APIRequestContext> {
-  return playwright.request.newContext({ baseURL: E2E_BASE_URL })
+  return playwright.request.newContext({
+    baseURL: E2E_BASE_URL,
+    storageState: { cookies: [e2eWorkerStorageCookie()], origins: [] },
+  })
 }
 
 export async function createPlayerApiContext(
@@ -26,9 +60,11 @@ export async function createPlayerApiContext(
     baseURL: E2E_BASE_URL,
     storageState: {
       ...storageState,
-      cookies: storageState.cookies.filter(
-        ({ name }) => !name.startsWith("game_player_")
-      ),
+      cookies: [
+        ...storageState.cookies.filter(
+          ({ name }) => !name.startsWith("game_player_")
+        ),
+      ],
     },
   })
 }

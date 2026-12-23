@@ -18,6 +18,7 @@ import { Authorization } from "@/game/api/auth"
 import { ApiLogger } from "@/game/api/logger"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 import { RedisClient } from "@/redis/api/client"
+import { runWithRedisRequestContext } from "@/redis/api/requestContext"
 import { ERROR_MESSAGES } from "@/schemas/game/api"
 
 export abstract class ApiEndpointBase<
@@ -218,35 +219,37 @@ export abstract class ApiEndpointBase<
     let logger = ApiLogger.requestFactory(request)
 
     try {
-      const paramsValue = context.params
-        ? await Promise.resolve(context.params)
-        : {}
-      requestIds = this.resolveRequestIds(paramsValue)
-      logger = ApiLogger.requestFactory(request, {
-        defaultContext: { id: requestIds },
-      })
+      return await runWithRedisRequestContext(request, async () => {
+        const paramsValue = context.params
+          ? await Promise.resolve(context.params)
+          : {}
+        requestIds = this.resolveRequestIds(paramsValue)
+        logger = ApiLogger.requestFactory(request, {
+          defaultContext: { id: requestIds },
+        })
 
-      const params = this.parseParams(paramsValue)
-      this.authorizeAnonymousSession(request, paramsValue)
-      const playerIdentity = await this.authorizePlayer(request, paramsValue)
-      const body = await this.parseBody(request)
-      const result = await this.execute({
-        params,
-        body: body as z.output<TBody>,
-        request,
-        logger,
-        playerIdentity,
-      })
-      const response = this.createResponse(result, playerIdentity)
+        const params = this.parseParams(paramsValue)
+        this.authorizeAnonymousSession(request, paramsValue)
+        const playerIdentity = await this.authorizePlayer(request, paramsValue)
+        const body = await this.parseBody(request)
+        const result = await this.execute({
+          params,
+          body: body as z.output<TBody>,
+          request,
+          logger,
+          playerIdentity,
+        })
+        const response = this.createResponse(result, playerIdentity)
 
-      logger.info(
-        `${request.method} ${new URL(request.url).pathname} ${response.status}`,
-        {
-          http: this.getHttpContext(request, response.status, startedAt),
-          id: requestIds,
-        }
-      )
-      return response
+        logger.info(
+          `${request.method} ${new URL(request.url).pathname} ${response.status}`,
+          {
+            http: this.getHttpContext(request, response.status, startedAt),
+            id: requestIds,
+          }
+        )
+        return response
+      })
     } catch (error) {
       return this.handleError(error, request, requestIds, logger, startedAt)
     }

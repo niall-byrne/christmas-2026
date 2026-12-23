@@ -1,11 +1,24 @@
 import Redis from "ioredis"
 import { gameStateChannel } from "@/game/api/redis/gameStateChannel"
 import { redisKeys } from "@/game/api/redis/redisKeys"
+import {
+  e2eRedisChannelName,
+  e2eRedisUrl,
+  parseE2EWorkerIndex,
+} from "@/redis/shared/e2eWorker"
 
 export const E2E_REDIS_URL = "redis://127.0.0.1:6379/15"
 
+export function currentE2EWorkerIndex() {
+  const workerIndex = parseE2EWorkerIndex(process.env.TEST_PARALLEL_INDEX)
+  if (workerIndex === undefined) {
+    throw new Error("TEST_PARALLEL_INDEX is not configured")
+  }
+  return workerIndex
+}
+
 export function createTestRedisClient() {
-  return new Redis(E2E_REDIS_URL)
+  return new Redis(e2eRedisUrl(E2E_REDIS_URL, currentE2EWorkerIndex()))
 }
 
 function createEventQueue() {
@@ -53,7 +66,10 @@ function createEventQueue() {
 
 export async function subscribeToGameStateEvents(gameId: string) {
   const subscriber = createTestRedisClient()
-  const channel = gameStateChannel(gameId).name
+  const channel = e2eRedisChannelName(
+    gameStateChannel(gameId).name,
+    currentE2EWorkerIndex()
+  )
   const queue = createEventQueue()
   let closed = false
   const onMessage = (_channel: string, message: string) => queue.push(message)
@@ -85,7 +101,10 @@ export async function waitForGameStateSubscribers(
   timeoutMs = 5_000
 ) {
   const redis = createTestRedisClient()
-  const channel = gameStateChannel(gameId).name
+  const channel = e2eRedisChannelName(
+    gameStateChannel(gameId).name,
+    currentE2EWorkerIndex()
+  )
   const deadline = Date.now() + timeoutMs
 
   try {

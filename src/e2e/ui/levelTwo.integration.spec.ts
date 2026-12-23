@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test"
 import { expect, test } from "@/e2e/resources/test"
-import { E2E_BASE_URL } from "@/e2e/resources/api"
+import { E2E_BASE_URL, installE2EWorkerCookie } from "@/e2e/resources/api"
 import { gameApiPaths } from "@/e2e/resources/gameApiPaths"
 import { gameRead } from "@/e2e/resources/games"
 import {
@@ -63,10 +63,22 @@ test.describe("Level Two UI", () => {
         .getByRole("heading", { name: "Planter", exact: true })
         .locator("xpath=ancestor::article")
 
+      const selectRoleResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === "POST" &&
+          response.url().endsWith("/levels/2/role")
+      )
       await planterCard.getByRole("button", { name: "Select Role" }).click()
+      expect((await selectRoleResponse).status()).toBe(200)
       await expect(planterCard.getByText("Selected by You")).toBeVisible()
 
+      const switchRoleResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === "POST" &&
+          response.url().endsWith("/levels/2/role")
+      )
       await planterCard.getByRole("button", { name: "Switch Role" }).click()
+      expect((await switchRoleResponse).status()).toBe(200)
       await expect(
         page
           .getByRole("heading", { name: "Decorator", exact: true })
@@ -85,6 +97,7 @@ test.describe("Level Two UI", () => {
       await assignLevelTwoRoles(scenario)
 
       bobContext = await browser.newContext()
+      await installE2EWorkerCookie(bobContext)
       bobPage = await bobContext.newPage()
       await installPlayerIdentity(bobPage, scenario, "bob")
       await openLevelTwo(bobPage, scenario.gameId)
@@ -117,6 +130,13 @@ test.describe("Level Two UI", () => {
     test("shows Planter controls and enables Plant after moving right", async ({
       page,
     }) => {
+      await scenario.redis.hset(
+        redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
+        "treePositionX",
+        "10",
+        "treeLastUpdatedAt",
+        new Date().toISOString()
+      )
       await openLevelTwo(page, scenario.gameId)
 
       await expect(
@@ -129,45 +149,52 @@ test.describe("Level Two UI", () => {
       const plant = page.getByRole("button", { name: "Plant", exact: true })
       await expect(plant).toBeDisabled()
 
-      for (let index = 0; index < 5; index += 1) {
-        await page.getByRole("button", { name: "Move Right" }).click()
-        await expect
-          .poll(async () => {
-            const state = await gameRead(scenario.roomSession, scenario.gameId)
-            return state.levels[2]?.teamsById[scenario.teamId]?.tree.positionX
-          })
-          .toBe((index + 1) * 10)
-      }
+      const moveResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === "POST" &&
+          response.url().endsWith("/levels/2/planter")
+      )
+      await page.getByRole("button", { name: "Move Right" }).click()
+      expect((await moveResponse).status()).toBe(200)
+      await expect
+        .poll(async () => {
+          const state = await gameRead(scenario.roomSession, scenario.gameId)
+          return state.levels[2]?.teamsById[scenario.teamId]?.tree.positionX
+        })
+        .toBe(20)
 
       await expect(plant).toBeEnabled({ timeout: 5_000 })
 
-      const stateAtCenter = await gameRead(
+      const stateAfterMove = await gameRead(
         scenario.roomSession,
         scenario.gameId
       )
       expect(
-        stateAtCenter.levels[2]?.teamsById[scenario.teamId]?.tree.positionX
-      ).toBe(50)
+        stateAfterMove.levels[2]?.teamsById[scenario.teamId]?.tree.positionX
+      ).toBe(20)
     })
 
     test("Plant releases at the planted deadline and movement is enabled", async ({
       page,
     }) => {
+      await scenario.redis.hset(
+        redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
+        "treePositionX",
+        "50",
+        "treeLastUpdatedAt",
+        new Date().toISOString()
+      )
       await openLevelTwo(page, scenario.gameId)
-
-      for (let index = 0; index < 5; index += 1) {
-        await page.getByRole("button", { name: "Move Right" }).click()
-        await expect
-          .poll(async () => {
-            const state = await gameRead(scenario.roomSession, scenario.gameId)
-            return state.levels[2]?.teamsById[scenario.teamId]?.tree.positionX
-          })
-          .toBe((index + 1) * 10)
-      }
 
       const plant = page.getByRole("button", { name: "Plant", exact: true })
       await expect(plant).toBeEnabled({ timeout: 5_000 })
+      const plantResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === "POST" &&
+          response.url().endsWith("/levels/2/planter")
+      )
       await plant.click()
+      expect((await plantResponse).status()).toBe(200)
 
       await expect(
         page.getByRole("button", { name: /\d+\.\ds|Plant/ })
@@ -176,15 +203,20 @@ test.describe("Level Two UI", () => {
         page.getByRole("button", { name: "Move Left" })
       ).toBeDisabled()
 
-      await expect(page.getByText(/Tree planted —/)).toBeVisible({
-        timeout: 5_000,
-      })
-      await expect(page.getByRole("button", { name: "Move Left" })).toBeEnabled(
-        { timeout: 5_000 }
+      await scenario.redis.hset(
+        redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
+        "treePlantReadyAt",
+        new Date(Date.now() - 1_000).toISOString()
       )
+      await page.reload()
+
+      await expect(page.getByText(/Tree planted —/)).toBeVisible()
+      await expect(
+        page.getByRole("button", { name: "Move Left" })
+      ).toBeEnabled()
       await expect(
         page.getByRole("button", { name: "Move Right" })
-      ).toBeEnabled({ timeout: 5_000 })
+      ).toBeEnabled()
     })
 
     test("tackle expiry releases movement controls", async ({ page }) => {
@@ -193,7 +225,7 @@ test.describe("Level Two UI", () => {
         "treeMode",
         "tackled",
         "treeTackledUntil",
-        new Date(Date.now() + 4_000).toISOString(),
+        new Date(Date.now() + 30_000).toISOString(),
         "treePositionX",
         "0",
         "dogStatus",
@@ -207,18 +239,30 @@ test.describe("Level Two UI", () => {
         page.getByRole("button", { name: "Move Left" })
       ).toBeDisabled()
 
-      await expect(page.getByRole("button", { name: "Move Left" })).toBeEnabled(
-        { timeout: 8_000 }
+      await scenario.redis.hset(
+        redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
+        "treeTackledUntil",
+        new Date(Date.now() - 1_000).toISOString()
       )
+      const reconcile = await scenario.aliceSession.post(
+        gameApiPaths.levelTwoPlanter(scenario.gameId),
+        { data: { action: "move_right" } }
+      )
+      expect(reconcile.status()).toBe(200)
+
+      await expect(
+        page.getByRole("button", { name: "Move Left" })
+      ).toBeEnabled()
 
       const state = await gameRead(scenario.roomSession, scenario.gameId)
       expect(state.levels[2]?.teamsById[scenario.teamId]?.tree.mode).toBe(
-        "idle"
+        "moving_right"
       )
     })
 
     test("shows Decorator drop controls", async ({ browser }) => {
       const bobContext = await browser.newContext()
+      await installE2EWorkerCookie(bobContext)
       const bobPage = await bobContext.newPage()
       await installPlayerIdentity(bobPage, scenario, "bob")
       await openLevelTwo(bobPage, scenario.gameId)

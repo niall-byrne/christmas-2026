@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test"
 import { expect, test } from "@/e2e/resources/test"
-import { E2E_BASE_URL } from "@/e2e/resources/api"
+import { E2E_BASE_URL, installE2EWorkerCookie } from "@/e2e/resources/api"
 import { TEST_FIXTURES } from "@/e2e/resources/fixtures"
 import { gameApiPaths } from "@/e2e/resources/gameApiPaths"
 import { gameRead } from "@/e2e/resources/games"
@@ -52,14 +52,17 @@ async function submitRematch(page: Page, password = TEST_CASE.password) {
 async function rematchGameId(scenario: CompletedScenario) {
   let gameId = ""
   await expect
-    .poll(async () => {
-      const snapshot = await gameRead(scenario.roomSession, scenario.gameId)
-      gameId =
-        snapshot.game.currentLevel === 3
-          ? (snapshot.game.completion.rematch?.gameId ?? "")
-          : ""
-      return gameId
-    })
+    .poll(
+      async () => {
+        const snapshot = await gameRead(scenario.roomSession, scenario.gameId)
+        gameId =
+          snapshot.game.currentLevel === 3
+            ? (snapshot.game.completion.rematch?.gameId ?? "")
+            : ""
+        return gameId
+      },
+      { timeout: 15_000 }
+    )
     .not.toBe("")
   return gameId
 }
@@ -73,7 +76,7 @@ async function confirmRematch(page: Page) {
 
 async function expectRematchLobby(page: Page, gameId: string) {
   await expect
-    .poll(() => new URL(page.url()).pathname)
+    .poll(() => new URL(page.url()).pathname, { timeout: 15_000 })
     .toBe(`/play/game/${gameId}`)
   await expect(
     page.getByRole("heading", { name: "Claim a name" })
@@ -119,6 +122,7 @@ test.describe("Play Again UI", () => {
     page,
   }) => {
     const bobContext = await browser.newContext()
+    await installE2EWorkerCookie(bobContext)
     const bobPage = await bobContext.newPage()
     let aliceRematchNavigations = 0
     let bobRematchNavigations = 0
@@ -178,6 +182,7 @@ test.describe("Play Again UI", () => {
     const { gameId } = (await createResponse.json()) as { gameId: string }
 
     const context = await browser.newContext()
+    await installE2EWorkerCookie(context)
     const page = await context.newPage()
     try {
       await installPlayerIdentity(page, scenario, "bob")

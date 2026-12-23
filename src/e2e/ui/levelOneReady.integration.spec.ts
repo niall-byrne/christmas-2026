@@ -5,7 +5,7 @@ import { TEST_FIXTURES } from "@/e2e/resources/fixtures"
 import { gameRead } from "@/e2e/resources/games"
 import { gameApiPaths } from "@/e2e/resources/gameApiPaths"
 import { readFileSync } from "node:fs"
-import { E2E_BASE_URL } from "@/e2e/resources/api"
+import { E2E_BASE_URL, installE2EWorkerCookie } from "@/e2e/resources/api"
 import { createTestRedisClient } from "@/e2e/resources/redis"
 import { redisKeys } from "@/game/api/redis/redisKeys"
 
@@ -76,6 +76,7 @@ test.describe("Level One UI", () => {
       await page.getByRole("button", { name: "Ready", exact: true }).click()
 
       bobContext = await browser.newContext()
+      await installE2EWorkerCookie(bobContext)
       bobPage = await bobContext.newPage()
       await installPlayerIdentity(bobPage, scenario, "bob")
       const url = new URL(
@@ -106,13 +107,6 @@ test.describe("Level One UI", () => {
         .textContent()
       aliceValue = Number(aliceValueText)
       bobValue = Number(bobValueText)
-
-      await expect(
-        page.getByRole("textbox", { name: "Your answer" })
-      ).toBeVisible({ timeout: 20_000 })
-      await expect(
-        bobPage.getByRole("textbox", { name: "Your answer" })
-      ).toBeVisible({ timeout: 20_000 })
     })
 
     test.afterEach(async () => {
@@ -156,7 +150,13 @@ test.describe("Level One UI", () => {
         await page
           .getByRole("textbox", { name: "Your answer" })
           .fill("definitely wrong")
+        const answerResponse = page.waitForResponse(
+          (response) =>
+            response.request().method() === "POST" &&
+            response.url().endsWith("/levels/1/answer")
+        )
         await page.getByRole("button", { name: "Answer", exact: true }).click()
+        expect((await answerResponse).status()).toBe(200)
       })
 
       test("shows inline incorrect feedback", async ({ page }) => {

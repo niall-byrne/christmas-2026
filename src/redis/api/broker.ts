@@ -4,6 +4,7 @@ import {
   SSE_HEARTBEAT_EVENT,
   SSE_HEARTBEAT_INTERVAL_MS,
 } from "@/contracts/realtime/sse"
+import { resolveRedisChannelName } from "@/redis/api/channelName"
 import { RedisClient } from "@/redis/api/client"
 import type { RedisChannel } from "@/redis/shared/channel"
 
@@ -13,8 +14,9 @@ export class RedisBroker {
     data: z.input<TSchema>
   ): Promise<z.output<TSchema>> {
     const validated = channel.validate(data)
+    const channelName = resolveRedisChannelName(channel.name)
     await RedisClient.getClient().publish(
-      channel.name,
+      channelName,
       JSON.stringify(validated)
     )
     return validated
@@ -26,6 +28,7 @@ export class RedisBroker {
     heartbeatMs = SSE_HEARTBEAT_INTERVAL_MS
   ): Promise<Response> {
     const encoder = new TextEncoder()
+    const channelName = resolveRedisChannelName(channel.name)
     const subscriber = RedisClient.getClient().duplicate()
     subscriber.on("error", () => {})
 
@@ -45,7 +48,7 @@ export class RedisBroker {
 
       subscriber.removeAllListeners("message")
       req.signal.removeEventListener("abort", abortStream)
-      await subscriber.unsubscribe(channel.name).catch(() => {})
+      await subscriber.unsubscribe(channelName).catch(() => {})
       subscriber.disconnect()
     }
 
@@ -81,7 +84,7 @@ export class RedisBroker {
     }
 
     try {
-      await subscriber.subscribe(channel.name)
+      await subscriber.subscribe(channelName)
     } catch (error) {
       await cleanup()
       throw error
