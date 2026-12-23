@@ -18,6 +18,7 @@ export default defineConfig({
     },
     {
       name: "ui",
+      dependencies: ["api"],
       testMatch: "ui/**/*.spec.ts",
       workers: 2,
     },
