@@ -7,9 +7,21 @@ const port = Number(process.env.PLAYWRIGHT_PORT ?? 3000)
 export default defineConfig({
   testDir: "./src/e2e",
   fullyParallel: false,
-  workers: 2,
+  workers: 4,
   timeout: 60_000,
   reporter: "list",
+  projects: [
+    {
+      name: "api",
+      testMatch: "api/**/*.spec.ts",
+      workers: 4,
+    },
+    {
+      name: "ui",
+      testMatch: "ui/**/*.spec.ts",
+      workers: 2,
+    },
+  ],
   use: {
     baseURL: E2E_BASE_URL,
     launchOptions: {
