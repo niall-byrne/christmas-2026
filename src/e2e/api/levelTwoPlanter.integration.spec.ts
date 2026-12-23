@@ -485,11 +485,15 @@ test.describe("Level Two planter route", () => {
 
   test.describe("when the client supplies a chasing dog position", () => {
     let responseStatus: number
-    let responseBody: { acceptedDogPositionX: number }
-    let state: Awaited<ReturnType<typeof gameRead>>
+    let responseBody: {
+      acceptedDogPositionX: number
+      dog: { positionX: number; status: string; lastUpdatedAt: string }
+    }
+    let previousDogUpdatedAtMs: number
 
     test.beforeEach(async () => {
       await startLevelTwoRound(scenario)
+      previousDogUpdatedAtMs = Date.now() - 1_000
       await scenario.redis.hset(
         redisKeys.levelTwoTeam(scenario.gameId, scenario.teamId),
         "treePositionX",
@@ -501,7 +505,7 @@ test.describe("Level Two planter route", () => {
         "dogPositionX",
         "70",
         "dogLastUpdatedAt",
-        new Date(Date.now() - 1_000).toISOString()
+        new Date(previousDogUpdatedAtMs).toISOString()
       )
       const response = await scenario.aliceSession.post(
         gameApiPaths.levelTwoPlanter(scenario.gameId),
@@ -509,21 +513,26 @@ test.describe("Level Two planter route", () => {
       )
       responseStatus = response.status()
       responseBody = await response.json()
-      state = await gameRead(scenario.roomSession, scenario.gameId)
     })
 
     test("advances the supplied position for the elapsed interval only once", () => {
-      const team = state.levels[2]!.teamsById[scenario.teamId]
       expect(responseStatus).toBe(200)
-      expect(responseBody.acceptedDogPositionX).toBeGreaterThan(0)
-      expect(responseBody.acceptedDogPositionX).toBeLessThan(70)
-      expect(team.dog.positionX).toBeLessThanOrEqual(
-        responseBody.acceptedDogPositionX
+      const elapsedSeconds =
+        (new Date(responseBody.dog.lastUpdatedAt).getTime() -
+          previousDogUpdatedAtMs) /
+        1000
+      const expectedPositionX = Math.max(
+        LEVEL_TWO_TUNING.dogChaseTargetX,
+        70 - LEVEL_TWO_TUNING.dogChaseSpeedPerSec * elapsedSeconds
       )
-      expect(team.dog.positionX).toBeGreaterThan(
-        responseBody.acceptedDogPositionX - LEVEL_TWO_TUNING.dogChaseSpeedPerSec
+
+      expect(responseBody.acceptedDogPositionX).toBeCloseTo(expectedPositionX)
+      expect(responseBody.dog.positionX).toBeCloseTo(expectedPositionX)
+      expect(responseBody.dog.status).toBe(
+        expectedPositionX <= LEVEL_TWO_TUNING.dogChaseTargetX
+          ? "retreating"
+          : "chasing"
       )
-      expect(team.dog.status).toBe("chasing")
     })
   })
 
