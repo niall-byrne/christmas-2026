@@ -1,10 +1,9 @@
 "use client"
 
 import { useCallback } from "react"
-import {
-  LevelTwoDecoratorActionType,
-  type LevelTwoDecoratorActionRequest,
-  type LevelTwoDecoratorActionResponse,
+import type {
+  LevelTwoDecoratorActionRequest,
+  LevelTwoDecoratorActionResponse,
 } from "@/contracts/game/api/data/levelTwo"
 import type { LevelTwoMutate } from "@/game/ui/state/hooks/levelTwo/useLevelTwoMutation"
 import { gameSoundEvents } from "@/game/ui/sound/gameSoundEventGenerator"

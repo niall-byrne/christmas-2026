@@ -18,7 +18,7 @@ import {
   gameSessionCreate,
   gameRead,
 } from "@/e2e/resources/games"
-import { playerAdd, playerClaim } from "@/e2e/resources/players"
+import { playerClaim } from "@/e2e/resources/players"
 import {
   createTestRedisClient,
   deleteGameRecord,

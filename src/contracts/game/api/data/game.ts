@@ -40,12 +40,6 @@ export interface GameRematchRequest {
   password: string
 }
 
-interface GameRematchResponse {
-  gameId: string
-  name: string
-  level: typeof GAME_LOBBY_LEVEL
-}
-
 // POST /api/v1/games/[gameId]/join
 export interface GameJoinRequest {
   password: string

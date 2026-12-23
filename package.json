@@ -13,7 +13,7 @@
     "format:check": "prettier --check .",
     "format": "prettier --write .",
     "lint:staged": "lint-staged",
-    "lint": "eslint",
+    "lint": "eslint --max-warnings=0",
     "start": "next start",
     "knip": "knip",
     "test:e2e": "if [ -z \"$(docker ps -q -f 'name=^/redis$' -f 'status=running')\" ]; then trap 'docker compose down' EXIT INT TERM; docker compose up -d --wait redis; fi && playwright test",
@@ -69,7 +69,7 @@
   "lint-staged": {
     "*.{js,jsx,mjs,cjs,ts,tsx,mts}": [
       "prettier --write",
-      "eslint --fix"
+      "eslint --fix --max-warnings=0"
     ],
     "*.{css,json,md,yml,yaml}": [
       "prettier --write"

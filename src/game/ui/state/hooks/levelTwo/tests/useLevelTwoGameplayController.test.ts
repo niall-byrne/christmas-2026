@@ -1,12 +1,10 @@
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
+import { act, cleanup, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { GameReadResponse } from "@/contracts/game/api/data/game"
 import type { LobbyIdentity } from "@/game/ui/state/hooks/lobby/useLobbyController"
 import {
-  LevelTwoDecoratorActionType,
   LevelTwoDogStatus,
   LevelTwoOrnamentKind,
-  LevelTwoPlanterActionType,
   LevelTwoTreeMode,
   type LevelTwoDecoratorActionRequest,
   type LevelTwoPlanterActionRequest,
