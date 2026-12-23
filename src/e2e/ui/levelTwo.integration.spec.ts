@@ -37,7 +37,7 @@ async function openLevelTwo(page: Page, gameId: string) {
 
 async function waitForRoleCardReady(page: Page) {
   await expect(
-    page.getByRole("heading", { name: "Choose your team roles" })
+    page.getByRole("heading", { name: "Christmas Tree Decoration" })
   ).toBeVisible()
   await expect(page.getByText("Loading game images...").first()).toBeHidden()
 }
@@ -169,7 +169,9 @@ test.describe("Level Two UI", () => {
       await expect(plant).toBeEnabled({ timeout: 5_000 })
       await plant.click()
 
-      await expect(page.getByText(/Planting —/)).toBeVisible()
+      await expect(
+        page.getByRole("button", { name: /\d+\.\ds|Plant/ })
+      ).toContainText(/\d+\.\ds/)
       await expect(
         page.getByRole("button", { name: "Move Left" })
       ).toBeDisabled()
@@ -191,7 +193,7 @@ test.describe("Level Two UI", () => {
         "treeMode",
         "tackled",
         "treeTackledUntil",
-        new Date(Date.now() + 2_000).toISOString(),
+        new Date(Date.now() + 4_000).toISOString(),
         "treePositionX",
         "0",
         "dogStatus",
@@ -206,7 +208,7 @@ test.describe("Level Two UI", () => {
       ).toBeDisabled()
 
       await expect(page.getByRole("button", { name: "Move Left" })).toBeEnabled(
-        { timeout: 5_000 }
+        { timeout: 8_000 }
       )
 
       const state = await gameRead(scenario.roomSession, scenario.gameId)

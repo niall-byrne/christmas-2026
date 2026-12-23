@@ -28,7 +28,9 @@ test.describe("Lobby accessibility and mobile layout", () => {
       )
     ).toBe(true)
 
+    await page.getByRole("button", { name: "Open game menu" }).click()
     await ui.accessibilityToggle.click()
+    await page.getByRole("button", { name: "Close game menu" }).click()
     await expect(ui.largeTextRoot).toHaveClass(/accessibility-large/)
     await expect
       .poll(() =>
